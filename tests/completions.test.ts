@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { createProgram, type AppDependencies } from '../src/app.js';
 import {
   generateCompletionScript,
   type CompletionShell,
@@ -122,6 +123,17 @@ describe('generateCompletionScript', () => {
       for (const option of options) expect(script).toContain(option);
       expect(script).not.toMatch(/\$\(\s*spoti\b/);
       expect(script).not.toMatch(/\b(?:curl|wget)\b/);
+    },
+  );
+
+  it.each(['bash', 'zsh', 'fish'] as const)(
+    'completes every command and alias the %s CLI defines',
+    (shell) => {
+      const program = createProgram({ output: { log: () => undefined, error: () => undefined } } as unknown as AppDependencies);
+      const words = program.commands.flatMap((command) => [command.name(), ...command.aliases()]);
+
+      expect(words.length).toBeGreaterThan(40);
+      expectWords(generateCompletionScript(shell), words);
     },
   );
 
