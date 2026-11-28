@@ -1184,7 +1184,6 @@ export function createProgram(dependencies: AppDependencies): Command {
       return selection && { uri: selection.uri, label: selection.label };
     }
 
-    // Following searches all of Spotify. Unfollowing can only target a playlist you already have.
     let playlist: Playlist | null | undefined;
     if (saved) {
       const found = await runTask('Searching playlists…', () =>

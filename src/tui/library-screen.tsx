@@ -473,22 +473,20 @@ export function LibraryScreen({
     setWarning(null);
     setConfirmation(null);
     try {
-      const outcome = await toggleLibraryItem({ library, auth }, target, controller.signal);
-      if (outcome.changed) {
-        // The write is done, so the cached pages for this kind are stale even if the user navigated away.
-        const cacheKey = LIBRARY_CACHE_KEYS[target.kind];
-        sessions.delete(cacheKey);
-        if (controller.signal.aborted) return;
-        setConfirmation(outcome.message);
-        if (cacheKey === locationKey) {
-          restoreSelection.current = selectedIndex;
-          setPage(null);
-          setPageIndex(0);
-          setRetryVersion((current) => current + 1);
-        }
-      } else {
-        if (controller.signal.aborted) return;
+      const outcome = await toggleLibraryItem({ library, auth }, target, controller.signal, (kind) => {
+        sessions.delete(LIBRARY_CACHE_KEYS[kind]);
+      });
+      if (controller.signal.aborted) return;
+      if (!outcome.changed) {
         setWarning(outcome.message);
+        return;
+      }
+      setConfirmation(outcome.message);
+      if (LIBRARY_CACHE_KEYS[target.kind] === locationKey) {
+        restoreSelection.current = selectedIndex;
+        setPage(null);
+        setPageIndex(0);
+        setRetryVersion((current) => current + 1);
       }
     } catch (caught) {
       if (controller.signal.aborted) return;

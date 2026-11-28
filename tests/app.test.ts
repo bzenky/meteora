@@ -1416,7 +1416,7 @@ describe('CLI application', () => {
     vi.mocked(deps.playlist.listPlaylists).mockResolvedValue([playlist]);
 
     await expect(run(['unfollow', 'playlist', 'workout', '--first'], deps)).rejects.toThrow(
-      'You own Workout. Unfollowing your own playlist deletes it from Spotify, so spoti will not do that.',
+      'You own Workout. spoti does not unfollow playlists you own, because Spotify treats that as deleting the playlist.',
     );
     expect(deps.library.removeItem).not.toHaveBeenCalled();
   });

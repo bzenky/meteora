@@ -36,7 +36,6 @@ export interface SearchScreenProps {
   sessionCache?: SearchSessionCache;
   availableRows?: number;
   onAddToPlaylist?(track: Track): void;
-  /** Called after a save or follow change so cached library pages for that kind can be dropped. */
   onLibraryChange?(kind: LibraryItemKind): void;
   onBack(): void;
   onExit(): void;
@@ -221,8 +220,9 @@ export function SearchScreen({
     setWarning(null);
     setConfirmation(null);
     try {
-      const outcome = await toggleLibraryItem({ library, auth }, target, controller.signal);
-      if (outcome.changed) onLibraryChange?.(target.kind);
+      const outcome = await toggleLibraryItem({ library, auth }, target, controller.signal, (kind) => {
+        onLibraryChange?.(kind);
+      });
       if (controller.signal.aborted || version !== requestVersion.current) return;
       if (outcome.changed) setConfirmation(outcome.message);
       else setWarning(outcome.message);

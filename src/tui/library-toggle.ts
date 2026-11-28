@@ -11,7 +11,6 @@ import { sanitizeOneLineText } from '../utils/text.js';
 export type TuiSavedToggle = Pick<LibraryService, 'toggleSaved'>;
 export type TuiToggleAuth = Pick<AuthService, 'getCurrentUser'>;
 
-/** The item under the cursor that `h` saves, follows, or undoes. */
 export type LibraryToggleTarget =
   | { kind: 'track' | 'album' | 'artist'; uri: string; label: string }
   | { kind: 'playlist'; uri: string; label: string; ownerId: string };
@@ -20,7 +19,6 @@ export type LibraryToggleOutcome =
   | { changed: false; message: string }
   | { changed: true; saved: boolean; message: string };
 
-/** Library session-cache keys, one per kind, shared by every screen that changes the library. */
 export const LIBRARY_CACHE_KEYS: Record<LibraryItemKind, string> = {
   track: 'liked',
   album: 'albums',
@@ -50,14 +48,11 @@ export function playlistTarget(playlist: Playlist): LibraryToggleTarget {
   };
 }
 
-/**
- * Flips the saved state of one item. Unfollowing a playlist the user owns deletes it,
- * so that case is refused before any request that changes the library is sent.
- */
 export async function toggleLibraryItem(
   services: { library: TuiSavedToggle; auth: TuiToggleAuth },
   target: LibraryToggleTarget,
   signal: AbortSignal,
+  onChanged: (kind: LibraryItemKind) => void,
 ): Promise<LibraryToggleOutcome> {
   if (target.kind === 'playlist') {
     const user = await services.auth.getCurrentUser();
@@ -66,6 +61,7 @@ export async function toggleLibraryItem(
     }
   }
   const saved = await services.library.toggleSaved(target.uri, signal);
+  onChanged(target.kind);
   return {
     changed: true,
     saved,

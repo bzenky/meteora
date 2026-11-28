@@ -24,7 +24,6 @@ const DEFAULT_LIBRARY_LIMIT = 20;
 
 export type LibraryItemKind = 'track' | 'album' | 'artist' | 'playlist';
 
-/** The one place user-facing save/follow copy lives, shared by the CLI and the TUI. */
 export const LIBRARY_ITEM_WORDS: Record<LibraryItemKind, { saved: string; removed: string }> = {
   track: { saved: 'Liked', removed: 'Unliked' },
   album: { saved: 'Saved', removed: 'Removed' },
@@ -34,18 +33,15 @@ export const LIBRARY_ITEM_WORDS: Record<LibraryItemKind, { saved: string; remove
 
 const LIBRARY_ITEM_URI = /^spotify:(track|album|artist|playlist):[^:\s]+$/;
 
-/** Returns the library kind of a Spotify URI, or null for anything /me/library cannot store. */
 export function libraryItemKind(uri: string): LibraryItemKind | null {
   const match = LIBRARY_ITEM_URI.exec(uri.trim());
   return match ? (match[1] as LibraryItemKind) : null;
 }
 
-/** Spotify deletes a playlist you own when you unfollow it, so spoti refuses instead. */
 export function ownPlaylistUnfollowRefusal(playlistName: string): string {
-  return `You own ${sanitizeOneLineText(playlistName)}. Unfollowing your own playlist deletes it from Spotify, so spoti will not do that.`;
+  return `You own ${sanitizeOneLineText(playlistName)}. spoti does not unfollow playlists you own, because Spotify treats that as deleting the playlist.`;
 }
 
-/** For example "Followed artist Linkin Park" or "Removed album Meteora". */
 export function describeLibraryChange(kind: LibraryItemKind, saved: boolean, label: string): string {
   const words = LIBRARY_ITEM_WORDS[kind];
   return `${saved ? words.saved : words.removed} ${kind} ${label}`;
@@ -173,7 +169,6 @@ export class LibraryService {
     return response[0];
   }
 
-  /** Flips the saved state and returns the new one. */
   async toggleSaved(uri: string, signal?: AbortSignal): Promise<boolean> {
     const saved = !(await this.isSaved(uri, signal));
     await (saved ? this.saveItem(uri) : this.removeItem(uri));

@@ -84,7 +84,6 @@ describe('SearchScreen', () => {
     view.unmount();
   });
 
-  /** Searches tracks, then tabs through categories, waiting for the text each category shows. */
   async function searchAndWait(deps: ReturnType<typeof dependencies>, categoryFrames: string[] = []) {
     const onLibraryChange = vi.fn();
     const view = render(
@@ -148,7 +147,7 @@ describe('SearchScreen', () => {
     view.stdin.write('h');
 
     await vi.waitFor(() => expect(view.lastFrame()).toContain('You own Workout.'));
-    expect(view.lastFrame()).toContain('Unfollowing your own playlist deletes it from Spotify');
+    expect(view.lastFrame()).toContain('spoti does not unfollow playlists you own');
     expect(deps.library.toggleSaved).not.toHaveBeenCalled();
     expect(onLibraryChange).not.toHaveBeenCalled();
     view.unmount();
