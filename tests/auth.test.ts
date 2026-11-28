@@ -107,6 +107,21 @@ describe('Spotify authentication API', () => {
   });
 });
 
+describe('Spotify profile errors', () => {
+  it('explains when the app owner lacks Premium during login', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json(
+        { error: { status: 403, message: 'Active premium subscription required for the owner of the app' } },
+        { status: 403 },
+      ),
+    );
+
+    await expect(new SpotifyAuthClient(fetcher).getCurrentUser('token')).rejects.toThrow(
+      'Spotify requires the owner of your developer app to have an active Premium subscription.',
+    );
+  });
+});
+
 describe('OAuth callback', () => {
   it('ignores a mismatched state and continues waiting for the valid callback', async () => {
     const port = await getAvailablePort();

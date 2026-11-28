@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { UserProfile } from '../services/models.js';
+import { mapForbiddenError } from '../spotify/forbidden.js';
 import { AppError, RateLimitedError, toError } from '../utils/errors.js';
 
 const TOKEN_ENDPOINT = 'https://accounts.spotify.com/api/token';
@@ -94,7 +95,9 @@ export class SpotifyAuthClient implements SpotifyAuthApi {
     });
     const body = await readJson(response);
     if (!response.ok) {
-      throw new AppError(getErrorMessage(body, 'Unable to fetch the current Spotify user.'));
+      const message = getErrorMessage(body, 'Unable to fetch the current Spotify user.');
+      if (response.status === 403) throw mapForbiddenError(message, '/me');
+      throw new AppError(message);
     }
 
     const profile = userProfileSchema.safeParse(body);

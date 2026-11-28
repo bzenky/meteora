@@ -5,6 +5,7 @@ import {
   AuthenticationRequiredError,
   DevelopmentQuotaExceededError,
   NoActiveDeviceError,
+  PremiumRequiredError,
   RateLimitedError,
   SpotifyApiError,
 } from '../src/utils/errors.js';
@@ -170,6 +171,54 @@ describe('SpotifyClient', () => {
     );
     await expect(new SpotifyClient(auth, malformed).get('/me')).rejects.toBeInstanceOf(
       SpotifyApiError,
+    );
+  });
+
+  it.each([
+    [
+      'GET',
+      '/me/player',
+      'Active premium subscription required for the owner of the app',
+      'Spotify requires the owner of your developer app to have an active Premium subscription.',
+    ],
+    [
+      'GET',
+      '/me/player',
+      'Check settings on developer.spotify.com/dashboard, the user may not be registered.',
+      'go to User Management, and add this account',
+    ],
+    [
+      'GET',
+      '/playlists/abc/items',
+      'Forbidden',
+      'Forbidden\n\nSpotify only lets developer apps read and change the tracks of playlists you own or collaborate on.',
+    ],
+    ['GET', '/me/top/tracks', 'Forbidden', 'Forbidden'],
+  ])('explains a 403 from %s %s', async (method, path, spotifyMessage, expected) => {
+    const auth = {
+      getAccessToken: async () => 'token',
+      forceRefreshAccessToken: async () => 'refreshed-token',
+    };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({ error: { status: 403, message: spotifyMessage } }, { status: 403 }),
+    );
+    const client = new SpotifyClient(auth, fetcher);
+    const request = method === 'GET' ? client.get(path) : client.post(path, {});
+
+    await expect(request).rejects.toThrow(expected);
+  });
+
+  it('keeps the playback Premium error for other Premium 403s', async () => {
+    const auth = {
+      getAccessToken: async () => 'token',
+      forceRefreshAccessToken: async () => 'refreshed-token',
+    };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({ error: { status: 403, message: 'Player command failed: Premium required' } }, { status: 403 }),
+    );
+
+    await expect(new SpotifyClient(auth, fetcher).put('/me/player/play', {})).rejects.toBeInstanceOf(
+      PremiumRequiredError,
     );
   });
 

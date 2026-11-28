@@ -3,12 +3,12 @@ import {
   AuthenticationRequiredError,
   DevelopmentQuotaExceededError,
   NoActiveDeviceError,
-  PremiumRequiredError,
   RateLimitedError,
   SpotifyApiError,
   toError,
 } from '../utils/errors.js';
 import { sanitizeOneLineText } from '../utils/text.js';
+import { mapForbiddenError } from './forbidden.js';
 import type { SpotifyErrorBody } from './types.js';
 
 const API_BASE_URL = 'https://api.spotify.com/v1';
@@ -323,7 +323,7 @@ async function mapSpotifyError(
       'Spotify authentication has expired or was revoked.\n\nRun: spoti login',
     );
   }
-  if (response.status === 403 && /premium/i.test(message)) return new PremiumRequiredError();
+  if (response.status === 403) return mapForbiddenError(message, path);
   if (
     response.status === 404 &&
     PLAYBACK_CONTROL_REQUESTS.has(`${method} ${path}`) &&
