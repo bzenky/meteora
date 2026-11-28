@@ -40,6 +40,11 @@ export function libraryItemKind(uri: string): LibraryItemKind | null {
   return match ? (match[1] as LibraryItemKind) : null;
 }
 
+/** Spotify deletes a playlist you own when you unfollow it, so spoti refuses instead. */
+export function ownPlaylistUnfollowRefusal(playlistName: string): string {
+  return `You own ${sanitizeOneLineText(playlistName)}. Unfollowing your own playlist deletes it from Spotify, so spoti will not do that.`;
+}
+
 /** For example "Followed artist Linkin Park" or "Removed album Meteora". */
 export function describeLibraryChange(kind: LibraryItemKind, saved: boolean, label: string): string {
   const words = LIBRARY_ITEM_WORDS[kind];

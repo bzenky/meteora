@@ -38,6 +38,12 @@ const commands = [
   'liked',
   'like',
   'unlike',
+  'albums',
+  'following',
+  'save',
+  'unsave',
+  'follow',
+  'unfollow',
   'recent',
   'top',
   'update',
@@ -134,6 +140,15 @@ describe('generateCompletionScript', () => {
       expect(script).toMatch(/(?:--description|-l description)/);
       expectWords(script, ['bash', 'zsh', 'fish']);
       expect(script).not.toContain('--json');
+    }
+  });
+
+  it('offers the library commands where each shell lists commands', () => {
+    const words = 'albums following save unsave follow unfollow';
+    expect(generateCompletionScript('bash')).toContain(`unlike ${words} recent`);
+    expect(generateCompletionScript('fish')).toContain(`unlike ${words} recent`);
+    for (const word of words.split(' ')) {
+      expect(generateCompletionScript('zsh')).toContain(`'${word}:`);
     }
   });
 

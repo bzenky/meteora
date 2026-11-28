@@ -6,7 +6,7 @@ _spoti_completion() {
   cur="\${COMP_WORDS[COMP_CWORD]}"
   command="\${COMP_WORDS[1]}"
 
-  local commands="setup login logout status config interactive now open launch lyrics pause resume next previous device seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove add playlist liked like unlike recent top tt ta update search play completion i p pa r np ly q s vol devices dev devs pl pls rep rec n prev sk rst app alb art"
+  local commands="setup login logout status config interactive now open launch lyrics pause resume next previous device seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove add playlist liked like unlike albums following save unsave follow unfollow recent top tt ta update search play completion i p pa r np ly q s vol devices dev devs pl pls rep rec n prev sk rst app alb art"
   local global_options="-h --help -V --version"
 
   if (( COMP_CWORD == 1 )); then
@@ -48,8 +48,14 @@ _spoti_completion() {
     playlist-remove)
       COMPREPLY=( $(compgen -W "--yes -h --help" -- "$cur") )
       ;;
-    playlists|pls|liked|recent|rec|search|s)
+    playlists|pls|liked|albums|following|recent|rec|search|s)
       COMPREPLY=( $(compgen -W "-l --limit -h --help" -- "$cur") )
+      ;;
+    save|unsave)
+      COMPREPLY=( $(compgen -W "album --first -h --help" -- "$cur") )
+      ;;
+    follow|unfollow)
+      COMPREPLY=( $(compgen -W "artist playlist --first -h --help" -- "$cur") )
       ;;
     top)
       COMPREPLY=( $(compgen -W "tracks artists --range -r --limit -l -h --help" -- "$cur") )
@@ -125,6 +131,12 @@ _spoti() {
     'liked:browse and optionally play your liked tracks'
     'like:add the current track to your Spotify library'
     'unlike:remove the current track from your Spotify library'
+    'albums:browse and optionally play your saved albums'
+    'following:browse and optionally play the artists you follow'
+    'save:save a searched album to your library'
+    'unsave:remove a searched album from your library'
+    'follow:follow a searched artist or playlist'
+    'unfollow:unfollow an artist or a playlist you follow'
     'recent:browse and optionally play recently played tracks'
     'top:browse and optionally play your top tracks or artists'
     'tt:browse and optionally play your top tracks'
@@ -205,8 +217,14 @@ _spoti() {
         playlist-remove)
           _arguments '--yes[skip the confirmation prompt]' '1:playlist:' '2:position:'
           ;;
-        playlists|pls|liked|recent|rec)
+        playlists|pls|liked|albums|following|recent|rec)
           _arguments '(-l --limit)'{-l,--limit}'[number of items per page]:number:'
+          ;;
+        save|unsave)
+          _arguments '--first[select the first result without prompting]' '1:type:(album)' '*:query:'
+          ;;
+        follow|unfollow)
+          _arguments '--first[select the first result without prompting]' '1:type:(artist playlist)' '*:query:'
           ;;
         top)
           _arguments '1:type:(tracks artists)' '(-r --range)'{-r,--range}'[short, medium, or long term]:range:(short medium long)' '(-l --limit)'{-l,--limit}'[number of items per page]:number:'
@@ -246,7 +264,7 @@ complete -c spoti -s h -l help -d 'Display help'
 complete -c spoti -s V -l version -d 'Display version'
 
 function __spoti_needs_command
-  not __fish_seen_subcommand_from setup login logout status config interactive now open launch lyrics pause resume next previous device devices seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove add playlist liked like unlike recent top tt ta update search play completion i p pa r np ly q s vol dev devs pl pls rep rec n prev sk rst app alb art
+  not __fish_seen_subcommand_from setup login logout status config interactive now open launch lyrics pause resume next previous device devices seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove add playlist liked like unlike albums following save unsave follow unfollow recent top tt ta update search play completion i p pa r np ly q s vol dev devs pl pls rep rec n prev sk rst app alb art
 end
 complete -c spoti -n __spoti_needs_command -a setup -d 'Save your Spotify application client ID'
 complete -c spoti -n __spoti_needs_command -a login -d 'Log in to Spotify'
@@ -281,6 +299,12 @@ complete -c spoti -n __spoti_needs_command -a playlist -d 'Show a playlist'
 complete -c spoti -n __spoti_needs_command -a liked -d 'Browse and optionally play liked tracks'
 complete -c spoti -n __spoti_needs_command -a like -d 'Like the current track'
 complete -c spoti -n __spoti_needs_command -a unlike -d 'Unlike the current track'
+complete -c spoti -n __spoti_needs_command -a albums -d 'Browse and optionally play your saved albums'
+complete -c spoti -n __spoti_needs_command -a following -d 'Browse and optionally play the artists you follow'
+complete -c spoti -n __spoti_needs_command -a save -d 'Save a searched album to your library'
+complete -c spoti -n __spoti_needs_command -a unsave -d 'Remove a searched album from your library'
+complete -c spoti -n __spoti_needs_command -a follow -d 'Follow a searched artist or playlist'
+complete -c spoti -n __spoti_needs_command -a unfollow -d 'Unfollow an artist or a playlist you follow'
 complete -c spoti -n __spoti_needs_command -a recent -d 'Browse and optionally play recently played tracks'
 complete -c spoti -n __spoti_needs_command -a top -d 'Browse and optionally play your top tracks or artists'
 complete -c spoti -n __spoti_needs_command -a tt -d 'Browse and optionally play your top tracks'
@@ -305,7 +329,10 @@ complete -c spoti -n '__fish_seen_subcommand_from playlist-edit' -l description 
 complete -c spoti -n '__fish_seen_subcommand_from playlist-edit' -l public -d 'Make the playlist public'
 complete -c spoti -n '__fish_seen_subcommand_from playlist-edit' -l private -d 'Make the playlist private'
 complete -c spoti -n '__fish_seen_subcommand_from playlist-remove' -l yes -d 'Skip the confirmation prompt'
-complete -c spoti -n '__fish_seen_subcommand_from playlists pls liked recent rec' -s l -l limit -r -d 'Number of items per page'
+complete -c spoti -n '__fish_seen_subcommand_from save unsave follow unfollow' -l first -d 'Select the first result without prompting'
+complete -c spoti -n '__fish_seen_subcommand_from save unsave' -a 'album'
+complete -c spoti -n '__fish_seen_subcommand_from follow unfollow' -a 'artist playlist'
+complete -c spoti -n '__fish_seen_subcommand_from playlists pls liked albums following recent rec' -s l -l limit -r -d 'Number of items per page'
 complete -c spoti -n '__fish_seen_subcommand_from search s' -s l -l limit -r -d 'Maximum number of results'
 complete -c spoti -n '__fish_seen_subcommand_from top' -a 'tracks artists'
 complete -c spoti -n '__fish_seen_subcommand_from top' -s r -l range -r -d 'short, medium, or long term'

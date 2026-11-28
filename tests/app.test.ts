@@ -112,6 +112,10 @@ function dependencies() {
     library: {
       getLikedTracks: vi.fn(),
       getLikedTracksPage: vi.fn(),
+      getSavedAlbumsPage: vi.fn(),
+      getFollowedArtistsPage: vi.fn(),
+      saveItem: vi.fn(),
+      removeItem: vi.fn(),
       likeCurrentTrack: vi.fn(),
       unlikeCurrentTrack: vi.fn(),
     } as unknown as LibraryService,
@@ -1301,6 +1305,166 @@ describe('CLI application', () => {
     expect(deps.library.getLikedTracksPage).toHaveBeenNthCalledWith(2, { offset: 1 }, 1);
     expect(deps.player.playTrack).toHaveBeenCalledWith(secondTrack.uri);
     expect(deps.messages.join('\n')).toContain('Liked tracks — page 2 · 2-2 of 2');
+  });
+
+  it('lists saved albums and plays the selected one', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.library.getSavedAlbumsPage).mockResolvedValue({
+      items: [{ addedAt: '2026-09-05T00:00:00Z', album }],
+      nextToken: null,
+      total: 1,
+    });
+    deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
+
+    await run(['albums', '--limit', '5'], deps);
+
+    expect(deps.library.getSavedAlbumsPage).toHaveBeenCalledWith(undefined, 5);
+    expect(deps.messages[0]).toContain('Saved albums — page 1 · 1-1 of 1');
+    expect(deps.messages[0]).toContain('1. Meteora — Linkin Park · 13 tracks');
+    expect(deps.player.playContext).toHaveBeenCalledWith(album.uri);
+    expect(deps.messages).toContain('▶ Playing album Meteora');
+  });
+
+  it('follows the cursor to a later followed-artists page and plays the selection', async () => {
+    const deps = dependencies();
+    const second: Artist = { id: 'artist-2', uri: 'spotify:artist:artist-2', name: 'Deftones' };
+    vi.mocked(deps.library.getFollowedArtistsPage)
+      .mockResolvedValueOnce({ items: [artist], nextToken: { after: 'artist-1' }, total: 2 })
+      .mockResolvedValueOnce({ items: [second], nextToken: null, total: 2 });
+    deps.choosePageAction
+      .mockResolvedValueOnce({ type: 'next' })
+      .mockResolvedValueOnce({ type: 'select', index: 0 });
+
+    await run(['following', '-l', '1'], deps);
+
+    expect(deps.library.getFollowedArtistsPage).toHaveBeenNthCalledWith(1, undefined, 1);
+    expect(deps.library.getFollowedArtistsPage).toHaveBeenNthCalledWith(2, { after: 'artist-1' }, 1);
+    expect(deps.messages.join('\n')).toContain('Followed artists — page 2 · 2-2 of 2');
+    expect(deps.player.playContext).toHaveBeenCalledWith(second.uri);
+    expect(deps.messages).toContain('▶ Playing artist Deftones');
+  });
+
+  it('saves and removes a searched album', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.search.searchAlbums).mockResolvedValue([album]);
+
+    await run(['save', 'album', 'meteora', '--first'], deps);
+    await run(['unsave', 'album', 'meteora', '--first'], deps);
+
+    expect(deps.search.searchAlbums).toHaveBeenCalledWith('meteora');
+    expect(deps.library.saveItem).toHaveBeenCalledExactlyOnceWith(album.uri);
+    expect(deps.library.removeItem).toHaveBeenCalledExactlyOnceWith(album.uri);
+    expect(deps.messages).toEqual(['✓ Saved album Meteora', '✓ Removed album Meteora']);
+  });
+
+  it('lets the user pick which searched album to save', async () => {
+    const deps = dependencies();
+    const other = { ...album, id: 'album-2', uri: 'spotify:album:album-2', name: 'Hybrid Theory' };
+    vi.mocked(deps.search.searchAlbums).mockResolvedValue([album, other]);
+    deps.chooseAlbum.mockResolvedValue(other);
+
+    await run(['save', 'album', 'linkin', 'park'], deps);
+
+    expect(deps.search.searchAlbums).toHaveBeenCalledWith('linkin park');
+    expect(deps.library.saveItem).toHaveBeenCalledWith(other.uri);
+    expect(deps.messages).toEqual(['✓ Saved album Hybrid Theory']);
+  });
+
+  it('follows and unfollows a searched artist', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.search.searchArtists).mockResolvedValue([artist]);
+
+    await run(['follow', 'artist', 'linkin', 'park', '--first'], deps);
+    await run(['unfollow', 'artist', 'linkin', 'park', '--first'], deps);
+
+    expect(deps.library.saveItem).toHaveBeenCalledExactlyOnceWith(artist.uri);
+    expect(deps.library.removeItem).toHaveBeenCalledExactlyOnceWith(artist.uri);
+    expect(deps.messages).toEqual([
+      '✓ Followed artist Linkin Park',
+      '✓ Unfollowed artist Linkin Park',
+    ]);
+  });
+
+  it('follows a searched playlist', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.search.searchPlaylists).mockResolvedValue([{ ...playlist, ownerId: 'someone-else' }]);
+
+    await run(['follow', 'playlist', 'workout', '--first'], deps);
+
+    expect(deps.library.saveItem).toHaveBeenCalledExactlyOnceWith(playlist.uri);
+    expect(deps.messages).toEqual(['✓ Followed playlist Workout']);
+  });
+
+  it('unfollows a followed playlist chosen by name or number', async () => {
+    const deps = dependencies();
+    const followed = { ...playlist, ownerId: 'someone-else', name: 'Focus' };
+    vi.mocked(deps.auth.getCurrentUser).mockResolvedValue({ id: 'user-1', displayName: 'Bruno' });
+    vi.mocked(deps.playlist.listPlaylists).mockResolvedValue([playlist, followed]);
+    vi.mocked(deps.playlist.getPlaylistByNumber).mockResolvedValue(followed);
+
+    await run(['unfollow', 'playlist', 'focus', '--first'], deps);
+    await run(['unfollow', 'playlist', '2'], deps);
+
+    expect(deps.library.removeItem).toHaveBeenCalledTimes(2);
+    expect(deps.library.removeItem).toHaveBeenCalledWith(followed.uri);
+    expect(deps.messages).toEqual(['✓ Unfollowed playlist Focus', '✓ Unfollowed playlist Focus']);
+  });
+
+  it('refuses to unfollow a playlist the user owns', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.auth.getCurrentUser).mockResolvedValue({ id: 'user-1', displayName: 'Bruno' });
+    vi.mocked(deps.playlist.listPlaylists).mockResolvedValue([playlist]);
+
+    await expect(run(['unfollow', 'playlist', 'workout', '--first'], deps)).rejects.toThrow(
+      'You own Workout. Unfollowing your own playlist deletes it from Spotify, so spoti will not do that.',
+    );
+    expect(deps.library.removeItem).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [['save', 'artist', 'x'], 'Choose what to save: album.'],
+    [['unsave', 'playlist', 'x'], 'Choose what to unsave: album.'],
+    [['follow', 'album', 'x'], 'Choose what to follow: artist or playlist.'],
+    [['unfollow', 'track', 'x'], 'Choose what to unfollow: artist or playlist.'],
+  ])('rejects the unsupported library target in %j before searching', async (args, message) => {
+    const deps = dependencies();
+
+    await expect(run(args, deps)).rejects.toThrow(message);
+    expect(deps.search.searchAlbums).not.toHaveBeenCalled();
+    expect(deps.library.saveItem).not.toHaveBeenCalled();
+    expect(deps.library.removeItem).not.toHaveBeenCalled();
+  });
+
+  it('reports a library search with no results without writing', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.search.searchArtists).mockResolvedValue([]);
+
+    await run(['follow', 'artist', 'nobody'], deps);
+
+    expect(deps.messages).toEqual(['No artists found for "nobody".']);
+    expect(deps.library.saveItem).not.toHaveBeenCalled();
+  });
+
+  it('does not write when the album selection is cancelled', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.search.searchAlbums).mockResolvedValue([album]);
+    deps.chooseAlbum.mockResolvedValue(null);
+
+    await run(['save', 'album', 'meteora'], deps);
+
+    expect(deps.messages).toEqual(['Selection cancelled.']);
+    expect(deps.library.saveItem).not.toHaveBeenCalled();
+  });
+
+  it('shows Spotify-provided names on one sanitized line', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.search.searchAlbums).mockResolvedValue([
+      { ...album, name: 'Meteora\u001b[31m\nforged' },
+    ]);
+
+    await run(['save', 'album', 'meteora', '--first'], deps);
+
+    expect(deps.messages).toEqual(['✓ Saved album Meteora forged']);
   });
 
   it('lists recently played tracks', async () => {

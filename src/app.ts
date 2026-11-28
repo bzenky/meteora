@@ -4,13 +4,20 @@ import { resolveRedirectUri } from './auth/config.js';
 import type { AuthService } from './services/auth.service.js';
 import type { CatalogService } from './services/catalog.service.js';
 import type { DeviceService } from './services/device.service.js';
-import type { LibraryService } from './services/library.service.js';
+import {
+  describeLibraryChange,
+  LIBRARY_ITEM_WORDS,
+  ownPlaylistUnfollowRefusal,
+  type LibraryItemKind,
+  type LibraryService,
+} from './services/library.service.js';
 import type { LyricsService } from './services/lyrics.service.js';
 import type {
   Album,
   Artist,
   Playlist,
   RecentlyPlayedTrack,
+  SavedAlbum,
   SavedTrack,
   SpotifyContextType,
   TopItemsRange,
@@ -18,7 +25,12 @@ import type {
 } from './services/models.js';
 import type { PlayerService } from './services/player.service.js';
 import type { PlaylistService } from './services/playlist.service.js';
-import type { OffsetToken, Page, RecentCursorToken } from './services/pagination.js';
+import type {
+  ArtistCursorToken,
+  OffsetToken,
+  Page,
+  RecentCursorToken,
+} from './services/pagination.js';
 import type { QueueService } from './services/queue.service.js';
 import type { RecentService } from './services/recent.service.js';
 import type { SearchService } from './services/search.service.js';
@@ -1090,7 +1102,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       const track = await dependencies.library.likeCurrentTrack();
       dependencies.output.log(
         track
-          ? `♥ Liked ${safe(track.name)} — ${safeArtists(track.artists)}`
+          ? `♥ ${LIBRARY_ITEM_WORDS.track.saved} ${safe(track.name)} — ${safeArtists(track.artists)}`
           : 'No playable track is currently selected.',
       );
     });
@@ -1102,10 +1114,144 @@ export function createProgram(dependencies: AppDependencies): Command {
       const track = await dependencies.library.unlikeCurrentTrack();
       dependencies.output.log(
         track
-          ? `♡ Unliked ${safe(track.name)} — ${safeArtists(track.artists)}`
+          ? `♡ ${LIBRARY_ITEM_WORDS.track.removed} ${safe(track.name)} — ${safeArtists(track.artists)}`
           : 'No playable track is currently selected.',
       );
     });
+
+  program
+    .command('albums')
+    .description('Browse and optionally play your saved albums')
+    .option('-l, --limit <number>', 'number of albums per page', parseCollectionLimit, 20)
+    .action(async (options: { limit: number }) => {
+      const browser = createCollectionBrowser<SavedAlbum, OffsetToken>({
+        title: 'Saved albums',
+        loadPage: (token) =>
+          runTask('Loading saved albums…', () =>
+            dependencies.library.getSavedAlbumsPage(token, options.limit),
+          ),
+        formatItem: (item, index) => formatAlbum(item.album, index, styles),
+      });
+      const selected = await browser.select();
+      if (!selected) return;
+      await dependencies.player.playContext(selected.album.uri);
+      dependencies.output.log(`▶ Playing album ${safe(selected.album.name)}`);
+    });
+
+  program
+    .command('following')
+    .description('Browse and optionally play the artists you follow')
+    .option('-l, --limit <number>', 'number of artists per page', parseCollectionLimit, 20)
+    .action(async (options: { limit: number }) => {
+      const browser = createCollectionBrowser<Artist, ArtistCursorToken>({
+        title: 'Followed artists',
+        loadPage: (token) =>
+          runTask('Loading followed artists…', () =>
+            dependencies.library.getFollowedArtistsPage(token, options.limit),
+          ),
+        formatItem: (artist, index) => formatArtist(artist, index, styles),
+      });
+      const selected = await browser.select();
+      if (!selected) return;
+      await dependencies.player.playContext(selected.uri);
+      dependencies.output.log(`▶ Playing artist ${safe(selected.name)}`);
+    });
+
+  interface LibraryTarget {
+    uri: string;
+    label: string;
+    ownerId?: string;
+  }
+
+  const findLibraryTarget = async (
+    kind: Exclude<LibraryItemKind, 'track'>,
+    query: string,
+    first: boolean,
+    saved: boolean,
+  ): Promise<LibraryTarget | null> => {
+    if (kind !== 'playlist') {
+      const selection = await selectPlaybackItem({
+        type: kind,
+        query,
+        first,
+        dependencies,
+        chooseTrack,
+        chooseAlbum,
+        chooseArtist,
+        choosePlaylist,
+        runTask,
+      });
+      return selection && { uri: selection.uri, label: selection.label };
+    }
+
+    // Following searches all of Spotify. Unfollowing can only target a playlist you already have.
+    let playlist: Playlist | null | undefined;
+    if (saved) {
+      const found = await runTask('Searching playlists…', () =>
+        dependencies.search.searchPlaylists(query),
+      );
+      if (found.length === 0) return reportNoResults(dependencies.output, 'playlists', query);
+      playlist = first ? found[0] : await choosePlaylist(found);
+    } else if (/^\d+$/.test(query)) {
+      playlist = await runTask('Loading playlist…', () =>
+        dependencies.playlist.getPlaylistByNumber(Number(query)),
+      );
+      if (!playlist) throw playlistNumberOutOfRange(query);
+    } else {
+      const matches = (
+        await runTask('Loading playlists…', () => dependencies.playlist.listPlaylists(50))
+      ).filter((item) => item.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+      if (matches.length === 0) return reportNoResults(dependencies.output, 'playlists', query);
+      playlist = first ? matches[0] : await choosePlaylist(matches);
+    }
+    if (!playlist) {
+      dependencies.output.log('Selection cancelled.');
+      return null;
+    }
+    return { uri: playlist.uri, label: safe(playlist.name), ownerId: playlist.ownerId };
+  };
+
+  const libraryCommands: ReadonlyArray<{
+    name: string;
+    saved: boolean;
+    kinds: ReadonlyArray<Exclude<LibraryItemKind, 'track'>>;
+    description: string;
+  }> = [
+    { name: 'save', saved: true, kinds: ['album'], description: 'Save a searched album to your library' },
+    { name: 'unsave', saved: false, kinds: ['album'], description: 'Remove a searched album from your library' },
+    { name: 'follow', saved: true, kinds: ['artist', 'playlist'], description: 'Follow a searched artist or playlist' },
+    { name: 'unfollow', saved: false, kinds: ['artist', 'playlist'], description: 'Unfollow an artist or a playlist you follow' },
+  ];
+
+  for (const libraryCommand of libraryCommands) {
+    const choices = libraryCommand.kinds.join(' or ');
+    program
+      .command(libraryCommand.name)
+      .description(libraryCommand.description)
+      .argument('<type>', choices)
+      .argument('<query...>', 'name to search for')
+      .option('--first', 'select the first result without prompting')
+      .action(async (typeValue: string, queryParts: string[], options: { first?: boolean }) => {
+        const kind = libraryCommand.kinds.find((candidate) => candidate === typeValue.toLocaleLowerCase());
+        if (!kind) {
+          throw new ConfigurationError(`Choose what to ${libraryCommand.name}: ${choices}.`);
+        }
+        const query = queryParts.join(' ').trim();
+        const target = await findLibraryTarget(kind, query, options.first ?? false, libraryCommand.saved);
+        if (!target) return;
+
+        if (kind === 'playlist' && !libraryCommand.saved) {
+          const user = await dependencies.auth.getCurrentUser();
+          if (target.ownerId === user.id) throw new AppError(ownPlaylistUnfollowRefusal(target.label));
+        }
+        await runTask('Updating your library…', () =>
+          libraryCommand.saved
+            ? dependencies.library.saveItem(target.uri)
+            : dependencies.library.removeItem(target.uri),
+        );
+        dependencies.output.log(`✓ ${describeLibraryChange(kind, libraryCommand.saved, target.label)}`);
+      });
+  }
 
   program
     .command('recent')
