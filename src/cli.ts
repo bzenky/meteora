@@ -20,6 +20,11 @@ import {
 } from './services/update.service.js';
 import { FileConfigStore } from './storage/config.js';
 import { FileUpdateCacheStore, type UpdateCache } from './storage/update-cache.js';
+import {
+  FileVersionHistoryStore,
+  getUpgradeHint,
+  recordVersion,
+} from './storage/version-history.js';
 import { SpotifyClient } from './spotify/client.js';
 import { consoleOutput, createOutputStyles } from './ui/output.js';
 import { startUpdateWorker } from './update-worker.js';
@@ -38,6 +43,7 @@ const queue = new QueueService(spotify);
 const recent = new RecentService(spotify);
 const lyrics = new LyricsService();
 const updateCache = new FileUpdateCacheStore();
+const versionHistory = new FileVersionHistoryStore();
 const update = new UpdateService(VERSION, { cache: updateCache });
 const program = createProgram({
   auth,
@@ -52,6 +58,7 @@ const program = createProgram({
   search,
   update,
   config,
+  versionHistory,
   output: consoleOutput,
   openExternal: open,
   styles: createOutputStyles(Boolean(process.stdout.isTTY), process.env),
@@ -62,6 +69,14 @@ const program = createProgram({
   },
 });
 
+const history = process.stderr.isTTY ? await versionHistory.read() : null;
+const isChangelogCommand = ['changelog', 'whats-new'].includes(process.argv[2] ?? '');
+const upgradeHint = isChangelogCommand ? null : getUpgradeHint(history, VERSION);
+if (process.stderr.isTTY) {
+  const recordedHistory = recordVersion(history, VERSION);
+  if (recordedHistory !== history) await versionHistory.write(recordedHistory).catch(() => undefined);
+}
+
 const isUpdateCommand = process.argv[2] === 'update';
 const cachedUpdate = isUpdateCommand ? null : await updateCache.read().catch(() => null);
 const updateMessage = getCachedUpdateMessage(cachedUpdate, VERSION);
@@ -71,6 +86,7 @@ if (!isUpdateCommand && shouldRefreshUpdateCache(cachedUpdate, VERSION)) {
 
 try {
   await program.parseAsync(process.argv);
+  if (upgradeHint) consoleOutput.error(upgradeHint);
   if (updateMessage && process.stderr.isTTY) {
     consoleOutput.error(updateMessage);
   }

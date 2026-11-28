@@ -362,11 +362,14 @@ Check for updates or install the latest npm release:
 ```bash
 spoti update --check
 spoti update
+spoti changelog
 ```
 
 `spoti now --short` prints a single line such as `▶ Linkin Park — Numb` and exits, making it suitable for prompts and status bars. `spoti open` opens the current track's Spotify page in the system browser or registered Spotify handler.
 
 `spoti update` asks for confirmation before installing the exact version returned by the update check. Press Enter to confirm, or Escape or Ctrl+C to cancel. It never installs an update silently. Normal commands use a cached update result and refresh it in a detached process at most once every 24 hours, so npm availability does not delay or break Spotify controls.
+
+`spoti changelog` (alias `spoti whats-new`) shows the release notes for every version since the one you used before, read from the `CHANGELOG.md` that ships with the package, so it works offline. Pass a version, such as `spoti changelog 1.13.0`, to see one release. The first time a newer version runs in a terminal, `spoti` prints a one-line hint to stderr pointing to `spoti changelog`, whether you updated with `spoti update` or with npm directly.
 
 Remove local credentials:
 

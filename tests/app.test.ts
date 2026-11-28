@@ -375,6 +375,27 @@ describe('CLI application', () => {
     expect(deps.requestSpotifyClientId).not.toHaveBeenCalled();
   });
 
+  it('shows the changelog since the previous version, or for one version', async () => {
+    const deps = dependencies();
+    const older = '0.1.0';
+    Object.assign(deps, {
+      readChangelog: async () =>
+        `## [${VERSION}] - 2026-12-01\n\n### Added\n\n- New.\n\n## [${older}] - 2026-11-01\n\n- Old.\n`,
+      versionHistory: {
+        read: vi.fn().mockResolvedValue({ lastRunVersion: VERSION, previousVersion: older }),
+        write: vi.fn(),
+      },
+    });
+
+    await run(['changelog'], deps);
+    expect(deps.messages[0]).toBe(`spoti ${VERSION} (2026-12-01)\n\nAdded\n\n- New.`);
+
+    await run(['whats-new', `v${older}`], deps);
+    expect(deps.messages[1]).toBe(`spoti ${older} (2026-11-01)\n\n- Old.`);
+
+    await expect(run(['changelog', '0.0.1'], deps)).rejects.toThrow('No changelog entry for spoti 0.0.1.');
+  });
+
   it('reads and updates configuration values', async () => {
     const deps = dependencies();
     await run(['config'], deps);
@@ -1552,6 +1573,30 @@ describe('CLI application', () => {
     await run(['update'], deps);
 
     expect(deps.update.installLatest).toHaveBeenCalledWith(true, '0.3.0');
-    expect(deps.messages).toContain('✓ Updated spoti to 0.3.0.');
+    expect(deps.messages).toContain("✓ Updated spoti to 0.3.0.\n\nSee what's new: spoti changelog");
+  });
+
+  it('records the update so the next run does not repeat the hint', async () => {
+    const deps = dependencies();
+    const versionHistory = {
+      read: vi.fn().mockResolvedValue({ lastRunVersion: '0.2.0' }),
+      write: vi.fn().mockResolvedValue(undefined),
+    };
+    Object.assign(deps, { versionHistory });
+    vi.mocked(deps.update.checkForeground).mockResolvedValue({
+      status: 'update-available',
+      currentVersion: '0.2.0',
+      latestVersion: '0.3.0',
+      checkedAt: 1,
+      source: 'registry',
+    });
+    deps.confirmUpdate.mockResolvedValue(true);
+
+    await run(['update'], deps);
+
+    expect(versionHistory.write).toHaveBeenCalledWith({
+      lastRunVersion: '0.3.0',
+      previousVersion: '0.2.0',
+    });
   });
 });

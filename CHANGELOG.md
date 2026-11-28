@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `spoti changelog` (alias `spoti whats-new`) shows what changed since the version you used before, or one release with `spoti changelog <version>`. The notes ship in the package, so it works offline.
+- After an update, the first command run in a terminal prints a one-line hint pointing to `spoti changelog`. `spoti update` ends with the same hint.
+
 - `spoti interactive` logs in first, starting the guided setup if needed, when no Spotify credentials are saved, instead of opening on "You are not logged in" errors.
 
 ### Fixed

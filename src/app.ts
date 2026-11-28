@@ -1,6 +1,12 @@
 import { Command } from 'commander';
 
 import { resolveRedirectUri } from './auth/config.js';
+import {
+  formatChangelogSections,
+  parseChangelog,
+  readBundledChangelog,
+  selectChangelogSections,
+} from './changelog.js';
 import type { AuthService } from './services/auth.service.js';
 import type { CatalogService } from './services/catalog.service.js';
 import type { DeviceService } from './services/device.service.js';
@@ -44,6 +50,7 @@ import {
   type ConfigKey,
   type ConfigStore,
 } from './storage/config.js';
+import { recordVersion, type VersionHistoryStore } from './storage/version-history.js';
 import {
   formatAlbum,
   formatAlbumDetail,
@@ -118,6 +125,8 @@ export interface AppDependencies {
   choosePlaylistAction?: typeof selectPlaylistAction;
   requestSpotifyClientId?: typeof promptSpotifyClientId;
   environment?: NodeJS.ProcessEnv;
+  versionHistory?: VersionHistoryStore;
+  readChangelog?: () => Promise<string>;
   confirmUpdate?: typeof confirmUpdate;
   confirmPlaylistRemoval?: typeof confirmPlaylistRemoval;
   progress?: ProgressRunner;
@@ -1392,7 +1401,35 @@ export function createProgram(dependencies: AppDependencies): Command {
         return;
       }
       await dependencies.update.installLatest(true, result.latestVersion);
-      dependencies.output.log(`✓ Updated spoti to ${result.latestVersion}.`);
+      const history = (await dependencies.versionHistory?.read()) ?? null;
+      await dependencies.versionHistory
+        ?.write(recordVersion(history ?? { lastRunVersion: result.currentVersion }, result.latestVersion))
+        .catch(() => undefined);
+      dependencies.output.log(
+        `✓ Updated spoti to ${result.latestVersion}.\n\nSee what's new: spoti changelog`,
+      );
+    });
+
+  program
+    .command('changelog')
+    .alias('whats-new')
+    .description("Show what's new in spoti")
+    .argument('[version]', 'show the notes for one version')
+    .action(async (requestedVersion?: string) => {
+      const sections = parseChangelog(await (dependencies.readChangelog ?? readBundledChangelog)());
+      const version = requestedVersion?.trim().replace(/^v/, '');
+      const history = (await dependencies.versionHistory?.read()) ?? null;
+      const selected = version
+        ? sections.filter((section) => section.version === version)
+        : selectChangelogSections(sections, VERSION, history?.previousVersion ?? null);
+      if (selected.length === 0) {
+        throw new AppError(
+          version
+            ? `No changelog entry for spoti ${safe(version)}.`
+            : `No changelog entry for spoti ${VERSION}.`,
+        );
+      }
+      dependencies.output.log(formatChangelogSections(selected, styles));
     });
 
   program
