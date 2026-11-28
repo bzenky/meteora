@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { LibraryService } from '../src/services/library.service.js';
+import {
+  LibraryService,
+  describeLibraryChange,
+  libraryItemKind,
+} from '../src/services/library.service.js';
 import type { SpotifyApi } from '../src/spotify/client.js';
 
 function createApi(): SpotifyApi {
@@ -17,27 +21,196 @@ const track = {
 };
 
 describe('LibraryService', () => {
-  it.each([true, false])('reads saved-track status (%s) through the URI library endpoint', async (liked) => {
+  it.each([true, false])('reads saved status (%s) through the URI library endpoint', async (saved) => {
     const api = createApi();
-    vi.mocked(api.get).mockResolvedValue([liked]);
+    vi.mocked(api.get).mockResolvedValue([saved]);
     const signal = new AbortController().signal;
 
-    await expect(new LibraryService(api).isTrackLiked(` ${track.uri} `, signal)).resolves.toBe(liked);
+    await expect(new LibraryService(api).isSaved(` ${track.uri} `, signal)).resolves.toBe(saved);
     expect(api.get).toHaveBeenCalledWith('/me/library/contains', {
       query: { uris: track.uri }, signal,
     });
   });
 
-  it('does not interpret a malformed status response as an unliked track', async () => {
+  it.each([[[]], ['yes'], [[null]], [{ saved: true }]])(
+    'does not interpret a malformed status response (%j) as unsaved',
+    async (response) => {
+      const api = createApi();
+      vi.mocked(api.get).mockResolvedValue(response);
+      await expect(new LibraryService(api).isSaved(track.uri)).rejects.toThrow('invalid saved status');
+    },
+  );
+
+  it.each([
+    'spotify:episode:episode',
+    'spotify:show:show',
+    'spotify:user:someone',
+    'spotify:track:',
+    'https://open.spotify.com/track/abc',
+    '',
+  ])('rejects the unsupported URI %j instead of silently skipping it', async (uri) => {
     const api = createApi();
-    vi.mocked(api.get).mockResolvedValue([]);
-    await expect(new LibraryService(api).isTrackLiked(track.uri)).rejects.toThrow('invalid saved-track status');
+    const library = new LibraryService(api);
+
+    await expect(library.saveItem(uri)).rejects.toThrow(/Cannot save or follow/);
+    await expect(library.removeItem(uri)).rejects.toThrow(/Cannot save or follow/);
+    await expect(library.isSaved(uri)).rejects.toThrow(/Cannot save or follow/);
+    await expect(library.toggleSaved(uri)).rejects.toThrow(/Cannot save or follow/);
+    expect(api.put).not.toHaveBeenCalled();
+    expect(api.delete).not.toHaveBeenCalled();
+    expect(api.get).not.toHaveBeenCalled();
   });
 
-  it('ignores unsupported URIs when checking liked status', async () => {
+  it('shows an unsupported URI on one sanitized line', async () => {
+    const library = new LibraryService(createApi());
+    await expect(library.saveItem('spotify:episode:x\u001b[31m\nforged')).rejects.toThrow(
+      'Cannot save or follow "spotify:episode:x forged".',
+    );
+  });
+
+  it.each([
+    ['spotify:track:track-id', 'track'],
+    ['spotify:album:album-id', 'album'],
+    ['spotify:artist:artist-id', 'artist'],
+    ['spotify:playlist:37i9dQZF1DXcBWIGoYBM5M', 'playlist'],
+  ])('classifies %s as a %s', (uri, kind) => {
+    expect(libraryItemKind(uri)).toBe(kind);
+  });
+
+  it('uses one copy registry for every kind', () => {
+    expect(describeLibraryChange('track', true, 'Numb')).toBe('Liked track Numb');
+    expect(describeLibraryChange('album', true, 'Meteora')).toBe('Saved album Meteora');
+    expect(describeLibraryChange('album', false, 'Meteora')).toBe('Removed album Meteora');
+    expect(describeLibraryChange('artist', true, 'Linkin Park')).toBe('Followed artist Linkin Park');
+    expect(describeLibraryChange('playlist', false, 'Workout')).toBe('Unfollowed playlist Workout');
+  });
+
+  it.each([
+    ['spotify:album:album-id'],
+    ['spotify:artist:artist-id'],
+    ['spotify:playlist:playlist-id'],
+  ])('saves and removes %s with URI query parameters on /me/library', async (uri) => {
     const api = createApi();
-    await expect(new LibraryService(api).isTrackLiked('spotify:episode:episode')).resolves.toBe(false);
-    expect(api.get).not.toHaveBeenCalled();
+    const library = new LibraryService(api);
+    await library.saveItem(` ${uri} `);
+    await library.removeItem(uri);
+
+    expect(api.put).toHaveBeenCalledWith('/me/library', { query: { uris: uri } });
+    expect(api.delete).toHaveBeenCalledWith('/me/library', { query: { uris: uri } });
+  });
+
+  it('toggles from the current saved state and reports the new state', async () => {
+    const api = createApi();
+    vi.mocked(api.get).mockResolvedValueOnce([false]).mockResolvedValueOnce([true]);
+    const library = new LibraryService(api);
+    const uri = 'spotify:album:album-id';
+
+    await expect(library.toggleSaved(uri)).resolves.toBe(true);
+    expect(api.put).toHaveBeenCalledExactlyOnceWith('/me/library', { query: { uris: uri } });
+    await expect(library.toggleSaved(uri)).resolves.toBe(false);
+    expect(api.delete).toHaveBeenCalledExactlyOnceWith('/me/library', { query: { uris: uri } });
+  });
+
+  it('does not write when the saved state cannot be read', async () => {
+    const api = createApi();
+    vi.mocked(api.get).mockResolvedValue([]);
+    await expect(new LibraryService(api).toggleSaved(track.uri)).rejects.toThrow('invalid saved status');
+    expect(api.put).not.toHaveBeenCalled();
+    expect(api.delete).not.toHaveBeenCalled();
+  });
+
+  it('reads saved albums with the added date and continues by offset', async () => {
+    const api = createApi();
+    vi.mocked(api.get).mockResolvedValue({
+      items: [
+        {
+          added_at: '2026-02-03T00:00:00Z',
+          album: {
+            id: 'album-id',
+            uri: 'spotify:album:album-id',
+            name: 'Meteora',
+            artists: [{ id: 'artist-id', name: 'Linkin Park' }],
+            images: [],
+            total_tracks: 13,
+          },
+        },
+        { added_at: '2026-02-04T00:00:00Z', album: { name: 'No id', images: [] } },
+      ],
+      limit: 2,
+      offset: 20,
+      total: 45,
+      next: 'https://api.spotify.com/v1/me/albums?offset=22&limit=2',
+      previous: null,
+    });
+    const signal = new AbortController().signal;
+
+    await expect(new LibraryService(api).getSavedAlbumsPage({ offset: 20 }, 2, signal)).resolves.toEqual({
+      items: [
+        {
+          addedAt: '2026-02-03T00:00:00Z',
+          album: {
+            id: 'album-id',
+            uri: 'spotify:album:album-id',
+            name: 'Meteora',
+            artists: ['Linkin Park'],
+            totalTracks: 13,
+          },
+        },
+      ],
+      nextToken: { offset: 22 },
+      total: 45,
+    });
+    expect(api.get).toHaveBeenCalledWith('/me/albums', {
+      query: { limit: 2, offset: 20 }, signal,
+    });
+  });
+
+  it('pages followed artists by cursor and stops when Spotify sends no next page', async () => {
+    const api = createApi();
+    const artistBody = {
+      id: 'artist-id', uri: 'spotify:artist:artist-id', name: 'Linkin Park', images: [],
+    };
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({
+        artists: {
+          items: [artistBody],
+          next: 'https://api.spotify.com/v1/me/following?type=artist&after=artist-id&limit=1',
+          cursors: { after: 'artist-id' },
+          total: 2,
+          limit: 1,
+        },
+      })
+      .mockResolvedValueOnce({
+        artists: { items: [{ ...artistBody, id: 'b', uri: 'spotify:artist:b', name: 'Deftones' }], next: null, cursors: { after: 'b' }, total: 2, limit: 1 },
+      });
+    const library = new LibraryService(api);
+
+    const first = await library.getFollowedArtistsPage(undefined, 1);
+    expect(first).toEqual({
+      items: [{ id: 'artist-id', uri: 'spotify:artist:artist-id', name: 'Linkin Park' }],
+      nextToken: { after: 'artist-id' },
+      total: 2,
+    });
+    expect(api.get).toHaveBeenNthCalledWith(1, '/me/following', {
+      query: { type: 'artist', limit: 1 },
+    });
+
+    const second = await library.getFollowedArtistsPage(first.nextToken ?? undefined, 1);
+    expect(api.get).toHaveBeenNthCalledWith(2, '/me/following', {
+      query: { type: 'artist', limit: 1, after: 'artist-id' },
+    });
+    expect(second.items.map((item) => item.name)).toEqual(['Deftones']);
+    expect(second.nextToken).toBeNull();
+  });
+
+  it('does not invent a followed-artists continuation without a cursor', async () => {
+    const api = createApi();
+    vi.mocked(api.get).mockResolvedValue({
+      artists: { items: [], next: 'https://api.spotify.com/v1/me/following?after=x', limit: 20 },
+    });
+    await expect(new LibraryService(api).getFollowedArtistsPage()).resolves.toEqual({
+      items: [], nextToken: null,
+    });
   });
 
   it('keeps getLikedTracks compatible by returning first-page items', async () => {
@@ -102,18 +275,6 @@ describe('LibraryService', () => {
     ).resolves.toEqual({ items: [], nextToken: null });
   });
 
-  it('likes and unlikes with URI query parameters on /me/library', async () => {
-    const api = createApi();
-    const library = new LibraryService(api);
-    await library.likeTrack(track.uri);
-    await library.unlikeTrack(track.uri);
-
-    expect(api.put).toHaveBeenCalledWith('/me/library', { query: { uris: track.uri } });
-    expect(api.delete).toHaveBeenCalledWith('/me/library', {
-      query: { uris: track.uri },
-    });
-  });
-
   it('likes the current track and safely ignores non-track playback', async () => {
     const api = createApi();
     vi.mocked(api.get)
@@ -127,6 +288,14 @@ describe('LibraryService', () => {
 
     await expect(library.likeCurrentTrack()).resolves.toMatchObject({ name: 'Numb' });
     await expect(library.likeCurrentTrack()).resolves.toBeNull();
-    expect(api.put).toHaveBeenCalledTimes(1);
+    expect(api.put).toHaveBeenCalledExactlyOnceWith('/me/library', { query: { uris: track.uri } });
+  });
+
+  it('unlikes the current track by URI', async () => {
+    const api = createApi();
+    vi.mocked(api.get).mockResolvedValue({ is_playing: true, progress_ms: 0, item: track });
+
+    await expect(new LibraryService(api).unlikeCurrentTrack()).resolves.toMatchObject({ name: 'Numb' });
+    expect(api.delete).toHaveBeenCalledExactlyOnceWith('/me/library', { query: { uris: track.uri } });
   });
 });

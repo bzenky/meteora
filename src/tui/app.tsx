@@ -59,7 +59,7 @@ export interface TuiAppProps {
   config: Pick<ConfigStore, 'read' | 'set' | 'resetKey'>;
   playlists: TuiPlaylistLibrary & TuiPlaylistPicker;
   auth: TuiLibraryAuth;
-  library: TuiLikedLibrary & Pick<LibraryService, 'isTrackLiked' | 'likeTrack' | 'unlikeTrack'>;
+  library: TuiLikedLibrary & Pick<LibraryService, 'isSaved' | 'saveItem' | 'removeItem'>;
   recent: TuiRecentLibrary;
   lyrics: TuiLyrics;
   refreshIntervalMs?: number;
@@ -171,7 +171,7 @@ export function TuiApp({
     const controller = new AbortController();
     savedRequest.current = { uri: trackUri, controller };
     setSavedTrack({ uri: trackUri, liked: null, error: null });
-    void library.isTrackLiked(trackUri, controller.signal).then(
+    void library.isSaved(trackUri, controller.signal).then(
       (liked) => {
         if (!controller.signal.aborted) setSavedTrack({ uri: trackUri, liked, error: null });
       },
@@ -304,7 +304,7 @@ export function TuiApp({
       }
       const liked = !currentSavedTrack.liked;
       void runPlayerAction(liked ? 'Liking track…' : 'Unliking track…', async () => {
-        await (liked ? library.likeTrack(trackUri) : library.unlikeTrack(trackUri));
+        await (liked ? library.saveItem(trackUri) : library.removeItem(trackUri));
         // A status read started while navigating must not overwrite this completed save.
         if (savedRequest.current?.uri === trackUri) savedRequest.current.controller.abort();
         setSavedTrack((current) => current?.uri === trackUri

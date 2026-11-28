@@ -351,6 +351,20 @@ describe('AuthService refresh', () => {
     await expect(service.getAccessToken()).rejects.toThrow('playlist-read-private');
   });
 
+  it('asks for spoti login again when stored credentials predate the follow permissions', async () => {
+    const store = new MemoryCredentialStore({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      expiresAt: 999_999,
+      scopes: SPOTIFY_SCOPES.filter((scope) => !scope.startsWith('user-follow-')),
+    });
+    const service = new AuthService({ credentialStore: store, now: () => 100_000 });
+
+    await expect(service.getAccessToken()).rejects.toThrow(
+      'spoti needs new Spotify permissions (user-follow-read, user-follow-modify).\n\nRun: spoti login',
+    );
+  });
+
   it('deduplicates concurrent refresh and preserves an omitted refresh token', async () => {
     const credentials: Credentials = {
       accessToken: 'expired',

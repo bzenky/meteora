@@ -174,6 +174,15 @@ export interface SpotifySavedTrack {
   track: SpotifyTrack;
 }
 
+export interface SpotifySavedAlbum {
+  added_at: string;
+  album: SpotifySimplifiedAlbum;
+}
+
+export interface SpotifyFollowedArtistsResponse {
+  artists: SpotifyCursorPaging<SpotifyFullArtist> & { total?: number };
+}
+
 export type SpotifyRecentlyPlayedResponse =
   SpotifyCursorPaging<SpotifyRecentlyPlayedItem>;
 

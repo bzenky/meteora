@@ -103,9 +103,9 @@ function createTuiProps(player: TuiPlayer, search: TuiSearch) {
       getCurrentUser: vi.fn().mockResolvedValue({ id: 'user-1', displayName: 'Zenky' }),
     },
     library: {
-      isTrackLiked: vi.fn().mockResolvedValue(false),
-      likeTrack: vi.fn().mockResolvedValue(undefined),
-      unlikeTrack: vi.fn().mockResolvedValue(undefined),
+      isSaved: vi.fn().mockResolvedValue(false),
+      saveItem: vi.fn().mockResolvedValue(undefined),
+      removeItem: vi.fn().mockResolvedValue(undefined),
       getLikedTracksPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
       getTopTracksPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
       getTopArtistsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
@@ -127,7 +127,7 @@ describe('TuiApp', () => {
     props.playlists.getPlaylistItemsPage.mockResolvedValue({ items: Array.from({ length: 16 }, (_, index) => ({ ...playback.track, id: `track-${index}`, name: index === 15 ? 'Final track ' + 'a very long title '.repeat(10) : `Playlist song ${index}`, artists: ['Linkin Park ' + 'long artist '.repeat(10)] })), nextToken: null });
     const view = render(<TuiApp {...props} terminalSize={{ columns: 100, rows: 30 }} refreshIntervalMs={60_000} />);
     try {
-      await vi.waitFor(() => expect(props.library.isTrackLiked).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(props.library.isSaved).toHaveBeenCalledOnce());
       view.stdin.write('l');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
       view.stdin.write('\r');
@@ -166,7 +166,7 @@ describe('TuiApp', () => {
     const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
     try {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♡ Not liked'));
-      expect(props.library.isTrackLiked).toHaveBeenCalledWith(playback.track.uri, expect.any(AbortSignal));
+      expect(props.library.isSaved).toHaveBeenCalledWith(playback.track.uri, expect.any(AbortSignal));
       if (screen === 'lyrics') {
         view.stdin.write('y');
         await vi.waitFor(() => expect(view.lastFrame()).toContain('Lyrics from LRCLIB'));
@@ -177,15 +177,15 @@ describe('TuiApp', () => {
       const titleLine = view.lastFrame()?.split('\n').find((line) => line.includes(playback.track.name));
       expect(titleLine).toBeDefined();
       expect(titleLine).not.toMatch(/♥|♡|[Ll]iked/);
-      expect(props.library.likeTrack).toHaveBeenCalledExactlyOnceWith(playback.track.uri);
+      expect(props.library.saveItem).toHaveBeenCalledExactlyOnceWith(playback.track.uri);
       view.stdin.write('h');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♡ Not liked'));
       expect(view.lastFrame()).toContain('[h] Like');
-      expect(props.library.unlikeTrack).toHaveBeenCalledExactlyOnceWith(playback.track.uri);
+      expect(props.library.removeItem).toHaveBeenCalledExactlyOnceWith(playback.track.uri);
       expect(props.player.pause).not.toHaveBeenCalled();
       expect(props.player.resume).not.toHaveBeenCalled();
       expect(props.player.getCurrentPlayback).toHaveBeenCalledOnce();
-      expect(props.library.isTrackLiked).toHaveBeenCalledOnce();
+      expect(props.library.isSaved).toHaveBeenCalledOnce();
     } finally {
       view.unmount();
     }
@@ -193,15 +193,15 @@ describe('TuiApp', () => {
 
   it('unlikes an already saved track and preserves its status if the request fails', async () => {
     const props = createTuiProps(createPlayer(), createSearch());
-    props.library.isTrackLiked.mockResolvedValue(true);
-    props.library.unlikeTrack.mockRejectedValueOnce(new Error('Spotify save failed'));
+    props.library.isSaved.mockResolvedValue(true);
+    props.library.removeItem.mockRejectedValueOnce(new Error('Spotify save failed'));
     const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
     try {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Liked'));
       view.stdin.write('h');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Spotify save failed'));
       expect(view.lastFrame()).toContain('♥ Liked');
-      expect(props.library.likeTrack).not.toHaveBeenCalled();
+      expect(props.library.saveItem).not.toHaveBeenCalled();
       view.stdin.write('h');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♡ Not liked'));
       expect(view.lastFrame()).not.toContain('Spotify save failed');
@@ -214,23 +214,23 @@ describe('TuiApp', () => {
     const props = createTuiProps(createPlayer(), createSearch());
     let finishRead!: (liked: boolean) => void;
     let finishSave!: () => void;
-    props.library.isTrackLiked.mockReturnValue(new Promise((resolve) => { finishRead = resolve; }));
-    props.library.likeTrack.mockReturnValue(new Promise<void>((resolve) => { finishSave = resolve; }));
+    props.library.isSaved.mockReturnValue(new Promise((resolve) => { finishRead = resolve; }));
+    props.library.saveItem.mockReturnValue(new Promise<void>((resolve) => { finishSave = resolve; }));
     const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
     try {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Checking liked status'));
       view.stdin.write('h');
       await new Promise((resolve) => setTimeout(resolve, 30));
-      expect(props.library.likeTrack).not.toHaveBeenCalled();
-      expect(props.library.unlikeTrack).not.toHaveBeenCalled();
+      expect(props.library.saveItem).not.toHaveBeenCalled();
+      expect(props.library.removeItem).not.toHaveBeenCalled();
       finishRead(false);
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♡ Not liked'));
       view.stdin.write('h');
-      await vi.waitFor(() => expect(props.library.likeTrack).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(props.library.saveItem).toHaveBeenCalledOnce());
       view.stdin.write('h');
       await new Promise((resolve) => setTimeout(resolve, 30));
-      expect(props.library.likeTrack).toHaveBeenCalledOnce();
-      expect(props.library.unlikeTrack).not.toHaveBeenCalled();
+      expect(props.library.saveItem).toHaveBeenCalledOnce();
+      expect(props.library.removeItem).not.toHaveBeenCalled();
       finishSave();
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Liked'));
     } finally {
@@ -240,7 +240,7 @@ describe('TuiApp', () => {
 
   it('retries a failed status lookup without treating failure as an unliked track', async () => {
     const props = createTuiProps(createPlayer(), createSearch());
-    props.library.isTrackLiked.mockRejectedValueOnce(new Error('Run: spoti login')).mockResolvedValue(true);
+    props.library.isSaved.mockRejectedValueOnce(new Error('Run: spoti login')).mockResolvedValue(true);
     const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
     try {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Run: spoti login'));
@@ -248,8 +248,8 @@ describe('TuiApp', () => {
       expect(view.lastFrame()).not.toContain('♡ Not liked');
       view.stdin.write('h');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Liked'));
-      expect(props.library.likeTrack).not.toHaveBeenCalled();
-      expect(props.library.unlikeTrack).not.toHaveBeenCalled();
+      expect(props.library.saveItem).not.toHaveBeenCalled();
+      expect(props.library.removeItem).not.toHaveBeenCalled();
     } finally {
       view.unmount();
     }
@@ -258,13 +258,13 @@ describe('TuiApp', () => {
   it('ignores an old saved-status response after the playing track changes', async () => {
     const props = createTuiProps(createPlayer(), createSearch());
     let finishRead!: (liked: boolean) => void;
-    props.library.isTrackLiked.mockReturnValueOnce(new Promise((resolve) => { finishRead = resolve; }))
+    props.library.isSaved.mockReturnValueOnce(new Promise((resolve) => { finishRead = resolve; }))
       .mockResolvedValue(true);
     const nextPlayback = { ...playback, track: { ...playback.track, uri: 'spotify:track:track-2', id: 'track-2', name: 'Faint' } };
     const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
     try {
-      await vi.waitFor(() => expect(props.library.isTrackLiked).toHaveBeenCalledOnce());
-      const signal = props.library.isTrackLiked.mock.calls[0]?.[1] as AbortSignal;
+      await vi.waitFor(() => expect(props.library.isSaved).toHaveBeenCalledOnce());
+      const signal = props.library.isSaved.mock.calls[0]?.[1] as AbortSignal;
       vi.mocked(props.player.getCurrentPlayback).mockResolvedValue(nextPlayback);
       view.stdin.write('n');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Faint'));
@@ -272,8 +272,8 @@ describe('TuiApp', () => {
       expect(signal.aborted).toBe(true);
       finishRead(false);
       view.stdin.write('h');
-      await vi.waitFor(() => expect(props.library.unlikeTrack).toHaveBeenCalledWith(nextPlayback.track.uri));
-      expect(props.library.likeTrack).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(props.library.removeItem).toHaveBeenCalledWith(nextPlayback.track.uri));
+      expect(props.library.saveItem).not.toHaveBeenCalled();
     } finally {
       view.unmount();
     }
@@ -284,11 +284,11 @@ describe('TuiApp', () => {
     const view = render(<TuiApp {...props} refreshIntervalMs={80} />);
     try {
       await vi.waitFor(() => expect(vi.mocked(props.player.getCurrentPlayback).mock.calls.length).toBeGreaterThanOrEqual(2));
-      expect(props.library.isTrackLiked).toHaveBeenCalledOnce();
-      props.library.isTrackLiked.mockResolvedValue(true);
+      expect(props.library.isSaved).toHaveBeenCalledOnce();
+      props.library.isSaved.mockResolvedValue(true);
       view.stdin.write('\u0012');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Liked'));
-      expect(props.library.isTrackLiked).toHaveBeenCalledTimes(2);
+      expect(props.library.isSaved).toHaveBeenCalledTimes(2);
     } finally {
       view.unmount();
     }
@@ -302,9 +302,9 @@ describe('TuiApp', () => {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Nothing is currently playing'));
       view.stdin.write('h');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('No playable track is currently selected'));
-      expect(props.library.isTrackLiked).not.toHaveBeenCalled();
-      expect(props.library.likeTrack).not.toHaveBeenCalled();
-      expect(props.library.unlikeTrack).not.toHaveBeenCalled();
+      expect(props.library.isSaved).not.toHaveBeenCalled();
+      expect(props.library.saveItem).not.toHaveBeenCalled();
+      expect(props.library.removeItem).not.toHaveBeenCalled();
     } finally {
       view.unmount();
     }
@@ -312,7 +312,7 @@ describe('TuiApp', () => {
 
   it('invalidates cached liked pages after a successful toggle', async () => {
     const props = createTuiProps(createPlayer(), createSearch());
-    props.library.isTrackLiked.mockResolvedValue(true);
+    props.library.isSaved.mockResolvedValue(true);
     props.library.getLikedTracksPage.mockResolvedValueOnce({
       items: [{ addedAt: '2026-11-04T00:00:00Z', track: playback.track }], nextToken: null,
     });

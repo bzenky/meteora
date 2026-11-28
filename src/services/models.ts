@@ -84,6 +84,11 @@ export interface SavedTrack {
   track: Track;
 }
 
+export interface SavedAlbum {
+  addedAt: string;
+  album: Album;
+}
+
 export interface RecentlyPlayedTrack {
   playedAt: string;
   track: Track;
