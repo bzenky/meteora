@@ -3,17 +3,33 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AuthService } from '../services/auth.service.js';
 import type { LibraryService } from '../services/library.service.js';
-import type { Artist, Playlist, PlaylistDetailsChanges, TopItemsRange, Track } from '../services/models.js';
-import type { OffsetToken, RecentCursorToken } from '../services/pagination.js';
+import type { Album, Artist, Playlist, PlaylistDetailsChanges, TopItemsRange, Track } from '../services/models.js';
+import type { ArtistCursorToken, OffsetToken, RecentCursorToken } from '../services/pagination.js';
 import type { PlayerService } from '../services/player.service.js';
 import type { PlaylistService } from '../services/playlist.service.js';
 import type { RecentService } from '../services/recent.service.js';
 import { sanitizeOneLineText } from '../utils/text.js';
 import { createListWindow } from './viewport.js';
 import { removeLastGrapheme } from './input.js';
+import {
+  LIBRARY_CACHE_KEYS,
+  albumTarget,
+  artistTarget,
+  playlistTarget,
+  toggleLibraryItem,
+  trackTarget,
+  type LibraryToggleTarget,
+} from './library-toggle.js';
 import { matchesPlaylistTrack } from './playlist-filter.js';
 
-export type LibraryCategory = 'playlists' | 'liked' | 'recent' | 'top-tracks' | 'top-artists';
+export type LibraryCategory =
+  | 'playlists'
+  | 'albums'
+  | 'artists'
+  | 'liked'
+  | 'recent'
+  | 'top-tracks'
+  | 'top-artists';
 
 export type TuiPlaylistLibrary = Pick<
   PlaylistService,
@@ -22,7 +38,12 @@ export type TuiPlaylistLibrary = Pick<
 export type TuiLibraryAuth = Pick<AuthService, 'getCurrentUser'>;
 export type TuiLikedLibrary = Pick<
   LibraryService,
-  'getLikedTracksPage' | 'getTopTracksPage' | 'getTopArtistsPage'
+  | 'getLikedTracksPage'
+  | 'getTopTracksPage'
+  | 'getTopArtistsPage'
+  | 'getSavedAlbumsPage'
+  | 'getFollowedArtistsPage'
+  | 'toggleSaved'
 >;
 export type TuiRecentLibrary = Pick<RecentService, 'getRecentlyPlayedPage'>;
 export type LibraryPlayer = Pick<PlayerService, 'playContext' | 'playTrack'>;
@@ -43,9 +64,10 @@ type Location =
   | { kind: 'category'; category: LibraryCategory }
   | { kind: 'playlist'; playlist: Playlist };
 
-type PageToken = OffsetToken | RecentCursorToken;
+type PageToken = OffsetToken | RecentCursorToken | ArtistCursorToken;
 type DisplayRow =
   | { kind: 'playlist'; playlist: Playlist }
+  | { kind: 'album'; album: Album; detail?: string }
   | { kind: 'artist'; artist: Artist }
   | { kind: 'track'; track: Track; detail?: string };
 
@@ -63,6 +85,8 @@ export type LibrarySessionCache = Map<string, PageSession>;
 
 const CATEGORIES: readonly LibraryCategory[] = [
   'playlists',
+  'albums',
+  'artists',
   'liked',
   'recent',
   'top-tracks',
@@ -70,6 +94,8 @@ const CATEGORIES: readonly LibraryCategory[] = [
 ];
 const LABELS: Record<LibraryCategory, string> = {
   playlists: 'Playlists',
+  albums: 'Albums',
+  artists: 'Artists',
   liked: 'Liked',
   recent: 'Recent',
   'top-tracks': 'Top tracks',
@@ -98,6 +124,8 @@ export function LibraryScreen({
   const [loading, setLoading] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [togglingSaved, setTogglingSaved] = useState(false);
+  const [warning, setWarning] = useState<string | null>(null);
   const [editMode, setEditMode] = useState<'menu' | 'name' | 'description' | 'visibility' | 'move-target' | 'remove-confirm' | null>(null);
   const [draft, setDraft] = useState('');
   const draftRef = useRef('');
@@ -260,6 +288,7 @@ export function LibraryScreen({
       const category = CATEGORIES[(current + direction + CATEGORIES.length) % CATEGORIES.length];
       if (!category) return;
       const nextLocation: Location = { kind: 'category', category };
+      setWarning(null);
       setLocation(nextLocation);
       setPageIndex(getSession(sessions, getLocationKey(nextLocation, topRange)).index);
     },
@@ -270,6 +299,8 @@ export function LibraryScreen({
     cancelRequest();
     setPlaying(false);
     setSaving(false);
+    setTogglingSaved(false);
+    setWarning(null);
     setEditMode(null);
     draftRef.current = '';
     setDraft('');
@@ -429,9 +460,48 @@ export function LibraryScreen({
     }
   }, [auth, location, locationKey, page, pageIndex, playlists, saving, selectedIndex, sessions]);
 
+  const toggleSelectedSaved = useCallback(async () => {
+    if (togglingSaved) return;
+    const row = page?.rows[selectedIndex];
+    const target = row ? getToggleTarget(row) : null;
+    if (!target) return;
+
+    const controller = new AbortController();
+    request.current = controller;
+    setTogglingSaved(true);
+    setError(null);
+    setWarning(null);
+    setConfirmation(null);
+    try {
+      const outcome = await toggleLibraryItem({ library, auth }, target, controller.signal);
+      if (outcome.changed) {
+        // The write is done, so the cached pages for this kind are stale even if the user navigated away.
+        const cacheKey = LIBRARY_CACHE_KEYS[target.kind];
+        sessions.delete(cacheKey);
+        if (controller.signal.aborted) return;
+        setConfirmation(outcome.message);
+        if (cacheKey === locationKey) {
+          restoreSelection.current = selectedIndex;
+          setPage(null);
+          setPageIndex(0);
+          setRetryVersion((current) => current + 1);
+        }
+      } else {
+        if (controller.signal.aborted) return;
+        setWarning(outcome.message);
+      }
+    } catch (caught) {
+      if (controller.signal.aborted) return;
+      setError(`Unable to update your library: ${formatError(caught)}`);
+    } finally {
+      if (request.current === controller) request.current = null;
+      setTogglingSaved(false);
+    }
+  }, [auth, library, locationKey, page, selectedIndex, sessions, togglingSaved]);
+
   const playSelected = useCallback(async (selection?: DisplayRow) => {
     const selected = selection ?? displayRows[selectedIndex];
-    if (!selected || (selected.kind !== 'track' && selected.kind !== 'artist') || playing) return;
+    if (!selected || selected.kind === 'playlist' || playing) return;
 
     cancelRequest();
     const controller = new AbortController();
@@ -440,9 +510,12 @@ export function LibraryScreen({
     setPlaying(true);
     setError(null);
     setConfirmation(null);
+    setWarning(null);
     try {
       if (selected.kind === 'artist') {
         await player.playContext(selected.artist.uri, controller.signal);
+      } else if (selected.kind === 'album') {
+        await player.playContext(selected.album.uri, controller.signal);
       } else if (selected.track.albumUri) {
         await player.playTrack(selected.track.uri, controller.signal, selected.track.albumUri);
       } else {
@@ -452,7 +525,9 @@ export function LibraryScreen({
       setConfirmation(
         selected.kind === 'artist'
           ? `▶ Playing ${sanitizeOneLineText(selected.artist.name)}`
-          : `▶ Playing ${formatTrack(selected.track)}`,
+          : selected.kind === 'album'
+            ? `▶ Playing ${sanitizeOneLineText(selected.album.name)}`
+            : `▶ Playing ${formatTrack(selected.track)}`,
       );
     } catch (caught) {
       if (controller.signal.aborted || version !== requestVersion.current) return;
@@ -602,7 +677,11 @@ export function LibraryScreen({
       }
       return;
     }
-    if (loading || playing || saving) return;
+    if (loading || playing || saving || togglingSaved) return;
+    if (input === 'h' && !error) {
+      void toggleSelectedSaved();
+      return;
+    }
     if (input === '/' && location.kind === 'playlist' && page) {
       filterOrigin.current = { pageIndex, selectedIndex };
       filterRowsRef.current = [];
@@ -666,6 +745,7 @@ export function LibraryScreen({
       const selected = page?.rows[selectedIndex];
       if (selected?.kind === 'playlist') {
         const nextLocation: Location = { kind: 'playlist', playlist: selected.playlist };
+        setWarning(null);
         setLocation(nextLocation);
         setPageIndex(getSession(sessions, getLocationKey(nextLocation, topRange)).index);
       } else {
@@ -754,6 +834,8 @@ export function LibraryScreen({
       ) : null}
       {playing ? <Text color="yellow">Starting playback…</Text> : null}
       {saving ? <Text color="yellow">Updating playlist…</Text> : null}
+      {togglingSaved ? <Text color="yellow">Updating your library…</Text> : null}
+      {warning ? <Text color="yellow">{warning}</Text> : null}
       {confirmation ? <Text color="green">{confirmation}</Text> : null}
       {editMode === 'menu' ? (
         <Box flexDirection="column">
@@ -801,7 +883,7 @@ export function LibraryScreen({
             ? 'Type to filter · ↑/↓ select · Enter play · Esc clear · Ctrl+R retry'
             : editMode
             ? 'Type to edit · Enter save · Esc cancel'
-          : <>Enter {location.kind === 'playlist' ? 'play' : location.category === 'playlists' ? 'open/play' : 'play'} · ↑/↓ select · n/p page{location.kind === 'category' ? ` · Tab/←/→ category${location.category.startsWith('top-') ? ' · t time range' : ''}` : ' · / filter · e edit, then m move or r remove track'} · Esc back</>}
+          : <>Enter {location.kind === 'playlist' ? 'play' : location.category === 'playlists' ? 'open/play' : 'play'} · ↑/↓ select · n/p page · h like/save/follow{location.kind === 'category' ? ` · Tab/←/→ category${location.category.startsWith('top-') ? ' · t time range' : ''}` : ' · / filter · e edit, then m move or r remove track'} · Esc back</>}
         </Text>
       </Box>
     </Box>
@@ -857,6 +939,25 @@ async function loadPage(
       nextToken: loaded.nextToken,
     };
   }
+  if (location.category === 'albums') {
+    const loaded = await library.getSavedAlbumsPage(
+      token as OffsetToken | undefined,
+      LIBRARY_PAGE_SIZE,
+      signal,
+    );
+    return {
+      rows: loaded.items.map(({ addedAt, album }) => ({ kind: 'album', album, detail: `saved ${addedAt}` })),
+      nextToken: loaded.nextToken,
+    };
+  }
+  if (location.category === 'artists') {
+    const loaded = await library.getFollowedArtistsPage(
+      token as ArtistCursorToken | undefined,
+      LIBRARY_PAGE_SIZE,
+      signal,
+    );
+    return { rows: loaded.items.map((artist) => ({ kind: 'artist', artist })), nextToken: loaded.nextToken };
+  }
   if (location.category === 'liked') {
     const loaded = await library.getLikedTracksPage(
       token as OffsetToken | undefined,
@@ -897,8 +998,16 @@ async function loadPage(
   };
 }
 
+function getToggleTarget(row: DisplayRow): LibraryToggleTarget {
+  if (row.kind === 'playlist') return playlistTarget(row.playlist);
+  if (row.kind === 'album') return albumTarget(row.album);
+  if (row.kind === 'artist') return artistTarget(row.artist);
+  return trackTarget(row.track);
+}
+
 function getRowKey(row: DisplayRow): string {
   if (row.kind === 'playlist') return `playlist:${row.playlist.id}`;
+  if (row.kind === 'album') return `album:${row.album.id}`;
   if (row.kind === 'artist') return `artist:${row.artist.id}`;
   return `track:${row.track.id}`;
 }
@@ -909,6 +1018,11 @@ function formatRow(row: DisplayRow): string {
     return `${sanitizeOneLineText(row.playlist.name)} — ${sanitizeOneLineText(row.playlist.ownerName)} · ${count}`;
   }
   if (row.kind === 'artist') return sanitizeOneLineText(row.artist.name);
+  if (row.kind === 'album') {
+    const artists = row.album.artists.map(sanitizeOneLineText).join(', ');
+    const detail = row.detail ? ` · ${sanitizeOneLineText(row.detail)}` : '';
+    return `${sanitizeOneLineText(row.album.name)} — ${artists}${detail}`;
+  }
   const detail = row.detail ? ` · ${sanitizeOneLineText(row.detail)}` : '';
   return `${formatTrack(row.track)}${detail}`;
 }

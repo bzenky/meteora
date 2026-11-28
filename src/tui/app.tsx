@@ -19,6 +19,7 @@ import {
   type TuiRecentLibrary,
 } from './library-screen.js';
 import { LyricsScreen, type TuiLyrics } from './lyrics-screen.js';
+import { LIBRARY_CACHE_KEYS } from './library-toggle.js';
 import { getNavigationScreen, type TuiScreen } from './navigation.js';
 import {
   PlaylistPickerScreen,
@@ -309,7 +310,7 @@ export function TuiApp({
         if (savedRequest.current?.uri === trackUri) savedRequest.current.controller.abort();
         setSavedTrack((current) => current?.uri === trackUri
           ? { uri: trackUri, liked, error: null } : current);
-        libraryCache.current.delete('liked');
+        libraryCache.current.delete(LIBRARY_CACHE_KEYS.track);
       });
       return;
     }
@@ -501,8 +502,11 @@ export function TuiApp({
           <SearchScreen
             search={search}
             player={player}
+            library={library}
+            auth={auth}
             sessionCache={searchCache.current}
             availableRows={Math.max(1, rows - 8)}
+            onLibraryChange={(kind) => libraryCache.current.delete(LIBRARY_CACHE_KEYS[kind])}
             onAddToPlaylist={(track) => {
               setPlaylistPickerTrack(track);
               setPlaylistPickerReturnScreen('search');

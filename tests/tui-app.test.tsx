@@ -71,6 +71,14 @@ function createSearch(): TuiSearch {
   };
 }
 
+async function tabToLiked(view: ReturnType<typeof render>): Promise<void> {
+  view.stdin.write('\t');
+  await vi.waitFor(() => expect(view.lastFrame()).toContain('No albums found.'));
+  view.stdin.write('\t');
+  await vi.waitFor(() => expect(view.lastFrame()).toContain('No artists found.'));
+  view.stdin.write('\t');
+}
+
 function createTuiProps(player: TuiPlayer, search: TuiSearch) {
   return {
     player,
@@ -109,6 +117,9 @@ function createTuiProps(player: TuiPlayer, search: TuiSearch) {
       getLikedTracksPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
       getTopTracksPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
       getTopArtistsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getSavedAlbumsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getFollowedArtistsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      toggleSaved: vi.fn().mockResolvedValue(true),
     },
     recent: {
       getRecentlyPlayedPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
@@ -321,7 +332,7 @@ describe('TuiApp', () => {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Liked'));
       view.stdin.write('l');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('No playlists found'));
-      view.stdin.write('\t');
+      await tabToLiked(view);
       await vi.waitFor(() => expect(props.library.getLikedTracksPage).toHaveBeenCalledOnce());
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
       view.stdin.write('\u001B');
@@ -330,9 +341,64 @@ describe('TuiApp', () => {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♡ Not liked'));
       view.stdin.write('l');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('No playlists found'));
-      view.stdin.write('\t');
+      await tabToLiked(view);
       await vi.waitFor(() => expect(props.library.getLikedTracksPage).toHaveBeenCalledTimes(2));
       await vi.waitFor(() => expect(view.lastFrame()).not.toContain('Breaking the Habit'));
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('invalidates cached liked pages after saving a track from Search', async () => {
+    const search = createSearch();
+    vi.mocked(search.searchTracks).mockResolvedValue([
+      { ...playback.track, id: 'numb', uri: 'spotify:track:numb', name: 'Numb' },
+    ]);
+    const props = createTuiProps(createPlayer(), search);
+    props.library.isSaved.mockResolvedValue(true);
+    props.library.getLikedTracksPage.mockResolvedValue({
+      items: [{ addedAt: '2026-11-04T00:00:00Z', track: playback.track }], nextToken: null,
+    });
+    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
+    try {
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Liked'));
+      view.stdin.write('l');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('No playlists found'));
+      await tabToLiked(view);
+      await vi.waitFor(() => expect(props.library.getLikedTracksPage).toHaveBeenCalledOnce());
+      view.stdin.write('\u001B');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Liked'));
+
+      view.stdin.write('/');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Spotify search'));
+      view.stdin.write('numb');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Search: numb'));
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('› Numb — Linkin Park'));
+      view.stdin.write('h');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('✓ Liked track Numb — Linkin Park'));
+      expect(props.library.toggleSaved).toHaveBeenCalledExactlyOnceWith(
+        'spotify:track:numb', expect.any(AbortSignal),
+      );
+
+      view.stdin.write('\u001B');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Liked'));
+      view.stdin.write('l');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('No playlists found'));
+      await tabToLiked(view);
+      await vi.waitFor(() => expect(props.library.getLikedTracksPage).toHaveBeenCalledTimes(2));
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('documents the h shortcut for Library and Search in Help', async () => {
+    const view = render(<TuiApp {...createTuiProps(createPlayer(), createSearch())} terminalSize={{ columns: 110, rows: 110 }} refreshIntervalMs={60_000} />);
+    try {
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
+      view.stdin.write('?');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Like, save, or follow the selected result, or undo it'));
+      expect(view.lastFrame()).toContain('Like, save, or follow the selected item, or undo it (not your own playlists)');
     } finally {
       view.unmount();
     }

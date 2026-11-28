@@ -1,10 +1,11 @@
 import { render } from 'ink-testing-library';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
-import type { Playlist, RecentlyPlayedTrack, Track } from '../src/services/models.js';
+import type { Album, Artist, Playlist, RecentlyPlayedTrack, Track } from '../src/services/models.js';
 import type { Page, OffsetToken, RecentCursorToken } from '../src/services/pagination.js';
 import {
   LibraryScreen,
+  type LibrarySessionCache,
   type LibraryPlayer,
   type TuiLibraryAuth,
   type TuiLikedLibrary,
@@ -59,6 +60,9 @@ function dependencies(): Dependencies {
       }),
       getTopTracksPage: vi.fn().mockResolvedValue({ items: [track], nextToken: null }),
       getTopArtistsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getSavedAlbumsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getFollowedArtistsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      toggleSaved: vi.fn().mockResolvedValue(true),
     },
     recent: {
       getRecentlyPlayedPage: vi.fn().mockResolvedValue({
@@ -87,6 +91,14 @@ function renderLibrary(deps: Dependencies) {
   );
 }
 
+async function openLiked(view: ReturnType<typeof renderLibrary>): Promise<void> {
+  view.stdin.write('\t');
+  await vi.waitFor(() => expect(view.lastFrame()).toContain('No albums found.'));
+  view.stdin.write('\t');
+  await vi.waitFor(() => expect(view.lastFrame()).toContain('No artists found.'));
+  view.stdin.write('\t');
+}
+
 describe('LibraryScreen', () => {
   it('loads categories lazily and plays liked and recent tracks', async () => {
     const deps = dependencies();
@@ -101,7 +113,7 @@ describe('LibraryScreen', () => {
     expect(deps.library.getLikedTracksPage).not.toHaveBeenCalled();
     expect(deps.recent.getRecentlyPlayedPage).not.toHaveBeenCalled();
 
-    view.stdin.write('\t');
+    await openLiked(view);
     await vi.waitFor(() => expect(view.lastFrame()).toContain('liked 2026-09-05T00:00:00Z'));
     expect(deps.library.getLikedTracksPage).toHaveBeenCalledWith(
       undefined,
@@ -183,7 +195,7 @@ describe('LibraryScreen', () => {
     );
 
     view.stdin.write('\u001B');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Playlists  Liked  Recent'));
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Playlists  Albums  Artists  Liked  Recent'));
     expect(deps.onBack).not.toHaveBeenCalled();
     view.stdin.write('\u001B');
     await vi.waitFor(() => expect(deps.onBack).toHaveBeenCalledOnce());
@@ -463,7 +475,7 @@ describe('LibraryScreen', () => {
     const view = renderLibrary(deps);
 
     await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
-    view.stdin.write('\t');
+    await openLiked(view);
     await vi.waitFor(() => expect(view.lastFrame()).toContain('liked 2026'));
     view.stdin.write('\r');
     await vi.waitFor(() => expect(playbackSignal).toBeInstanceOf(AbortSignal));
@@ -483,7 +495,7 @@ describe('LibraryScreen', () => {
     const view = renderLibrary(deps);
 
     await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
-    view.stdin.write('\t');
+    await openLiked(view);
     await vi.waitFor(() => expect(view.lastFrame()).toContain('liked 2026'));
     view.stdin.write('\t');
     await vi.waitFor(() => expect(view.lastFrame()).toContain('played first'));
@@ -497,5 +509,235 @@ describe('LibraryScreen', () => {
       expect.any(AbortSignal),
     );
     view.unmount();
+  });
+
+  describe('albums, followed artists, and saving from the Library', () => {
+    const album: Album = {
+      id: 'album-1',
+      uri: 'spotify:album:album-1',
+      name: 'Meteora',
+      artists: ['Linkin Park'],
+      totalTracks: 13,
+    };
+    const artist: Artist = { id: 'artist-1', uri: 'spotify:artist:artist-1', name: 'Linkin Park' };
+    const savedAlbums = { items: [{ addedAt: '2026-09-01T00:00:00Z', album }], nextToken: null };
+    const emptyCacheEntry = () => ({ pages: [{ rows: [], nextToken: null }], index: 0 });
+
+    async function tabThrough(view: ReturnType<typeof renderLibrary>, frames: string[]) {
+      for (const frame of frames) {
+        view.stdin.write('\t');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain(frame));
+      }
+    }
+
+    it('lists saved albums and plays the selected album', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.library.getSavedAlbumsPage).mockResolvedValue(savedAlbums);
+      const view = renderLibrary(deps);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+
+      await tabThrough(view, ['Meteora — Linkin Park · saved 2026-09-01T00:00:00Z']);
+      expect(deps.library.getSavedAlbumsPage).toHaveBeenCalledWith(undefined, 20, expect.any(AbortSignal));
+      view.stdin.write('\r');
+
+      await vi.waitFor(() =>
+        expect(deps.player.playContext).toHaveBeenCalledWith(album.uri, expect.any(AbortSignal)),
+      );
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ Playing Meteora'));
+      view.unmount();
+    });
+
+    it('pages followed artists with the cursor from the previous page and plays one', async () => {
+      const deps = dependencies();
+      const second: Artist = { id: 'artist-2', uri: 'spotify:artist:artist-2', name: 'Deftones' };
+      vi.mocked(deps.library.getFollowedArtistsPage)
+        .mockResolvedValueOnce({ items: [artist], nextToken: { after: 'artist-1' } })
+        .mockResolvedValueOnce({ items: [second], nextToken: null });
+      const view = renderLibrary(deps);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+
+      await tabThrough(view, ['No albums found.', '› Linkin Park']);
+      view.stdin.write('n');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('› Deftones'));
+
+      expect(deps.library.getFollowedArtistsPage).toHaveBeenNthCalledWith(
+        2, { after: 'artist-1' }, 20, expect.any(AbortSignal),
+      );
+      view.stdin.write('\r');
+      await vi.waitFor(() =>
+        expect(deps.player.playContext).toHaveBeenCalledWith(second.uri, expect.any(AbortSignal)),
+      );
+      view.unmount();
+    });
+
+    it('removes the selected saved album with h and reloads the list without it', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.library.getSavedAlbumsPage)
+        .mockResolvedValueOnce(savedAlbums)
+        .mockResolvedValueOnce({ items: [], nextToken: null });
+      vi.mocked(deps.library.toggleSaved).mockResolvedValue(false);
+      const view = renderLibrary(deps);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+      await tabThrough(view, ['Meteora — Linkin Park']);
+
+      view.stdin.write('h');
+
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('✓ Removed album Meteora'));
+      expect(deps.library.toggleSaved).toHaveBeenCalledExactlyOnceWith(album.uri, expect.any(AbortSignal));
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('No albums found.'));
+      expect(view.lastFrame()).not.toContain('Meteora — Linkin Park');
+      view.unmount();
+    });
+
+    it('unfollows an artist from Top artists and drops the followed-artists cache', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.library.getTopArtistsPage).mockResolvedValue({ items: [artist], nextToken: null });
+      vi.mocked(deps.library.toggleSaved).mockResolvedValue(false);
+      const cache: LibrarySessionCache = new Map([
+        ['artists', emptyCacheEntry()],
+        ['albums', emptyCacheEntry()],
+      ]);
+      const view = render(<LibraryScreen {...deps} sessionCache={cache} />);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+      vi.mocked(deps.library.getTopTracksPage).mockResolvedValue({ items: [], nextToken: null });
+      await tabThrough(view, [
+        'No albums found.', 'No artists found.', 'liked 2026', 'played 2026', 'No top tracks found.', '› Linkin Park',
+      ]);
+
+      view.stdin.write('h');
+
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('✓ Unfollowed artist Linkin Park'));
+      expect(deps.library.toggleSaved).toHaveBeenCalledExactlyOnceWith(artist.uri, expect.any(AbortSignal));
+      expect(cache.has('artists')).toBe(false);
+      expect(cache.has('albums')).toBe(true);
+      view.unmount();
+    });
+
+    it('unlikes the selected liked track with h', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.library.toggleSaved).mockResolvedValue(false);
+      const view = renderLibrary(deps);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+      await openLiked(view);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('liked 2026'));
+
+      view.stdin.write('h');
+
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('✓ Unliked track Numb — Linkin Park'));
+      expect(deps.library.toggleSaved).toHaveBeenCalledExactlyOnceWith(track.uri, expect.any(AbortSignal));
+      await vi.waitFor(() => expect(deps.library.getLikedTracksPage).toHaveBeenCalledTimes(2));
+      view.unmount();
+    });
+
+    it('refuses to unfollow a playlist the user owns and keeps the list on screen', async () => {
+      const deps = dependencies();
+      const view = renderLibrary(deps);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout — Zenky · 2 tracks'));
+
+      view.stdin.write('h');
+
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('You own Workout.'));
+      expect(view.lastFrame()).toContain('Unfollowing your own playlist deletes it from Spotify');
+      expect(view.lastFrame()).toContain('Workout — Zenky · 2 tracks');
+      expect(deps.library.toggleSaved).not.toHaveBeenCalled();
+      expect(deps.playlists.listPlaylistsPage).toHaveBeenCalledOnce();
+      view.unmount();
+    });
+
+    it('unfollows a playlist owned by someone else and refreshes the playlists list', async () => {
+      const deps = dependencies();
+      const followed = { ...playlist, ownerId: 'someone-else' };
+      vi.mocked(deps.playlists.listPlaylistsPage)
+        .mockResolvedValueOnce({ items: [followed], nextToken: null })
+        .mockResolvedValueOnce({ items: [], nextToken: null });
+      vi.mocked(deps.library.toggleSaved).mockResolvedValue(false);
+      const view = renderLibrary(deps);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout — Zenky · 2 tracks'));
+
+      view.stdin.write('h');
+
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('✓ Unfollowed playlist Workout'));
+      expect(deps.library.toggleSaved).toHaveBeenCalledExactlyOnceWith(
+        followed.uri, expect.any(AbortSignal),
+      );
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('No playlists found.'));
+      view.unmount();
+    });
+
+    it('likes a track from a playlist and drops only the liked-tracks cache', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.library.toggleSaved).mockResolvedValue(true);
+      const cache: LibrarySessionCache = new Map([
+        ['liked', emptyCacheEntry()],
+        ['albums', emptyCacheEntry()],
+      ]);
+      const view = render(<LibraryScreen {...deps} sessionCache={cache} />);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Numb — Linkin Park'));
+
+      view.stdin.write('h');
+
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('✓ Liked track Numb — Linkin Park'));
+      expect(deps.library.toggleSaved).toHaveBeenCalledExactlyOnceWith(track.uri, expect.any(AbortSignal));
+      expect(cache.has('liked')).toBe(false);
+      expect(cache.has('albums')).toBe(true);
+      expect(deps.playlists.getPlaylistItemsPage).toHaveBeenCalledOnce();
+      view.unmount();
+    });
+
+    it('shows a failed change and leaves the cache alone', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.library.toggleSaved).mockRejectedValue(new Error('Insufficient client scope'));
+      const cache: LibrarySessionCache = new Map();
+      const view = render(<LibraryScreen {...deps} sessionCache={cache} />);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Numb — Linkin Park'));
+      cache.set('liked', emptyCacheEntry());
+
+      view.stdin.write('h');
+
+      await vi.waitFor(() =>
+        expect(view.lastFrame()).toContain('Unable to update your library: Insufficient client scope'),
+      );
+      expect(cache.has('liked')).toBe(true);
+      view.unmount();
+    });
+
+    it('types h into the playlist filter instead of changing the library', async () => {
+      const deps = dependencies();
+      const view = renderLibrary(deps);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Numb — Linkin Park'));
+      view.stdin.write('/');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Filter:'));
+
+      view.stdin.write('h');
+
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Filter: h'));
+      expect(deps.library.toggleSaved).not.toHaveBeenCalled();
+      view.unmount();
+    });
+
+    it('types h into a playlist edit field instead of changing the library', async () => {
+      const deps = dependencies();
+      const view = renderLibrary(deps);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Numb — Linkin Park'));
+      view.stdin.write('e');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Edit playlist'));
+
+      view.stdin.write('h');
+      view.stdin.write('n');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('New playlist name: Workout'));
+      view.stdin.write('h');
+
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('New playlist name: Workouth'));
+      expect(deps.library.toggleSaved).not.toHaveBeenCalled();
+      view.unmount();
+    });
   });
 });

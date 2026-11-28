@@ -4,8 +4,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Album, Artist, Playlist, Track } from '../services/models.js';
 import type { PlayerService } from '../services/player.service.js';
 import type { SearchService } from '../services/search.service.js';
+import type { LibraryItemKind } from '../services/library.service.js';
 import { sanitizeOneLineText } from '../utils/text.js';
 import { isUnmodifiedKey, removeLastGrapheme } from './input.js';
+import {
+  albumTarget,
+  artistTarget,
+  playlistTarget,
+  toggleLibraryItem,
+  trackTarget,
+  type LibraryToggleTarget,
+  type TuiSavedToggle,
+  type TuiToggleAuth,
+} from './library-toggle.js';
 import { createListWindow } from './viewport.js';
 
 export type SearchCategory = 'track' | 'album' | 'artist' | 'playlist';
@@ -20,9 +31,13 @@ export type SearchPlayer = Pick<PlayerService, 'playContext' | 'playTrack'>;
 export interface SearchScreenProps {
   search: TuiSearch;
   player: SearchPlayer;
+  library: TuiSavedToggle;
+  auth: TuiToggleAuth;
   sessionCache?: SearchSessionCache;
   availableRows?: number;
   onAddToPlaylist?(track: Track): void;
+  /** Called after a save or follow change so cached library pages for that kind can be dropped. */
+  onLibraryChange?(kind: LibraryItemKind): void;
   onBack(): void;
   onExit(): void;
 }
@@ -47,9 +62,12 @@ const SEARCH_CHROME_ROWS = 7;
 export function SearchScreen({
   search,
   player,
+  library,
+  auth,
   sessionCache,
   availableRows = 10,
   onAddToPlaylist,
+  onLibraryChange,
   onBack,
   onExit,
 }: SearchScreenProps) {
@@ -59,6 +77,8 @@ export function SearchScreen({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [togglingSaved, setTogglingSaved] = useState(false);
+  const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const localCache = useRef<SearchSessionCache>(new Map());
@@ -187,6 +207,36 @@ export function SearchScreen({
     }
   }, [cancelRequest, player, playing, results, selectedIndex]);
 
+  const toggleSelectedSaved = useCallback(async () => {
+    const selected = results?.[selectedIndex];
+    if (!selected || togglingSaved) return;
+    const target = getToggleTarget(selected);
+
+    cancelRequest();
+    const controller = new AbortController();
+    const version = requestVersion.current;
+    request.current = controller;
+    setTogglingSaved(true);
+    setError(null);
+    setWarning(null);
+    setConfirmation(null);
+    try {
+      const outcome = await toggleLibraryItem({ library, auth }, target, controller.signal);
+      if (outcome.changed) onLibraryChange?.(target.kind);
+      if (controller.signal.aborted || version !== requestVersion.current) return;
+      if (outcome.changed) setConfirmation(outcome.message);
+      else setWarning(outcome.message);
+    } catch (caught) {
+      if (controller.signal.aborted || version !== requestVersion.current) return;
+      setError(formatSearchError(caught));
+    } finally {
+      if (version === requestVersion.current) {
+        request.current = null;
+        setTogglingSaved(false);
+      }
+    }
+  }, [auth, cancelRequest, library, onLibraryChange, results, selectedIndex, togglingSaved]);
+
   useInput((input, key) => {
     if (key.ctrl && input === 'x') {
       cancelRequest();
@@ -221,6 +271,10 @@ export function SearchScreen({
         onAddToPlaylist?.(selected.item);
         return;
       }
+    }
+    if (input === 'h' && results?.length && !loading && !playing && !togglingSaved) {
+      void toggleSelectedSaved();
+      return;
     }
     if (key.return) {
       if (results?.length) void playSelected();
@@ -280,11 +334,13 @@ export function SearchScreen({
         ) : null}
       </Box>
       {playing ? <Text color="yellow">Starting playback…</Text> : null}
+      {togglingSaved ? <Text color="yellow">Updating your library…</Text> : null}
+      {warning ? <Text color="yellow">{warning}</Text> : null}
       {confirmation ? <Text color="green">{confirmation}</Text> : null}
       {error ? <Text color="red">{error}</Text> : null}
       <Box marginTop={1}>
         <Text dimColor>
-          Type a query · Enter search/play · [a] add selected track · ↑/↓ select · Tab/←/→ category · Esc back
+          Type a query · Enter search/play · [a] add selected track · [h] like/save/follow · ↑/↓ select · Tab/←/→ category · Esc back
         </Text>
       </Box>
     </Box>
@@ -307,6 +363,13 @@ async function loadResults(
     return (await search.searchArtists(query, 10, signal)).map((item) => ({ category, item }));
   }
   return (await search.searchPlaylists(query, 10, signal)).map((item) => ({ category, item }));
+}
+
+function getToggleTarget(result: SearchResult): LibraryToggleTarget {
+  if (result.category === 'track') return trackTarget(result.item);
+  if (result.category === 'album') return albumTarget(result.item);
+  if (result.category === 'artist') return artistTarget(result.item);
+  return playlistTarget(result.item);
 }
 
 function formatResult(result: SearchResult): string {
