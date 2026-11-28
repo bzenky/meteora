@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `spoti albums` browses your saved albums and `spoti following` browses the artists you follow. Selecting one plays it.
+- `spoti save album` and `spoti unsave album` change your saved albums. `spoti follow` and `spoti unfollow` follow or unfollow an artist or playlist. `spoti unfollow playlist` refuses playlists you own, because Spotify deletes them.
+- The interactive Library has Albums and Artists tabs. Press `h` on a selected item in Library or Search to like a track, save an album, or follow an artist or playlist, and press it again to undo that. It is ignored while filtering or editing.
+- Shell completions cover the new commands.
+
+### Changed
+
+- spoti now asks for the `user-follow-read` and `user-follow-modify` Spotify permissions. Existing logins must run `spoti login` again to grant them; until then, spoti asks you to log in.
+
 ## [1.13.0] - 2026-11-24
 
 ### Added

@@ -165,7 +165,7 @@ p       previous track (Player)
 - / +   lower or raise volume by 5% (Player)
 s       toggle shuffle (Player)
 r       cycle repeat off, track, and context (Player)
-h       like or unlike the current track (Player and Lyrics)
+h       like or unlike the current track (Player and Lyrics); like, save, or follow the selected item (Library and Search)
 a       add the current track to a playlist (Player)
 Ctrl+R  refresh now (Player)
 
@@ -175,7 +175,7 @@ Ctrl+X  exit from Search, Queue, Devices, Library, Lyrics, or the playlist picke
 Ctrl+C  exit from any screen
 ```
 
-On Search, type a query and press Enter. Use up/down to select a result, then Enter to play it. For a selected track, press `a` to choose a playlist and add the track without starting playback. Tab or left/right switches between tracks, albums, artists, and playlists. Search results are cached for the active TUI session, stale requests are cancelled when the query changes, and leaving Search cancels an in-flight search or playback request.
+On Search, type a query and press Enter. Use up/down to select a result, then Enter to play it. For a selected track, press `a` to choose a playlist and add the track without starting playback. Press `h` on any result to like a track, save an album, or follow an artist or playlist, and press it again to undo that. Once results are showing, `h` acts on the selected result instead of typing; edit the query first to type an `h`. Tab or left/right switches between tracks, albums, artists, and playlists. Search results are cached for the active TUI session, stale requests are cancelled when the query changes, and leaving Search cancels an in-flight search or playback request.
 
 Queue displays the current item and Spotify's upcoming items. Press `a` to search for a track, use up/down to select it, and press Enter to add it. Press `r` to refresh. Spotify does not expose arbitrary queue removal or position jumping, so the TUI does not offer those actions.
 
@@ -187,7 +187,7 @@ not appeared yet, wait for Spotify to open and press `r` to refresh again.
 Spotify must be installed and registered to handle `spotify:` links. To use a
 remote device, open Spotify on that device and refresh the list.
 
-Library uses Tab or left/right to switch among Playlists, Liked, Recent, Top tracks, and Top artists. Use up/down and Enter to open a playlist or play the selected track or artist; `n` and `p` navigate lazily loaded pages. In Top tracks or Top artists, press `t` to cycle between the last 4 weeks, about 6 months, and about 1 year. In a playlist you own, press `e` to edit its details, press `m` to move the selected track to a one-based position, or press `r` to remove it (after a `y` confirmation). Previously visited pages remain cached for the TUI session, and Esc returns from playlist tracks to the playlist list before returning to Player.
+Library uses Tab or left/right to switch among Playlists, Albums, Artists (the artists you follow), Liked, Recent, Top tracks, and Top artists. Use up/down and Enter to open a playlist or play the selected track, album, or artist; press `h` to like a track, save an album, or follow an artist or playlist, and press it again on a saved item to undo that (`h` is ignored while you filter or edit, and refuses playlists you own because unfollowing one deletes it from Spotify); `n` and `p` navigate lazily loaded pages. In Top tracks or Top artists, press `t` to cycle between the last 4 weeks, about 6 months, and about 1 year. In a playlist you own, press `e` to edit its details, press `m` to move the selected track to a one-based position, or press `r` to remove it (after a `y` confirmation). Previously visited pages remain cached for the TUI session, and Esc returns from playlist tracks to the playlist list before returning to Player.
 
 Inside a playlist, press `/` to filter all playlist tracks by title or artist. Each word must
 match somewhere in the title or artists; matching ignores case and accents.
@@ -341,13 +341,21 @@ spoti liked
 spoti liked --limit 10
 spoti like
 spoti unlike
+spoti albums
+spoti following
+spoti save album "Meteora"
+spoti unsave album Meteora --first
+spoti follow artist "Linkin Park"
+spoti follow playlist "Deep Focus" --first
+spoti unfollow artist "Linkin Park"
+spoti unfollow playlist Focus
 spoti recent
 spoti recent --limit 10
 spoti top tracks
 spoti top artists --range short
 ```
 
-`spoti like` and `spoti unlike` operate on the currently playing track. Episodes, advertisements, local files, and unavailable items are ignored safely. `spoti top tracks|artists` browses Spotify's affinity rankings, which estimate your top items over a time window rather than report exact play counts. Use `--range short|medium|long` (default `medium`): short covers about 4 weeks, medium about 6 months, and long about 1 year. The CLI page title shows the selected range. Artist albums, `spoti playlists`, `spoti liked`, `spoti recent`, and `spoti top` use paginated browsers: enter a displayed number to select it, `n` for the next page, `p` for the previous page, or press Enter to go back or leave playback unchanged. Pages are requested only when needed, and previously visited pages are cached for the duration of the command. Short Spotify rate limits are retried automatically with bounded backoff; when `Retry-After` exceeds five seconds, `spoti` exits immediately with a human-readable retry time instead of holding the terminal on a spinner. For collection commands, `--limit` controls the page size from 1 to 50; artist album pages use Spotify’s maximum of 10. Non-interactive runs display only the first page and never start playback implicitly.
+`spoti like` and `spoti unlike` operate on the currently playing track. Episodes, advertisements, local files, and unavailable items are ignored safely. `spoti albums` and `spoti following` browse your saved albums and the artists you follow, and selecting one plays it. `spoti save album <query>` and `spoti unsave album <query>` change your saved albums. `spoti follow artist|playlist <query>` and `spoti unfollow artist|playlist <query>` follow or unfollow an artist or playlist; follow searches Spotify, while `unfollow playlist` takes a displayed number from `spoti playlists` or a name among your own playlists. Pass `--first` to skip the choice among search results. `spoti unfollow playlist` refuses playlists you own, because Spotify deletes a playlist when its owner unfollows it. Following and unfollowing need Spotify's follow scopes. If your saved credentials lack them, run `spoti login` again when prompted. `spoti top tracks|artists` browses Spotify's affinity rankings, which estimate your top items over a time window rather than report exact play counts. Use `--range short|medium|long` (default `medium`): short covers about 4 weeks, medium about 6 months, and long about 1 year. The CLI page title shows the selected range. Artist albums, `spoti playlists`, `spoti liked`, `spoti albums`, `spoti following`, `spoti recent`, and `spoti top` use paginated browsers: enter a displayed number to select it, `n` for the next page, `p` for the previous page, or press Enter to go back or leave playback unchanged. Pages are requested only when needed, and previously visited pages are cached for the duration of the command. Short Spotify rate limits are retried automatically with bounded backoff; when `Retry-After` exceeds five seconds, `spoti` exits immediately with a human-readable retry time instead of holding the terminal on a spinner. For collection commands, `--limit` controls the page size from 1 to 50; artist album pages use Spotify’s maximum of 10. Non-interactive runs display only the first page and never start playback implicitly.
 
 Check for updates or install the latest npm release:
 
@@ -476,7 +484,7 @@ or, when `XDG_CONFIG_HOME` is not set:
 ~/.config/spoti/credentials.json
 ```
 
-On POSIX systems, the credentials file is created with user-only permissions (`0600`). Access tokens refresh automatically using the environment client ID when present, otherwise the client ID saved by `spoti setup`. New installs request the minimum scopes for supported features; when a feature adds a new scope, existing installations are asked to run `spoti login` again to authorize it. Top tracks and artists require Spotify's `user-top-read` scope. Never provide or store a Spotify client secret in `spoti`.
+On POSIX systems, the credentials file is created with user-only permissions (`0600`). Access tokens refresh automatically using the environment client ID when present, otherwise the client ID saved by `spoti setup`. New installs request the minimum scopes for supported features; when a feature adds a new scope, existing installations are asked to run `spoti login` again to authorize it. Top tracks and artists require Spotify's `user-top-read` scope. Following artists and playlists requires `user-follow-read` and `user-follow-modify`. Never provide or store a Spotify client secret in `spoti`.
 
 ## Spotify API policy
 
@@ -536,7 +544,7 @@ The tag must exactly match the package version. Never push a release tag before 
 ## Current scope
 
 spoti provides a command-driven CLI and an interactive TUI for Spotify Connect
-controls, search, paginated library browsing, Top rankings, playlist creation
+controls, search, paginated library browsing, saving albums and following artists and playlists, Top rankings, playlist creation
 and editing, track insertion and reordering, and LRCLIB lyrics. It also includes
 local Spotify launch, album artwork in supported terminals, PKCE authentication,
 quota-aware requests, update checks, shell completions, a configurable default

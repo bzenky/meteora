@@ -93,7 +93,7 @@
           <article class="feature-card featured">
             <div class="feature-icon" aria-hidden="true">⌨</div>
             <h3>Keyboard-first TUI</h3>
-            <p>Player, Search, Queue, Devices, Library, Lyrics, and Help screens with responsive layouts, album artwork in supported terminals, top tracks and artists, and playlist actions. Press <kbd>h</kbd> on Player or Lyrics to like or unlike the current track; the heart indicator shows its saved status. Inside a playlist, press <kbd>/</kbd> to filter by title or artist across all pages. Matching ignores case and accents. Results appear as tracks load; use arrows and Enter to play, <kbd>Ctrl+R</kbd> to retry a failed load, and <kbd>Esc</kbd> to clear the filter and restore your place. In Devices, press <code>o</code> to open Spotify locally and refresh the list; press <code>r</code> again if Spotify needs more time to appear.</p>
+            <p>Player, Search, Queue, Devices, Library, Lyrics, and Help screens with responsive layouts, album artwork in supported terminals, top tracks and artists, and playlist actions. Press <kbd>h</kbd> on Player or Lyrics to like or unlike the current track; the heart indicator shows its saved status. In Library and Search, press <kbd>h</kbd> to like a track, save an album, or follow an artist or playlist; Library also lists your saved albums and followed artists. Inside a playlist, press <kbd>/</kbd> to filter by title or artist across all pages. Matching ignores case and accents. Results appear as tracks load; use arrows and Enter to play, <kbd>Ctrl+R</kbd> to retry a failed load, and <kbd>Esc</kbd> to clear the filter and restore your place. In Devices, press <code>o</code> to open Spotify locally and refresh the list; press <code>r</code> again if Spotify needs more time to appear.</p>
             <code>spoti interactive</code>
           </article>
           <article class="feature-card">
@@ -137,7 +137,11 @@
 <span>$</span> spoti lyrics Numb Linkin Park
 <span>$</span> spoti like
 <span>$</span> spoti unlike
-<span>$</span> spoti liked --limit 10</code></pre>
+<span>$</span> spoti liked --limit 10
+<span>$</span> spoti albums
+<span>$</span> spoti save album Meteora --first
+<span>$</span> spoti follow artist "Linkin Park" --first
+<span>$</span> spoti following</code></pre>
           </div>
 
           <figure class="mini-terminal" aria-labelledby="lyrics-caption">
