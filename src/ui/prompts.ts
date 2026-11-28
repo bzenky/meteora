@@ -74,19 +74,37 @@ export async function selectPlaylistAction(): Promise<PlaylistAction | null> {
   ]);
 }
 
-export async function promptSpotifyClientId(): Promise<string | null> {
-  if (!stdin.isTTY || !stdout.isTTY) return null;
-  const prompt = createInterface({ input: stdin, output: stdout });
-  try {
-    const answer = await questionWithEscape(prompt, 'Spotify Client ID (Esc to cancel): ');
-    return answer?.trim() || null;
-  } finally {
-    prompt.close();
-  }
+export interface SetupPromptOptions {
+  openDashboard?: () => Promise<void>;
 }
 
-export function confirmOpenDashboard(): Promise<boolean> {
-  return confirmDefaultYes('Open the Spotify Developer Dashboard in your browser? [Y/n] (Esc to skip) ');
+export async function promptSpotifyClientId(
+  options: SetupPromptOptions = {},
+): Promise<string | null> {
+  if (!stdin.isTTY || !stdout.isTTY) return null;
+  const prompt = createInterface({ input: stdin, output: stdout });
+  const typedAhead: string[] = [];
+  const keepTypedAhead = (line: string) => typedAhead.push(line);
+  prompt.on('line', keepTypedAhead);
+  const ask = async (question: string): Promise<string | null> => {
+    const line = typedAhead.shift();
+    if (line === undefined) return questionWithEscape(prompt, question);
+    stdout.write(`${question}${line}\n`);
+    return line;
+  };
+  try {
+    if (options.openDashboard) {
+      const answer = await ask(
+        'Open the Spotify Developer Dashboard in your browser? [Y/n] (Esc to skip) ',
+      );
+      if (answer !== null && isDefaultYes(answer)) await options.openDashboard();
+    }
+    const answer = await ask('Spotify Client ID (Esc to cancel): ');
+    return answer?.trim() || null;
+  } finally {
+    prompt.removeListener('line', keepTypedAhead);
+    prompt.close();
+  }
 }
 
 export function confirmUpdate(currentVersion: string, latestVersion: string): Promise<boolean> {
@@ -95,13 +113,16 @@ export function confirmUpdate(currentVersion: string, latestVersion: string): Pr
   );
 }
 
+function isDefaultYes(answer: string): boolean {
+  return answer.trim() === '' || /^y(?:es)?$/i.test(answer.trim());
+}
+
 async function confirmDefaultYes(question: string): Promise<boolean> {
   if (!stdin.isTTY || !stdout.isTTY) return false;
   const prompt = createInterface({ input: stdin, output: stdout });
   try {
     const answer = await questionWithEscape(prompt, question);
-    if (answer === null) return false;
-    return answer.trim() === '' || /^y(?:es)?$/i.test(answer.trim());
+    return answer !== null && isDefaultYes(answer);
   } finally {
     prompt.close();
   }

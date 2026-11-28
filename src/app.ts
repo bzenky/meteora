@@ -65,7 +65,6 @@ import {
 import {
   confirmPlaylistRemoval,
   confirmUpdate,
-  confirmOpenDashboard,
   promptSpotifyClientId,
   selectAlbum,
   selectAlbumAction,
@@ -118,7 +117,6 @@ export interface AppDependencies {
   chooseArtistAction?: typeof selectArtistAction;
   choosePlaylistAction?: typeof selectPlaylistAction;
   requestSpotifyClientId?: typeof promptSpotifyClientId;
-  confirmOpenDashboard?: typeof confirmOpenDashboard;
   environment?: NodeJS.ProcessEnv;
   confirmUpdate?: typeof confirmUpdate;
   confirmPlaylistRemoval?: typeof confirmPlaylistRemoval;
@@ -141,7 +139,6 @@ export function createProgram(dependencies: AppDependencies): Command {
   const chooseArtistAction = dependencies.chooseArtistAction ?? selectArtistAction;
   const choosePlaylistAction = dependencies.choosePlaylistAction ?? selectPlaylistAction;
   const requestClientId = dependencies.requestSpotifyClientId ?? promptSpotifyClientId;
-  const requestDashboardOpen = dependencies.confirmOpenDashboard ?? confirmOpenDashboard;
   const environment = dependencies.environment ?? process.env;
   const redirectUri = resolveRedirectUri(environment);
   const requestUpdateConfirmation = dependencies.confirmUpdate ?? confirmUpdate;
@@ -215,26 +212,22 @@ export function createProgram(dependencies: AppDependencies): Command {
       program.outputHelp();
     });
 
-  const interactiveCommand = program
-    .command('interactive')
-    .alias('i')
-    .description('Open the interactive spoti TUI')
-    .action(async () => {
-      if (!isInteractive || !dependencies.startTui) {
-        interactiveCommand.outputHelp();
-        return;
-      }
-      await dependencies.startTui();
-    });
-
   const saveClientId = async (providedClientId?: string): Promise<void> => {
-    if (providedClientId === undefined) {
-      dependencies.output.log(formatSetupGuide(redirectUri));
-      if (isInteractive && dependencies.openExternal && (await requestDashboardOpen())) {
-        await dependencies.openExternal(SPOTIFY_DASHBOARD_URL).catch(() => undefined);
-      }
-    }
-    const clientId = providedClientId ?? (await requestClientId());
+    if (providedClientId === undefined) dependencies.output.log(formatSetupGuide(redirectUri));
+    const openExternal = dependencies.openExternal;
+    const clientId =
+      providedClientId ??
+      (await requestClientId(
+        isInteractive && openExternal
+          ? {
+              openDashboard: () =>
+                openExternal(SPOTIFY_DASHBOARD_URL).then(
+                  () => undefined,
+                  () => undefined,
+                ),
+            }
+          : {},
+      ));
     if (!clientId) {
       throw new ConfigurationError(
         'A Spotify client ID is required.\n\nRun: spoti setup <client-id>',
@@ -248,16 +241,45 @@ export function createProgram(dependencies: AppDependencies): Command {
     }
   };
 
-  const login = async (): Promise<void> => {
+  const login = async (options: { showNextSteps?: boolean } = {}): Promise<void> => {
     const user = await dependencies.auth.login({
       onAwaitingAuthorization: (url) => {
         dependencies.output.log(formatAwaitingAuthorization(url));
       },
     });
     dependencies.output.log(`✓ Logged in as ${safe(user.displayName)}`);
+    if (options.showNextSteps === false) return;
     const devices = await dependencies.device.getDevices().catch(() => null);
     dependencies.output.log(`\n${formatLoginNextSteps(devices)}`);
   };
+
+  const loginOrSetup = async (options: { showNextSteps?: boolean } = {}): Promise<void> => {
+    try {
+      await login(options);
+    } catch (error) {
+      if (!(error instanceof ClientIdRequiredError) || !isInteractive) throw error;
+      dependencies.output.log('spoti is not connected to a Spotify app yet.\n');
+      await saveClientId();
+      dependencies.output.log('');
+      await login(options);
+    }
+  };
+
+  const interactiveCommand = program
+    .command('interactive')
+    .alias('i')
+    .description('Open the interactive spoti TUI')
+    .action(async () => {
+      if (!isInteractive || !dependencies.startTui) {
+        interactiveCommand.outputHelp();
+        return;
+      }
+      if (!(await dependencies.auth.isAuthenticated())) {
+        dependencies.output.log('You are not logged in to Spotify yet.\n');
+        await loginOrSetup({ showNextSteps: false });
+      }
+      await dependencies.startTui();
+    });
 
   program
     .command('setup')
@@ -276,17 +298,7 @@ export function createProgram(dependencies: AppDependencies): Command {
   program
     .command('login')
     .description('Log in to Spotify')
-    .action(async () => {
-      try {
-        await login();
-      } catch (error) {
-        if (!(error instanceof ClientIdRequiredError) || !isInteractive) throw error;
-        dependencies.output.log('spoti is not connected to a Spotify app yet.\n');
-        await saveClientId();
-        dependencies.output.log('');
-        await login();
-      }
-    });
+    .action(() => loginOrSetup());
 
   program
     .command('logout')

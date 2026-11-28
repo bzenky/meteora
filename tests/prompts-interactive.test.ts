@@ -76,6 +76,30 @@ describe('interactive selection prompts', () => {
     await expect(nextPage).resolves.toEqual({ type: 'next' });
   });
 
+  it('keeps a client ID typed before its prompt appears', async () => {
+    const openDashboard = vi.fn(async () => {
+      stdin.emit('data', Buffer.from('0123456789abcdef0123456789abcdef\r'));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    const setup = promptSpotifyClientId({ openDashboard });
+    stdin.emit('data', Buffer.from('y\r'));
+
+    await expect(setup).resolves.toBe('0123456789abcdef0123456789abcdef');
+    expect(openDashboard).toHaveBeenCalledOnce();
+    expect(stdin.listenerCount('keypress')).toBe(0);
+  });
+
+  it('skips the dashboard when asked not to open it', async () => {
+    const openDashboard = vi.fn(async () => undefined);
+    const setup = promptSpotifyClientId({ openDashboard });
+    stdin.emit('data', Buffer.from('n\r'));
+    await vi.waitFor(() => expect(stdin.listenerCount('keypress')).toBeGreaterThan(0));
+    stdin.emit('data', Buffer.from('abc\r'));
+
+    await expect(setup).resolves.toBe('abc');
+    expect(openDashboard).not.toHaveBeenCalled();
+  });
+
   it.each(['\u001b', '\u0003'])('cancels setup and update with %j', async (key) => {
     const setup = promptSpotifyClientId();
     stdin.emit('data', Buffer.from(`partial-client-id${key}`));

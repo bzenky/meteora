@@ -157,7 +157,6 @@ function dependencies() {
     chooseArtistAction: vi.fn(),
     choosePlaylistAction: vi.fn(),
     requestSpotifyClientId: vi.fn(),
-    confirmOpenDashboard: vi.fn().mockResolvedValue(false),
     environment: {} as NodeJS.ProcessEnv,
     confirmUpdate: vi.fn(),
     confirmPlaylistRemoval: vi.fn(),
@@ -194,8 +193,33 @@ describe('CLI application', () => {
     expect(deps.startTui).not.toHaveBeenCalled();
 
     deps.isInteractive = true;
+    vi.mocked(deps.auth.isAuthenticated).mockResolvedValue(true);
     await run(['i'], deps);
     expect(deps.startTui).toHaveBeenCalledOnce();
+    expect(deps.auth.login).not.toHaveBeenCalled();
+  });
+
+  it('logs in before opening the TUI when there are no credentials', async () => {
+    const deps = dependencies();
+    deps.isInteractive = true;
+    vi.mocked(deps.auth.isAuthenticated).mockResolvedValue(false);
+    vi.mocked(deps.auth.login).mockResolvedValue({ id: 'user', displayName: 'Bruno' });
+
+    await run(['i'], deps);
+
+    expect(deps.messages).toEqual(['You are not logged in to Spotify yet.\n', '✓ Logged in as Bruno']);
+    expect(deps.device.getDevices).not.toHaveBeenCalled();
+    expect(deps.startTui).toHaveBeenCalledOnce();
+  });
+
+  it('does not open the TUI when login fails', async () => {
+    const deps = dependencies();
+    deps.isInteractive = true;
+    vi.mocked(deps.auth.isAuthenticated).mockResolvedValue(false);
+    vi.mocked(deps.auth.login).mockRejectedValue(new Error('timed out'));
+
+    await expect(run(['i'], deps)).rejects.toThrow('timed out');
+    expect(deps.startTui).not.toHaveBeenCalled();
   });
 
   it('reports unknown commands instead of excess root arguments', async () => {
@@ -223,8 +247,10 @@ describe('CLI application', () => {
   it('guides first-time setup with the dashboard link and exact redirect URI', async () => {
     const deps = dependencies();
     deps.isInteractive = true;
-    deps.confirmOpenDashboard.mockResolvedValue(true);
-    deps.requestSpotifyClientId.mockResolvedValue(CLIENT_ID);
+    deps.requestSpotifyClientId.mockImplementation(async (options) => {
+      await options?.openDashboard?.();
+      return CLIENT_ID;
+    });
     vi.mocked(deps.auth.login).mockResolvedValue({ id: 'user', displayName: 'Bruno', product: 'premium' });
     vi.mocked(deps.device.getDevices).mockResolvedValue([]);
 

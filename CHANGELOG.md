@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `spoti interactive` logs in first, starting the guided setup if needed, when no Spotify credentials are saved, instead of opening on "You are not logged in" errors.
+
+### Fixed
+
+- Spotify 403 errors now explain the cause: the developer app's owner lacks Premium, the account is not added to the app's User Management, or a playlist's tracks belong to someone else. The owner-Premium case no longer reports "Spotify Premium is required for playback control".
+- `spoti setup` keeps a client ID typed or pasted before its prompt appears.
+
 ## [1.14.0] - 2026-11-28
 
 ### Added
