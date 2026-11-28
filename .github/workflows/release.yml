@@ -32,6 +32,9 @@ jobs:
       - name: Verify release tag
         run: node scripts/verify-release-tag.mjs "$GITHUB_REF_NAME"
 
+      - name: Extract release notes
+        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
+
       - name: Verify project
         run: npm run verify
 
@@ -52,5 +55,5 @@ jobs:
           release/*.tgz
           release/SHA256SUMS
           --verify-tag
-          --generate-notes
+          --notes-file "$RUNNER_TEMP/release-notes.md"
           --title "spoti $GITHUB_REF_NAME"
