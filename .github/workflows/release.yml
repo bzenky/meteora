@@ -32,6 +32,9 @@ jobs:
       - name: Verify release tag
         run: node scripts/verify-release-tag.mjs "$GITHUB_REF_NAME"
 
+      - name: Verify npm publication
+        run: node scripts/verify-npm-publication.mjs
+
       - name: Extract release notes
         run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
 
