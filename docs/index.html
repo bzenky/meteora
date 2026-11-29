@@ -24,6 +24,7 @@
   <link rel="canonical" href="https://spoti.bzenky.dev/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+  <script src="copy.js" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-193RRVVNYV"></script>
   <script>
@@ -43,6 +44,7 @@
       <a class="brand" href="#top" aria-label="spoti home"><span aria-hidden="true">›_</span> spoti</a>
       <nav aria-label="Primary navigation">
         <a href="#features">Features</a>
+        <a href="#shortcuts">Shortcuts</a>
         <a href="#setup">Setup</a>
         <a href="https://github.com/bzenky/spoti/blob/main/README.md">Docs</a>
         <a class="nav-github" href="https://github.com/bzenky/spoti">GitHub <span aria-hidden="true">↗</span></a>
@@ -76,7 +78,7 @@
             width="1022"
             height="554"
           >
-          <figcaption id="player-caption">The interactive Player with album artwork and saved-track status. Press <kbd>h</kbd> on Player or Lyrics to like or unlike the current track. Player shows saved status below progress, with a blank row after artist/album details in larger windows. Artwork appears in supported terminals.</figcaption>
+          <figcaption id="player-caption">The interactive Player, with album artwork in supported terminals.</figcaption>
         </figure>
       </div>
     </section>
@@ -93,13 +95,13 @@
           <article class="feature-card featured">
             <div class="feature-icon" aria-hidden="true">⌨</div>
             <h3>Keyboard-first TUI</h3>
-            <p>Player, Search, Queue, Devices, Library, Lyrics, and Help screens with responsive layouts, album artwork in supported terminals, top tracks and artists, and playlist actions. Press <kbd>h</kbd> on Player or Lyrics to like or unlike the current track; the heart indicator shows its saved status. In Library and Search, press <kbd>h</kbd> to like a track, save an album, or follow an artist or playlist; Library also lists your saved albums and followed artists. Inside a playlist, press <kbd>/</kbd> to filter by title or artist across all pages. Matching ignores case and accents. Results appear as tracks load; use arrows and Enter to play, <kbd>Ctrl+R</kbd> to retry a failed load, and <kbd>Esc</kbd> to clear the filter and restore your place. In Devices, press <code>o</code> to open Spotify locally and refresh the list; press <code>r</code> again if Spotify needs more time to appear.</p>
+            <p>Player, Search, Queue, Devices, Library, Lyrics, and Help screens with responsive layouts, album artwork in supported terminals, saved albums and followed artists, and playlist editing. Every action is one key away. See the <a class="inline-link" href="#shortcuts">keyboard shortcuts</a>.</p>
             <code>spoti interactive</code>
           </article>
           <article class="feature-card">
             <div class="feature-icon" aria-hidden="true">$</div>
             <h3>Composable CLI</h3>
-            <p>Control playback, inspect state, search Spotify, transfer devices, organize playlists, and manage your library one command at a time. Press <kbd>Esc</kbd> or <kbd>Ctrl+C</kbd> to cancel selection prompts without changing playback.</p>
+            <p>Control playback, inspect state, search Spotify, transfer devices, organize playlists, and manage your library one command at a time.</p>
             <code>spoti now --short</code>
           </article>
           <article class="feature-card">
@@ -114,7 +116,7 @@
           <div class="example-copy">
             <p class="eyebrow">CLI examples</p>
             <h2>Small commands.<br>Full control.</h2>
-            <p>Ordinary multi-word searches do not need quotes. Add <code>--first</code> when you want deterministic, non-interactive selection. Run <code>spoti device</code> to list Spotify Connect devices; the printed numbers, names, and IDs can be passed back to <code>spoti device</code> to switch playback. If the list is empty, open Spotify on a device or run <code>spoti launch</code> on this computer, then refresh the list. Use <code>spoti top tracks|artists</code> to browse affinity rankings; <code>--range short|medium|long</code> selects roughly four weeks, six months, or one year. The <code>tt</code> and <code>ta</code> shortcuts open top tracks and top artists directly.</p>
+            <p>Multi-word searches need no quotes. Add <code>--first</code> to skip the selection prompt in scripts. <code>spoti device</code> lists your Spotify Connect devices; pass a number, name, or ID back to it to switch playback.</p>
             <pre class="command-list" aria-label="Example spoti commands"><code><span>$</span> spoti play Fear of the Dark
 <span>$</span> spoti pause
 <span>$</span> spoti launch
@@ -167,8 +169,79 @@
               <p class="dim shortcut">[-/+] Volume · [s] Shuffle · [r] Repeat · [h] Unlike · [Ctrl+R] Refresh</p>
               <p class="dim shortcut">[↑/↓] Scroll · [f] Following · [Esc] Back · [Ctrl+X] Exit</p>
             </div>
-            <figcaption id="lyrics-caption">Control playback without leaving Lyrics: <kbd>Space</kbd> to play/pause, <kbd>n</kbd>/<kbd>p</kbd> to change tracks, <kbd>←</kbd>/<kbd>→</kbd> to seek, <kbd>-</kbd>/<kbd>+</kbd> for volume, <kbd>s</kbd> for shuffle, and <kbd>r</kbd> for repeat. Press <kbd>h</kbd> on Player or Lyrics to like or unlike the current track; the heart shows its saved status, the shortcut hint switches between Like and Unlike, and Liked library pages reload after a change. Press <kbd>Ctrl+R</kbd> to refresh playback and saved status or <kbd>Enter</kbd> to retry a lyrics loading error. Scroll freely; press <kbd>f</kbd> to resume following synchronized lines. In Search, select a track and press <kbd>a</kbd> to add it to a playlist.</figcaption>
+            <figcaption id="lyrics-caption">Lyrics follow the song, and every playback shortcut still works.</figcaption>
           </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="shortcuts-section" id="shortcuts" aria-labelledby="shortcuts-title">
+      <div class="shell">
+        <div class="section-heading left">
+          <p class="eyebrow">Keyboard shortcuts</p>
+          <h2 id="shortcuts-title">One key for everything</h2>
+          <p>Run <code>spoti interactive</code>, then press <kbd>?</kbd> on any screen for its full list.</p>
+        </div>
+
+        <div class="shortcut-grid">
+          <article class="shortcut-group">
+            <h3>Screens</h3>
+            <dl>
+              <div><dt><kbd>1</kbd></dt><dd>Player</dd></div>
+              <div><dt><kbd>/</kbd></dt><dd>Search</dd></div>
+              <div><dt><kbd>q</kbd></dt><dd>Queue</dd></div>
+              <div><dt><kbd>d</kbd></dt><dd>Devices</dd></div>
+              <div><dt><kbd>l</kbd></dt><dd>Library</dd></div>
+              <div><dt><kbd>y</kbd></dt><dd>Lyrics</dd></div>
+              <div><dt><kbd>Esc</kbd></dt><dd>Back one level</dd></div>
+              <div><dt><kbd>Ctrl+C</kbd></dt><dd>Exit</dd></div>
+            </dl>
+          </article>
+          <article class="shortcut-group">
+            <h3>Player &amp; Lyrics</h3>
+            <dl>
+              <div><dt><kbd>Space</kbd></dt><dd>Play or pause</dd></div>
+              <div><dt><kbd>n</kbd> <kbd>p</kbd></dt><dd>Next or previous track</dd></div>
+              <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Seek 10 seconds</dd></div>
+              <div><dt><kbd>-</kbd> <kbd>+</kbd></dt><dd>Volume 5%</dd></div>
+              <div><dt><kbd>s</kbd> <kbd>r</kbd></dt><dd>Shuffle, repeat</dd></div>
+              <div><dt><kbd>h</kbd></dt><dd>Like or unlike</dd></div>
+              <div><dt><kbd>a</kbd></dt><dd>Add to playlist (Player)</dd></div>
+              <div><dt><kbd>f</kbd></dt><dd>Resume following lyrics</dd></div>
+            </dl>
+          </article>
+          <article class="shortcut-group">
+            <h3>Search &amp; Queue</h3>
+            <dl>
+              <div><dt><kbd>Enter</kbd></dt><dd>Search, then play the selection</dd></div>
+              <div><dt><kbd>Tab</kbd></dt><dd>Tracks, albums, artists, playlists</dd></div>
+              <div><dt><kbd>h</kbd></dt><dd>Like, save, or follow a result</dd></div>
+              <div><dt><kbd>a</kbd></dt><dd>Add track to a playlist (Search)</dd></div>
+              <div><dt><kbd>a</kbd></dt><dd>Find a track to queue (Queue)</dd></div>
+              <div><dt><kbd>r</kbd></dt><dd>Refresh the queue</dd></div>
+            </dl>
+          </article>
+          <article class="shortcut-group">
+            <h3>Devices</h3>
+            <dl>
+              <div><dt><kbd>Enter</kbd></dt><dd>Transfer playback</dd></div>
+              <div><dt><kbd>o</kbd></dt><dd>Open Spotify on this computer</dd></div>
+              <div><dt><kbd>s</kbd></dt><dd>Set or clear the default</dd></div>
+              <div><dt><kbd>i</kbd></dt><dd>Show device IDs</dd></div>
+              <div><dt><kbd>r</kbd></dt><dd>Refresh</dd></div>
+            </dl>
+          </article>
+          <article class="shortcut-group">
+            <h3>Library &amp; playlists</h3>
+            <dl>
+              <div><dt><kbd>Tab</kbd></dt><dd>Playlists, Albums, Artists, Liked, Recent, Top</dd></div>
+              <div><dt><kbd>h</kbd></dt><dd>Like, save, or follow</dd></div>
+              <div><dt><kbd>n</kbd> <kbd>p</kbd></dt><dd>Next or previous page</dd></div>
+              <div><dt><kbd>t</kbd></dt><dd>Top items time range</dd></div>
+              <div><dt><kbd>/</kbd></dt><dd>Filter a playlist</dd></div>
+              <div><dt><kbd>e</kbd> <kbd>m</kbd> <kbd>r</kbd></dt><dd>Edit, move, or remove (your playlists)</dd></div>
+            </dl>
+          </article>
         </div>
       </div>
     </section>
@@ -212,7 +285,7 @@
             <div>
               <h3>Start listening</h3>
               <div class="code-block"><code>spoti interactive</code></div>
-              <p class="step-note">If you are not logged in yet, it signs you in first. After an update, <code>spoti changelog</code> shows what is new. Album artwork requires an image-capable terminal and a window of at least 64 columns by 18 rows. Cover height adapts to terminal cell dimensions, and resizing reloads and redraws artwork without interrupting playback. Kitty, Ghostty, and iTerm2 support it; Windows Terminal requires Sixel support. GNOME Terminal, macOS Terminal.app, and the legacy Windows console show text only. See the <a href="https://github.com/endernoke/ink-picture#compatibility-with-terminal-emulators">terminal compatibility table</a> for other terminals and rendering limitations.</p>
+              <p class="step-note">If you are not logged in yet, it signs you in first. After an update, <code>spoti changelog</code> shows what is new. Album artwork needs an image-capable terminal, such as Kitty, Ghostty, iTerm2, or Windows Terminal with Sixel, and a window of at least 64×18. Other terminals show text only. See the <a class="inline-link" href="https://github.com/endernoke/ink-picture#compatibility-with-terminal-emulators">terminal compatibility table</a>.</p>
             </div>
           </li>
         </ol>
@@ -283,5 +356,6 @@
       <p>MIT licensed · Built for the terminal</p>
     </div>
   </footer>
+  <p class="visually-hidden" id="copy-status" role="status" aria-live="polite"></p>
 </body>
 </html>
