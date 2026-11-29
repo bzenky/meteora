@@ -139,6 +139,30 @@ describe('spoti doctor', () => {
     expect(summary(badRedirect).at(-1)).toBe('fail Redirect URI');
   });
 
+  it('keeps checking when the config or credentials file cannot be read', async () => {
+    const checks = await runDoctorChecks(
+      context({
+        config: { read: vi.fn().mockRejectedValue(new Error('Application configuration is not valid JSON.')) },
+        auth: {
+          getCredentialStatus: vi
+            .fn()
+            .mockRejectedValue(new Error('Stored Spotify credentials are not valid JSON.')),
+          getCurrentUser: vi.fn(),
+        },
+      }),
+    );
+
+    expect(summary(checks)).toEqual([
+      'ok spoti',
+      'fail Client ID',
+      'ok Redirect URI',
+      'ok Callback port',
+      'fail Login',
+    ]);
+    expect(checks[1]?.detail).toBe('Application configuration is not valid JSON.');
+    expect(checks.at(-1)?.fix).toBe('Run: spoti logout, then: spoti login');
+  });
+
   it('detects whether the callback port is free', async () => {
     const blocker = createServer();
     await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve));

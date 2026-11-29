@@ -30,8 +30,17 @@ const CLIENT_ID_PATTERN = /^[0-9a-f]{32}$/i;
 export async function runDoctorChecks(context: DoctorContext): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = [
     { label: 'spoti', status: 'ok', detail: `${context.version} on Node ${context.nodeVersion}` },
-    checkClientId(context.environment, (await context.config.read()).spotifyClientId),
   ];
+  try {
+    checks.push(checkClientId(context.environment, (await context.config.read()).spotifyClientId));
+  } catch (error) {
+    checks.push({
+      label: 'Client ID',
+      status: 'fail',
+      detail: toError(error).message,
+      fix: 'Run spoti config path to find the file, then fix or delete it and run: spoti setup',
+    });
+  }
 
   const redirectUri = resolveRedirectUri(context.environment);
   try {
@@ -57,7 +66,18 @@ export async function runDoctorChecks(context: DoctorContext): Promise<DoctorChe
         },
   );
 
-  const credentials = await context.auth.getCredentialStatus();
+  let credentials: Awaited<ReturnType<DoctorContext['auth']['getCredentialStatus']>>;
+  try {
+    credentials = await context.auth.getCredentialStatus();
+  } catch (error) {
+    checks.push({
+      label: 'Login',
+      status: 'fail',
+      detail: toError(error).message,
+      fix: 'Run: spoti logout, then: spoti login',
+    });
+    return checks;
+  }
   if (credentials.state === 'logged-out') {
     checks.push({ label: 'Login', status: 'fail', detail: 'not logged in', fix: 'Run: spoti login' });
     return checks;
