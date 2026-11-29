@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-11-29
+
 ### Added
 
 - `spoti changelog` (alias `spoti whats-new`) shows what changed since the version you used before, or one release with `spoti changelog <version>`. The notes ship in the package, so it works offline.
