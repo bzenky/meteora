@@ -2,7 +2,7 @@
 
 import open from 'open';
 
-import { createProgram } from './app.js';
+import { runCli, type AppDependencies } from './app.js';
 import { AuthService } from './services/auth.service.js';
 import { CatalogService } from './services/catalog.service.js';
 import { DeviceService } from './services/device.service.js';
@@ -45,7 +45,7 @@ const lyrics = new LyricsService();
 const updateCache = new FileUpdateCacheStore();
 const versionHistory = new FileVersionHistoryStore();
 const update = new UpdateService(VERSION, { cache: updateCache });
-const program = createProgram({
+const dependencies: AppDependencies = {
   auth,
   catalog: new CatalogService(spotify),
   device,
@@ -67,7 +67,7 @@ const program = createProgram({
     const { startTui } = await import('./tui/index.js');
     await startTui({ player, search, queue, device, config, playlists: playlist, auth, library, recent, lyrics, openExternal: open });
   },
-});
+};
 
 const history = process.stderr.isTTY ? await versionHistory.read() : null;
 const isChangelogCommand = ['changelog', 'whats-new'].includes(process.argv[2] ?? '');
@@ -85,7 +85,7 @@ if (!isUpdateCommand && shouldRefreshUpdateCache(cachedUpdate, VERSION)) {
 }
 
 try {
-  await program.parseAsync(process.argv);
+  await runCli(process.argv, dependencies);
   if (upgradeHint) consoleOutput.error(upgradeHint);
   if (updateMessage && process.stderr.isTTY) {
     consoleOutput.error(updateMessage);

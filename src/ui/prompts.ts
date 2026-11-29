@@ -117,6 +117,10 @@ function isDefaultYes(answer: string): boolean {
   return answer.trim() === '' || /^y(?:es)?$/i.test(answer.trim());
 }
 
+export function confirmLogin(reason: string): Promise<boolean> {
+  return confirmDefaultYes(`${reason} Log in now? [Y/n] (Esc to cancel) `);
+}
+
 async function confirmDefaultYes(question: string): Promise<boolean> {
   if (!stdin.isTTY || !stdout.isTTY) return false;
   const prompt = createInterface({ input: stdin, output: stdout });

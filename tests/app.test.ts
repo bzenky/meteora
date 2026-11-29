@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createProgram } from '../src/app.js';
+import { createProgram, runCli } from '../src/app.js';
 import type { AuthService } from '../src/services/auth.service.js';
 import type { CatalogService } from '../src/services/catalog.service.js';
 import type { DeviceService } from '../src/services/device.service.js';
@@ -16,7 +16,7 @@ import type { UpdateService } from '../src/services/update.service.js';
 import { DEFAULT_CONFIG, type ConfigStore } from '../src/storage/config.js';
 import type { ProgressRunner } from '../src/ui/progress.js';
 import type { PlaybackWatcher } from '../src/ui/watch.js';
-import { ClientIdRequiredError } from '../src/utils/errors.js';
+import { AuthenticationRequiredError, ClientIdRequiredError } from '../src/utils/errors.js';
 import { VERSION } from '../src/version.js';
 
 const CLIENT_ID = '0123456789abcdef0123456789abcdef';
@@ -394,6 +394,57 @@ describe('CLI application', () => {
     expect(deps.messages[1]).toBe(`spoti ${older} (2026-11-01)\n\n- Old.`);
 
     await expect(run(['changelog', '0.0.1'], deps)).rejects.toThrow('No changelog entry for spoti 0.0.1.');
+  });
+
+  it('offers to log in and re-runs the command when credentials need renewing', async () => {
+    const deps = dependencies();
+    deps.isInteractive = true;
+    const confirmLogin = vi.fn().mockResolvedValue(true);
+    Object.assign(deps, { confirmLogin });
+    vi.mocked(deps.player.pause)
+      .mockRejectedValueOnce(
+        new AuthenticationRequiredError('spoti needs new Spotify permissions (user-follow-read).\n\nRun: spoti login'),
+      )
+      .mockResolvedValueOnce(undefined);
+    vi.mocked(deps.auth.login).mockResolvedValue({ id: 'user', displayName: 'Bruno' });
+
+    await runCli(['node', 'spoti', 'pause'], deps);
+
+    expect(confirmLogin).toHaveBeenCalledWith('spoti needs new Spotify permissions (user-follow-read).');
+    expect(deps.auth.login).toHaveBeenCalledOnce();
+    expect(deps.device.getDevices).not.toHaveBeenCalled();
+    expect(deps.player.pause).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the login error when the user declines or no terminal is attached', async () => {
+    const authError = new AuthenticationRequiredError();
+    const declined = dependencies();
+    declined.isInteractive = true;
+    Object.assign(declined, { confirmLogin: vi.fn().mockResolvedValue(false) });
+    vi.mocked(declined.player.pause).mockRejectedValue(authError);
+    await expect(runCli(['node', 'spoti', 'pause'], declined)).rejects.toBe(authError);
+    expect(declined.auth.login).not.toHaveBeenCalled();
+
+    const piped = dependencies();
+    const confirmLogin = vi.fn();
+    Object.assign(piped, { confirmLogin });
+    vi.mocked(piped.player.pause).mockRejectedValue(authError);
+    await expect(runCli(['node', 'spoti', 'pause'], piped)).rejects.toBe(authError);
+    expect(confirmLogin).not.toHaveBeenCalled();
+  });
+
+  it('does not offer a login retry for authentication commands', async () => {
+    const deps = dependencies();
+    deps.isInteractive = true;
+    const confirmLogin = vi.fn();
+    Object.assign(deps, { confirmLogin });
+    vi.mocked(deps.auth.isAuthenticated).mockResolvedValue(true);
+    vi.mocked(deps.auth.getCurrentUser).mockRejectedValue(new AuthenticationRequiredError());
+
+    await expect(runCli(['node', 'spoti', 'status'], deps)).rejects.toBeInstanceOf(
+      AuthenticationRequiredError,
+    );
+    expect(confirmLogin).not.toHaveBeenCalled();
   });
 
   it('reads and updates configuration values', async () => {

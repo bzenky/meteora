@@ -1,6 +1,5 @@
 import { Command } from 'commander';
 
-import { resolveRedirectUri } from './auth/config.js';
 import {
   formatChangelogSections,
   parseChangelog,
@@ -72,7 +71,8 @@ import {
 import {
   confirmPlaylistRemoval,
   confirmUpdate,
-  promptSpotifyClientId,
+  confirmLogin,
+  type promptSpotifyClientId,
   selectAlbum,
   selectAlbumAction,
   selectArtist,
@@ -90,14 +90,8 @@ import {
   type PageView,
 } from './ui/pagination.js';
 import { watchPlayback, type PlaybackWatcher } from './ui/watch.js';
-import {
-  formatAwaitingAuthorization,
-  formatEnvironmentClientIdWarning,
-  formatLoginNextSteps,
-  formatSetupGuide,
-  SPOTIFY_DASHBOARD_URL,
-} from './ui/onboarding.js';
-import { AppError, ClientIdRequiredError, ConfigurationError } from './utils/errors.js';
+import { createLoginFlow } from './login-flow.js';
+import { AppError, AuthenticationRequiredError, ConfigurationError } from './utils/errors.js';
 import { formatDuration } from './utils/time.js';
 import { VERSION } from './version.js';
 
@@ -127,6 +121,7 @@ export interface AppDependencies {
   environment?: NodeJS.ProcessEnv;
   versionHistory?: VersionHistoryStore;
   readChangelog?: () => Promise<string>;
+  confirmLogin?: typeof confirmLogin;
   confirmUpdate?: typeof confirmUpdate;
   confirmPlaylistRemoval?: typeof confirmPlaylistRemoval;
   progress?: ProgressRunner;
@@ -135,6 +130,30 @@ export interface AppDependencies {
   startTui?: () => Promise<void>;
   openExternal?: (url: string) => Promise<unknown>;
   isInteractive?: boolean;
+}
+
+const COMMANDS_WITHOUT_LOGIN_RETRY = new Set(['login', 'logout', 'setup', 'status', 'interactive', 'i']);
+
+export async function runCli(argv: readonly string[], dependencies: AppDependencies): Promise<void> {
+  try {
+    await createProgram(dependencies).parseAsync([...argv]);
+  } catch (error) {
+    const command = argv[2];
+    const flow = createLoginFlow(dependencies);
+    if (
+      !(error instanceof AuthenticationRequiredError) ||
+      !flow.isInteractive ||
+      command === undefined ||
+      COMMANDS_WITHOUT_LOGIN_RETRY.has(command)
+    ) {
+      throw error;
+    }
+    const reason = error.message.split('\n\n')[0] ?? error.message;
+    if (!(await (dependencies.confirmLogin ?? confirmLogin)(reason))) throw error;
+    await flow.loginOrSetup({ showNextSteps: false });
+    dependencies.output.log('');
+    await createProgram(dependencies).parseAsync([...argv]);
+  }
 }
 
 export function createProgram(dependencies: AppDependencies): Command {
@@ -147,9 +166,6 @@ export function createProgram(dependencies: AppDependencies): Command {
   const chooseAlbumAction = dependencies.chooseAlbumAction ?? selectAlbumAction;
   const chooseArtistAction = dependencies.chooseArtistAction ?? selectArtistAction;
   const choosePlaylistAction = dependencies.choosePlaylistAction ?? selectPlaylistAction;
-  const requestClientId = dependencies.requestSpotifyClientId ?? promptSpotifyClientId;
-  const environment = dependencies.environment ?? process.env;
-  const redirectUri = resolveRedirectUri(environment);
   const requestUpdateConfirmation = dependencies.confirmUpdate ?? confirmUpdate;
   const requestRemovalConfirmation = dependencies.confirmPlaylistRemoval ?? confirmPlaylistRemoval;
   const styles = dependencies.styles ?? plainOutputStyles;
@@ -221,58 +237,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       program.outputHelp();
     });
 
-  const saveClientId = async (providedClientId?: string): Promise<void> => {
-    if (providedClientId === undefined) dependencies.output.log(formatSetupGuide(redirectUri));
-    const openExternal = dependencies.openExternal;
-    const clientId =
-      providedClientId ??
-      (await requestClientId(
-        isInteractive && openExternal
-          ? {
-              openDashboard: () =>
-                openExternal(SPOTIFY_DASHBOARD_URL).then(
-                  () => undefined,
-                  () => undefined,
-                ),
-            }
-          : {},
-      ));
-    if (!clientId) {
-      throw new ConfigurationError(
-        'A Spotify client ID is required.\n\nRun: spoti setup <client-id>',
-      );
-    }
-    const validatedClientId = parseConfigValue('spotifyClientId', clientId);
-    await dependencies.config.set('spotifyClientId', validatedClientId);
-    dependencies.output.log('✓ Spotify client ID saved.');
-    if (environment.SPOTIFY_CLIENT_ID?.trim()) {
-      dependencies.output.log(formatEnvironmentClientIdWarning());
-    }
-  };
-
-  const login = async (options: { showNextSteps?: boolean } = {}): Promise<void> => {
-    const user = await dependencies.auth.login({
-      onAwaitingAuthorization: (url) => {
-        dependencies.output.log(formatAwaitingAuthorization(url));
-      },
-    });
-    dependencies.output.log(`✓ Logged in as ${safe(user.displayName)}`);
-    if (options.showNextSteps === false) return;
-    const devices = await dependencies.device.getDevices().catch(() => null);
-    dependencies.output.log(`\n${formatLoginNextSteps(devices)}`);
-  };
-
-  const loginOrSetup = async (options: { showNextSteps?: boolean } = {}): Promise<void> => {
-    try {
-      await login(options);
-    } catch (error) {
-      if (!(error instanceof ClientIdRequiredError) || !isInteractive) throw error;
-      dependencies.output.log('spoti is not connected to a Spotify app yet.\n');
-      await saveClientId();
-      dependencies.output.log('');
-      await login(options);
-    }
-  };
+  const { saveClientId, login, loginOrSetup } = createLoginFlow(dependencies);
 
   const interactiveCommand = program
     .command('interactive')
