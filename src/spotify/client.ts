@@ -60,6 +60,12 @@ export class SpotifyClient implements SpotifyApi {
     private readonly clock: () => number = Date.now,
   ) {}
 
+  private successfulRequestCount = 0;
+
+  get successfulRequests(): number {
+    return this.successfulRequestCount;
+  }
+
   get<T>(path: string, options?: RequestOptions): Promise<T> {
     return this.request<T>('GET', path, options);
   }
@@ -138,6 +144,7 @@ export class SpotifyClient implements SpotifyApi {
             throwIfAttemptAborted(attempt.signal, options.signal);
             throw mappedError;
           }
+          this.successfulRequestCount += 1;
           if (response.status === 204) return undefined as T;
 
           const text = await response.text();

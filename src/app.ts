@@ -125,6 +125,7 @@ export interface AppDependencies {
   readChangelog?: () => Promise<string>;
   confirmLogin?: typeof confirmLogin;
   isCallbackPortFree?: typeof isCallbackPortFree;
+  countSuccessfulSpotifyRequests?: () => number;
   confirmUpdate?: typeof confirmUpdate;
   confirmPlaylistRemoval?: typeof confirmPlaylistRemoval;
   progress?: ProgressRunner;
@@ -147,7 +148,8 @@ export async function runCli(argv: readonly string[], dependencies: AppDependenc
       !(error instanceof AuthenticationRequiredError) ||
       !flow.isInteractive ||
       command === undefined ||
-      COMMANDS_WITHOUT_LOGIN_RETRY.has(command)
+      COMMANDS_WITHOUT_LOGIN_RETRY.has(command) ||
+      (dependencies.countSuccessfulSpotifyRequests?.() ?? 0) > 0
     ) {
       throw error;
     }

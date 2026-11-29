@@ -31,7 +31,7 @@ const FORBIDDEN_RULES: readonly ForbiddenRule[] = [
     toError: () => new PremiumRequiredError(),
   },
   {
-    matches: (_message, path) => path.startsWith('/playlists/') || path === '/me/playlists',
+    matches: (_message, path) => /^\/playlists\/[^/]+\/items$/.test(path),
     toError: (message) =>
       new SpotifyApiError(
         `${message}\n\nSpotify only lets developer apps read and change the tracks of playlists you own or collaborate on.`,

@@ -194,6 +194,7 @@ describe('SpotifyClient', () => {
       'Forbidden\n\nSpotify only lets developer apps read and change the tracks of playlists you own or collaborate on.',
     ],
     ['GET', '/me/top/tracks', 'Forbidden', 'Forbidden'],
+    ['GET', '/me/playlists', 'Forbidden', 'Forbidden'],
   ])('explains a 403 from %s %s', async (method, path, spotifyMessage, expected) => {
     const auth = {
       getAccessToken: async () => 'token',
@@ -206,6 +207,24 @@ describe('SpotifyClient', () => {
     const request = method === 'GET' ? client.get(path) : client.post(path, {});
 
     await expect(request).rejects.toThrow(expected);
+    if (path === '/me/playlists') await expect(request).rejects.not.toThrow('own or collaborate');
+  });
+
+  it('counts only successful requests', async () => {
+    const auth = {
+      getAccessToken: async () => 'token',
+      forceRefreshAccessToken: async () => 'refreshed-token',
+    };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ error: { message: 'Not found' } }, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const client = new SpotifyClient(auth, fetcher);
+
+    await expect(client.get('/missing')).rejects.toThrow('Not found');
+    expect(client.successfulRequests).toBe(0);
+    await client.put('/me/player/pause');
+    expect(client.successfulRequests).toBe(1);
   });
 
   it('keeps the playback Premium error for other Premium 403s', async () => {

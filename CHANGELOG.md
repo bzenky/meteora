@@ -12,7 +12,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - After an update, the first command run in a terminal prints a one-line hint pointing to `spoti changelog`. `spoti update` ends with the same hint.
 - `spoti doctor` checks the client ID, redirect URI, callback port, saved login and permissions, Spotify account access, and online devices, and prints the fix for each problem.
 - When a command fails because the saved login is missing new Spotify permissions, has expired, or was revoked, spoti asks in a terminal whether to log in now, then re-runs the command.
-
 - `spoti interactive` logs in first, starting the guided setup if needed, when no Spotify credentials are saved, instead of opening on "You are not logged in" errors.
 
 ### Fixed

@@ -433,6 +433,19 @@ describe('CLI application', () => {
     expect(confirmLogin).not.toHaveBeenCalled();
   });
 
+  it('does not re-run a command after it already reached Spotify', async () => {
+    const deps = dependencies();
+    deps.isInteractive = true;
+    const confirmLogin = vi.fn();
+    Object.assign(deps, { confirmLogin, countSuccessfulSpotifyRequests: () => 1 });
+    const authError = new AuthenticationRequiredError();
+    vi.mocked(deps.player.pause).mockRejectedValue(authError);
+
+    await expect(runCli(['node', 'spoti', 'pause'], deps)).rejects.toBe(authError);
+    expect(confirmLogin).not.toHaveBeenCalled();
+    expect(deps.player.pause).toHaveBeenCalledOnce();
+  });
+
   it('does not offer a login retry for authentication commands', async () => {
     const deps = dependencies();
     deps.isInteractive = true;
