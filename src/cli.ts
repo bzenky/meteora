@@ -59,6 +59,7 @@ const dependencies: AppDependencies = {
   update,
   config,
   versionHistory,
+  countSuccessfulSpotifyRequests: () => spotify.successfulRequests,
   output: consoleOutput,
   openExternal: open,
   styles: createOutputStyles(Boolean(process.stdout.isTTY), process.env),
@@ -69,13 +70,14 @@ const dependencies: AppDependencies = {
   },
 };
 
-const history = process.stderr.isTTY ? await versionHistory.read() : null;
-const isChangelogCommand = ['changelog', 'whats-new'].includes(process.argv[2] ?? '');
-const upgradeHint = isChangelogCommand ? null : getUpgradeHint(history, VERSION);
-if (process.stderr.isTTY) {
-  const recordedHistory = recordVersion(history, VERSION);
-  if (recordedHistory !== history) await versionHistory.write(recordedHistory).catch(() => undefined);
-}
+const firstArgument = process.argv[2] ?? '';
+const tracksVersion =
+  process.stderr.isTTY && !['completion', 'help', '--help', '-h', '--version', '-V'].includes(firstArgument);
+const history = tracksVersion ? await versionHistory.read() : null;
+const upgradeHint =
+  tracksVersion && !['changelog', 'whats-new'].includes(firstArgument)
+    ? getUpgradeHint(history, VERSION)
+    : null;
 
 const isUpdateCommand = process.argv[2] === 'update';
 const cachedUpdate = isUpdateCommand ? null : await updateCache.read().catch(() => null);
@@ -86,7 +88,6 @@ if (!isUpdateCommand && shouldRefreshUpdateCache(cachedUpdate, VERSION)) {
 
 try {
   await runCli(process.argv, dependencies);
-  if (upgradeHint) consoleOutput.error(upgradeHint);
   if (updateMessage && process.stderr.isTTY) {
     consoleOutput.error(updateMessage);
   }
@@ -94,6 +95,12 @@ try {
   const normalizedError = toError(error);
   consoleOutput.error(normalizedError.message);
   process.exitCode = error instanceof AppError ? error.exitCode : 1;
+}
+
+if (tracksVersion) {
+  if (upgradeHint) consoleOutput.error(upgradeHint);
+  const recordedHistory = recordVersion(history, VERSION);
+  if (recordedHistory !== history) await versionHistory.write(recordedHistory).catch(() => undefined);
 }
 
 function shouldRefreshUpdateCache(cache: UpdateCache | null, currentVersion: string): boolean {
