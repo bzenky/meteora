@@ -6,7 +6,7 @@ _spoti_completion() {
   cur="\${COMP_WORDS[COMP_CWORD]}"
   command="\${COMP_WORDS[1]}"
 
-  local commands="setup login logout status config interactive now open launch lyrics pause resume next previous device seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove add playlist liked like unlike albums following save unsave follow unfollow recent top tt ta update changelog whats-new search play completion i p pa r np ly q s vol devices dev devs pl pls rep rec n prev sk rst app alb art"
+  local commands="setup login logout status config interactive now open launch lyrics pause resume next previous device seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove add playlist liked like unlike albums following save unsave follow unfollow recent top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol devices dev devs pl pls rep rec n prev sk rst app alb art"
   local global_options="-h --help -V --version"
 
   if (( COMP_CWORD == 1 )); then
@@ -143,6 +143,7 @@ _spoti() {
     'ta:browse and optionally play your top artists'
     'update:check for or install the latest spoti version'
     'changelog:show what is new in spoti'
+    'doctor:check the spoti setup, login, and Spotify connection'
     'whats-new:show what is new in spoti'
     'search:search Spotify tracks'
     'play:play a track, album, artist, or playlist'
@@ -266,7 +267,7 @@ complete -c spoti -s h -l help -d 'Display help'
 complete -c spoti -s V -l version -d 'Display version'
 
 function __spoti_needs_command
-  not __fish_seen_subcommand_from setup login logout status config interactive now open launch lyrics pause resume next previous device devices seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove add playlist liked like unlike albums following save unsave follow unfollow recent top tt ta update changelog whats-new search play completion i p pa r np ly q s vol dev devs pl pls rep rec n prev sk rst app alb art
+  not __fish_seen_subcommand_from setup login logout status config interactive now open launch lyrics pause resume next previous device devices seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove add playlist liked like unlike albums following save unsave follow unfollow recent top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol dev devs pl pls rep rec n prev sk rst app alb art
 end
 complete -c spoti -n __spoti_needs_command -a setup -d 'Save your Spotify application client ID'
 complete -c spoti -n __spoti_needs_command -a login -d 'Log in to Spotify'
@@ -313,6 +314,7 @@ complete -c spoti -n __spoti_needs_command -a tt -d 'Browse and optionally play 
 complete -c spoti -n __spoti_needs_command -a ta -d 'Browse and optionally play your top artists'
 complete -c spoti -n __spoti_needs_command -a update -d 'Check for or install updates'
 complete -c spoti -n __spoti_needs_command -a changelog -d 'Show what is new in spoti'
+complete -c spoti -n __spoti_needs_command -a doctor -d 'Check setup, login, and connection'
 complete -c spoti -n __spoti_needs_command -a whats-new -d 'Show what is new in spoti'
 complete -c spoti -n __spoti_needs_command -a search -d 'Search Spotify tracks'
 complete -c spoti -n __spoti_needs_command -a play -d 'Play a track, album, artist, or playlist'

@@ -447,6 +447,17 @@ describe('CLI application', () => {
     expect(confirmLogin).not.toHaveBeenCalled();
   });
 
+  it('fails spoti doctor when a check fails', async () => {
+    const deps = dependencies();
+    Object.assign(deps, { isCallbackPortFree: vi.fn().mockResolvedValue(true) });
+    vi.mocked(deps.config.read).mockResolvedValue({ ...DEFAULT_CONFIG });
+    Object.assign(deps.auth, { getCredentialStatus: vi.fn().mockResolvedValue({ state: 'logged-out' }) });
+
+    await expect(run(['doctor'], deps)).rejects.toThrow('2 checks failed.');
+    expect(deps.messages[0]).toContain('✗ Client ID');
+    expect(deps.messages[0]).toContain('✗ Login');
+  });
+
   it('reads and updates configuration values', async () => {
     const deps = dependencies();
     await run(['config'], deps);

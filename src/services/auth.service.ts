@@ -37,6 +37,11 @@ type AuthorizationCodeProvider = (
   options?: { onListening?: () => void },
 ) => Promise<string>;
 
+export type CredentialStatus =
+  | { state: 'logged-out' }
+  | { state: 'missing-scopes'; missingScopes: string[] }
+  | { state: 'ok' };
+
 export interface LoginOptions {
   onAwaitingAuthorization?: (authorizationUrl: string) => void;
 }
@@ -119,13 +124,17 @@ export class AuthService {
     this.credentialsReadPromise = undefined;
   }
 
+  async getCredentialStatus(): Promise<CredentialStatus> {
+    const credentials = await this.getStoredCredentials();
+    if (!credentials) return { state: 'logged-out' };
+    const missingScopes = findMissingScopes(credentials);
+    return missingScopes.length > 0 ? { state: 'missing-scopes', missingScopes } : { state: 'ok' };
+  }
+
   async getAccessToken(): Promise<string> {
     const credentials = await this.getStoredCredentials();
     if (!credentials) throw new AuthenticationRequiredError();
-    const grantedScopes = credentials.scopes ?? [...LEGACY_SPOTIFY_SCOPES];
-    const missingScopes = SPOTIFY_SCOPES.filter(
-      (scope) => !grantedScopes.includes(scope),
-    );
+    const missingScopes = findMissingScopes(credentials);
     if (missingScopes.length > 0) {
       throw new AuthenticationRequiredError(
         `spoti needs new Spotify permissions (${missingScopes.join(', ')}).\n\nRun: spoti login`,
@@ -215,6 +224,11 @@ export class AuthService {
     this.credentialsCache = updatedCredentials;
     return updatedCredentials.accessToken;
   }
+}
+
+function findMissingScopes(credentials: Credentials): string[] {
+  const grantedScopes = credentials.scopes ?? [...LEGACY_SPOTIFY_SCOPES];
+  return SPOTIFY_SCOPES.filter((scope) => !grantedScopes.includes(scope));
 }
 
 export function createAuthorizationUrl(

@@ -90,6 +90,8 @@ import {
   type PageView,
 } from './ui/pagination.js';
 import { watchPlayback, type PlaybackWatcher } from './ui/watch.js';
+import { isCallbackPortFree } from './auth/callback.js';
+import { formatDoctorChecks, runDoctorChecks } from './doctor.js';
 import { createLoginFlow } from './login-flow.js';
 import { AppError, AuthenticationRequiredError, ConfigurationError } from './utils/errors.js';
 import { formatDuration } from './utils/time.js';
@@ -122,6 +124,7 @@ export interface AppDependencies {
   versionHistory?: VersionHistoryStore;
   readChangelog?: () => Promise<string>;
   confirmLogin?: typeof confirmLogin;
+  isCallbackPortFree?: typeof isCallbackPortFree;
   confirmUpdate?: typeof confirmUpdate;
   confirmPlaylistRemoval?: typeof confirmPlaylistRemoval;
   progress?: ProgressRunner;
@@ -1373,6 +1376,24 @@ export function createProgram(dependencies: AppDependencies): Command {
       dependencies.output.log(
         `✓ Updated spoti to ${result.latestVersion}.\n\nSee what's new: spoti changelog`,
       );
+    });
+
+  program
+    .command('doctor')
+    .description('Check the spoti setup, login, and Spotify connection')
+    .action(async () => {
+      const checks = await runDoctorChecks({
+        auth: dependencies.auth,
+        device: dependencies.device,
+        config: dependencies.config,
+        environment: dependencies.environment ?? process.env,
+        version: VERSION,
+        nodeVersion: process.versions.node,
+        isCallbackPortFree: dependencies.isCallbackPortFree ?? isCallbackPortFree,
+      });
+      dependencies.output.log(formatDoctorChecks(checks, styles));
+      const failed = checks.filter((check) => check.status === 'fail').length;
+      if (failed > 0) throw new AppError(`\n${failed} ${failed === 1 ? 'check' : 'checks'} failed.`);
     });
 
   program

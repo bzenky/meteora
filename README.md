@@ -220,6 +220,14 @@ spoti login
 spoti status
 ```
 
+If a later command finds the saved login expired, revoked, or missing permissions that a newer `spoti` needs, it asks in a terminal whether to log in now and then re-runs the command.
+
+When something does not connect, run `spoti doctor`. It checks the client ID and where it comes from, the redirect URI, whether the callback port is free, the saved login and its permissions, whether Spotify accepts the account, and which devices are online. Each problem comes with the fix, and the command exits with status 1 when a check fails.
+
+```bash
+spoti doctor
+```
+
 Control playback. Quotes are optional for ordinary multi-word queries because `spoti` combines the remaining command arguments. Use quotes when a query contains shell-special characters such as `&`, `*`, `?`, or parentheses.
 
 ```bash
