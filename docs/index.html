@@ -141,7 +141,9 @@
 <span>$</span> spoti albums
 <span>$</span> spoti save album Meteora --first
 <span>$</span> spoti follow artist "Linkin Park" --first
-<span>$</span> spoti following</code></pre>
+<span>$</span> spoti following
+<span>$</span> spoti doctor
+<span>$</span> spoti changelog</code></pre>
           </div>
 
           <figure class="mini-terminal" aria-labelledby="lyrics-caption">
@@ -202,7 +204,7 @@
             <div>
               <h3>Save your client ID and sign in</h3>
               <div class="code-block"><code>spoti setup</code></div>
-              <p class="step-note">The guided setup asks for your client ID, then opens Spotify’s authorization page in your browser. It also prints the URL, so you can open it yourself when no browser opens. Over SSH, forward the port first with <code>ssh -L 43821:127.0.0.1:43821 &lt;host&gt;</code>. If a new feature requires permissions missing from your saved credentials, run <code>spoti login</code> again when prompted.</p>
+              <p class="step-note">The guided setup asks for your client ID, then opens Spotify’s authorization page in your browser. It also prints the URL, so you can open it yourself when no browser opens. Over SSH, forward the port first with <code>ssh -L 43821:127.0.0.1:43821 &lt;host&gt;</code>. If a new feature needs permissions your saved login lacks, spoti offers to log in again and re-runs your command. If something does not connect, <code>spoti doctor</code> checks each step and prints the fix.</p>
             </div>
           </li>
           <li>
@@ -210,7 +212,7 @@
             <div>
               <h3>Start listening</h3>
               <div class="code-block"><code>spoti interactive</code></div>
-              <p class="step-note">Album artwork requires an image-capable terminal and a window of at least 64 columns by 18 rows. Cover height adapts to terminal cell dimensions, and resizing reloads and redraws artwork without interrupting playback. Kitty, Ghostty, and iTerm2 support it; Windows Terminal requires Sixel support. GNOME Terminal, macOS Terminal.app, and the legacy Windows console show text only. See the <a href="https://github.com/endernoke/ink-picture#compatibility-with-terminal-emulators">terminal compatibility table</a> for other terminals and rendering limitations.</p>
+              <p class="step-note">If you are not logged in yet, it signs you in first. After an update, <code>spoti changelog</code> shows what is new. Album artwork requires an image-capable terminal and a window of at least 64 columns by 18 rows. Cover height adapts to terminal cell dimensions, and resizing reloads and redraws artwork without interrupting playback. Kitty, Ghostty, and iTerm2 support it; Windows Terminal requires Sixel support. GNOME Terminal, macOS Terminal.app, and the legacy Windows console show text only. See the <a href="https://github.com/endernoke/ink-picture#compatibility-with-terminal-emulators">terminal compatibility table</a> for other terminals and rendering limitations.</p>
             </div>
           </li>
         </ol>
