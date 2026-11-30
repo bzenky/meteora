@@ -63,8 +63,11 @@ const dependencies: AppDependencies = {
   styles: createOutputStyles(Boolean(process.stdout.isTTY), process.env),
   startTui: async () => {
     if ('NO_COLOR' in process.env) process.env.FORCE_COLOR = '0';
+    // Loading the TUI takes ~400 ms, so ask Spotify for playback in the meantime.
+    const firstPlayback = player.getCurrentPlayback();
+    firstPlayback.catch(() => undefined);
     const { startTui } = await import('./tui/index.js');
-    await startTui({ player, search, queue, device, config, playlists: playlist, auth, library, recent, lyrics, openExternal });
+    await startTui({ player: reuseFirstPlayback(player, firstPlayback), search, queue, device, config, playlists: playlist, auth, library, recent, lyrics, openExternal });
   },
 };
 
@@ -99,6 +102,21 @@ if (tracksVersion) {
   if (upgradeHint) consoleOutput.error(upgradeHint);
   const recordedHistory = recordVersion(history, VERSION);
   if (recordedHistory !== history) await versionHistory.write(recordedHistory).catch(() => undefined);
+}
+
+/** Answers the TUI's first playback request with one already in flight, then defers to `player`. */
+function reuseFirstPlayback(
+  player: PlayerService,
+  firstPlayback: ReturnType<PlayerService['getCurrentPlayback']>,
+): PlayerService {
+  let pending: typeof firstPlayback | undefined = firstPlayback;
+  const reusing = Object.create(player) as PlayerService;
+  reusing.getCurrentPlayback = (signal?: AbortSignal) => {
+    const result = pending ?? player.getCurrentPlayback(signal);
+    pending = undefined;
+    return result;
+  };
+  return reusing;
 }
 
 function shouldRefreshUpdateCache(cache: UpdateCache | null, currentVersion: string): boolean {

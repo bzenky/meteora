@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Every command starts about 40% faster (`spoti --version` went from 134 ms to 77 ms on a Linux test machine). spoti now caches compiled code between runs, loads the browser opener only when it opens something, and no longer depends on zod.
+- `spoti interactive` shows the current track about 150 ms sooner. It asks Spotify for playback while the interactive screen is still loading.
+
+### Fixed
+
+- The interactive Search and Queue screens no longer lose keys that arrive in a burst, such as fast typing or a held Backspace on a busy or remote terminal.
 
 ## [1.15.0] - 2026-11-29
 
