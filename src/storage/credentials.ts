@@ -3,18 +3,27 @@ import { chmod, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promi
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { z } from 'zod';
-
 import { ConfigurationError, toError } from '../utils/errors.js';
+import { hasOnlyKeys, isIntegerInRange, isNonEmptyString, isRecord } from '../utils/validate.js';
 
-const credentialsSchema = z.strictObject({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1),
-  expiresAt: z.number().int().nonnegative(),
-  scopes: z.array(z.string().min(1)).optional(),
-});
+export interface Credentials {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+  scopes?: string[] | undefined;
+}
 
-export type Credentials = z.infer<typeof credentialsSchema>;
+function isCredentials(value: unknown): value is Credentials {
+  return (
+    isRecord(value) &&
+    hasOnlyKeys(value, ['accessToken', 'refreshToken', 'expiresAt', 'scopes']) &&
+    isNonEmptyString(value.accessToken) &&
+    isNonEmptyString(value.refreshToken) &&
+    isIntegerInRange(value.expiresAt, 0) &&
+    (value.scopes === undefined ||
+      (Array.isArray(value.scopes) && value.scopes.every(isNonEmptyString)))
+  );
+}
 
 export interface CredentialStore {
   read(): Promise<Credentials | null>;
@@ -56,8 +65,7 @@ export class FileCredentialStore implements CredentialStore {
   }
 
   async write(credentials: Credentials): Promise<void> {
-    const validated = credentialsSchema.safeParse(credentials);
-    if (!validated.success) {
+    if (!isCredentials(credentials)) {
       throw new ConfigurationError('Cannot store invalid Spotify credentials.');
     }
 
@@ -65,7 +73,7 @@ export class FileCredentialStore implements CredentialStore {
     const temporaryPath = join(this.directory, `.credentials-${randomUUID()}.tmp`);
 
     try {
-      await writeFile(temporaryPath, `${JSON.stringify(validated.data, null, 2)}\n`, {
+      await writeFile(temporaryPath, `${JSON.stringify(credentials, null, 2)}\n`, {
         encoding: 'utf8',
         flag: 'wx',
         mode: 0o600,
@@ -103,11 +111,10 @@ export class FileCredentialStore implements CredentialStore {
       throw new ConfigurationError('Stored Spotify credentials are not valid JSON.');
     }
 
-    const credentials = credentialsSchema.safeParse(parsed);
-    if (!credentials.success) {
+    if (!isCredentials(parsed)) {
       throw new ConfigurationError('Stored Spotify credentials have an invalid format.');
     }
-    return credentials.data;
+    return parsed;
   }
 
   private async deletePath(path: string): Promise<void> {

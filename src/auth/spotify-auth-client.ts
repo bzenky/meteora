@@ -1,8 +1,7 @@
-import { z } from 'zod';
-
 import type { UserProfile } from '../services/models.js';
 import { mapForbiddenError } from '../spotify/forbidden.js';
 import { AppError, RateLimitedError, toError } from '../utils/errors.js';
+import { isIntegerInRange, isNonEmptyString, isRecord } from '../utils/validate.js';
 
 const TOKEN_ENDPOINT = 'https://accounts.spotify.com/api/token';
 const CURRENT_USER_ENDPOINT = 'https://api.spotify.com/v1/me';
@@ -14,18 +13,37 @@ type Sleep = (milliseconds: number) => Promise<void>;
 const sleep: Sleep = (milliseconds) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-const tokenResponseSchema = z.object({
-  access_token: z.string().min(1),
-  refresh_token: z.string().min(1).optional(),
-  expires_in: z.number().int().positive(),
-  scope: z.string().optional(),
-});
+interface TokenResponse {
+  access_token: string;
+  refresh_token?: string;
+  expires_in: number;
+  scope?: string;
+}
 
-const userProfileSchema = z.object({
-  id: z.string().min(1),
-  display_name: z.string().nullable(),
-  product: z.string().optional(),
-});
+function isTokenResponse(value: unknown): value is TokenResponse {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.access_token) &&
+    (value.refresh_token === undefined || isNonEmptyString(value.refresh_token)) &&
+    isIntegerInRange(value.expires_in, 1) &&
+    (value.scope === undefined || typeof value.scope === 'string')
+  );
+}
+
+interface UserProfileResponse {
+  id: string;
+  display_name: string | null;
+  product?: string;
+}
+
+function isUserProfileResponse(value: unknown): value is UserProfileResponse {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.id) &&
+    (value.display_name === null || typeof value.display_name === 'string') &&
+    (value.product === undefined || typeof value.product === 'string')
+  );
+}
 
 export interface TokenSet {
   accessToken: string;
@@ -100,16 +118,15 @@ export class SpotifyAuthClient implements SpotifyAuthApi {
       throw new AppError(message);
     }
 
-    const profile = userProfileSchema.safeParse(body);
-    if (!profile.success) {
+    if (!isUserProfileResponse(body)) {
       throw new AppError('Spotify returned an invalid user profile response.');
     }
 
     const result: UserProfile = {
-      id: profile.data.id,
-      displayName: profile.data.display_name ?? profile.data.id,
+      id: body.id,
+      displayName: body.display_name ?? body.id,
     };
-    if (profile.data.product !== undefined) result.product = profile.data.product;
+    if (body.product !== undefined) result.product = body.product;
     return result;
   }
 
@@ -127,20 +144,19 @@ export class SpotifyAuthClient implements SpotifyAuthApi {
       throw new AppError(message);
     }
 
-    const token = tokenResponseSchema.safeParse(body);
-    if (!token.success) {
+    if (!isTokenResponse(body)) {
       throw new AppError('Spotify returned an invalid token response.');
     }
 
     const result: TokenSet = {
-      accessToken: token.data.access_token,
-      expiresIn: token.data.expires_in,
+      accessToken: body.access_token,
+      expiresIn: body.expires_in,
     };
-    if (token.data.refresh_token !== undefined) {
-      result.refreshToken = token.data.refresh_token;
+    if (body.refresh_token !== undefined) {
+      result.refreshToken = body.refresh_token;
     }
-    if (token.data.scope !== undefined) {
-      result.scopes = token.data.scope.split(' ').filter(Boolean);
+    if (body.scope !== undefined) {
+      result.scopes = body.scope.split(' ').filter(Boolean);
     }
     return result;
   }

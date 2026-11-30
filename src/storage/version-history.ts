@@ -2,17 +2,23 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { z } from 'zod';
-
 import { compareSemanticVersions } from '../services/update.service.js';
+import { hasOnlyKeys, isNonEmptyString, isRecord } from '../utils/validate.js';
 import { getConfigDirectory } from './credentials.js';
 
-const versionHistorySchema = z.strictObject({
-  lastRunVersion: z.string().min(1),
-  previousVersion: z.string().min(1).optional(),
-});
+export interface VersionHistory {
+  lastRunVersion: string;
+  previousVersion?: string | undefined;
+}
 
-export type VersionHistory = z.infer<typeof versionHistorySchema>;
+function isVersionHistory(value: unknown): value is VersionHistory {
+  return (
+    isRecord(value) &&
+    hasOnlyKeys(value, ['lastRunVersion', 'previousVersion']) &&
+    isNonEmptyString(value.lastRunVersion) &&
+    (value.previousVersion === undefined || isNonEmptyString(value.previousVersion))
+  );
+}
 
 export interface VersionHistoryStore {
   read(): Promise<VersionHistory | null>;
@@ -28,8 +34,8 @@ export class FileVersionHistoryStore implements VersionHistoryStore {
 
   async read(): Promise<VersionHistory | null> {
     try {
-      const parsed = versionHistorySchema.safeParse(JSON.parse(await readFile(this.path, 'utf8')));
-      return parsed.success ? parsed.data : null;
+      const parsed: unknown = JSON.parse(await readFile(this.path, 'utf8'));
+      return isVersionHistory(parsed) ? parsed : null;
     } catch {
       return null;
     }

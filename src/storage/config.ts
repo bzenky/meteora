@@ -2,31 +2,22 @@ import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { z } from 'zod';
-
 import { ConfigurationError, toError } from '../utils/errors.js';
+import { hasOnlyKeys, isIntegerInRange, isRecord } from '../utils/validate.js';
 import { getConfigDirectory } from './credentials.js';
 
-const spotifyClientIdSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(256)
-  .regex(/^[A-Za-z0-9]+$/);
+const STORED_CLIENT_ID_PATTERN = /^[A-Za-z0-9]+$/;
+const ENTERED_CLIENT_ID_PATTERN = /^[0-9a-f]{32}$/i;
+const MAX_TEXT_LENGTH = 256;
+const MIN_REFRESH_INTERVAL_MS = 1_000;
+const MAX_REFRESH_INTERVAL_MS = 30_000;
 
-const enteredSpotifyClientIdSchema = z
-  .string()
-  .trim()
-  .regex(/^[0-9a-f]{32}$/i);
-
-const configSchema = z.strictObject({
-  spotifyClientId: spotifyClientIdSchema.nullable().default(null),
-  defaultDevice: z.string().trim().min(1).max(256).nullable().default(null),
-  watchAfterPlay: z.boolean().default(false),
-  refreshIntervalMs: z.number().int().min(1_000).max(30_000).default(1_000),
-});
-
-export type AppConfig = z.infer<typeof configSchema>;
+export interface AppConfig {
+  spotifyClientId: string | null;
+  defaultDevice: string | null;
+  watchAfterPlay: boolean;
+  refreshIntervalMs: number;
+}
 
 export const CONFIG_KEYS = [
   'spotifyClientId',
@@ -36,7 +27,51 @@ export const CONFIG_KEYS = [
 ] as const;
 export type ConfigKey = (typeof CONFIG_KEYS)[number];
 
-export const DEFAULT_CONFIG: Readonly<AppConfig> = Object.freeze(configSchema.parse({}));
+export const DEFAULT_CONFIG: Readonly<AppConfig> = Object.freeze({
+  spotifyClientId: null,
+  defaultDevice: null,
+  watchAfterPlay: false,
+  refreshIntervalMs: 1_000,
+});
+
+/** Returns the config with text trimmed and missing keys defaulted, or null if any value is invalid. */
+function parseConfig(value: unknown): AppConfig | null {
+  if (!isRecord(value) || !hasOnlyKeys(value, CONFIG_KEYS)) return null;
+  const { spotifyClientId, defaultDevice, watchAfterPlay, refreshIntervalMs } = value;
+
+  const clientId =
+    spotifyClientId === undefined || spotifyClientId === null
+      ? null
+      : parseTrimmedText(spotifyClientId);
+  if (clientId === undefined || (clientId !== null && !STORED_CLIENT_ID_PATTERN.test(clientId))) {
+    return null;
+  }
+
+  const device =
+    defaultDevice === undefined || defaultDevice === null ? null : parseTrimmedText(defaultDevice);
+  if (device === undefined) return null;
+
+  if (watchAfterPlay !== undefined && typeof watchAfterPlay !== 'boolean') return null;
+  if (
+    refreshIntervalMs !== undefined &&
+    !isIntegerInRange(refreshIntervalMs, MIN_REFRESH_INTERVAL_MS, MAX_REFRESH_INTERVAL_MS)
+  ) {
+    return null;
+  }
+
+  return {
+    spotifyClientId: clientId,
+    defaultDevice: device,
+    watchAfterPlay: watchAfterPlay ?? DEFAULT_CONFIG.watchAfterPlay,
+    refreshIntervalMs: refreshIntervalMs ?? DEFAULT_CONFIG.refreshIntervalMs,
+  };
+}
+
+function parseTrimmedText(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 && trimmed.length <= MAX_TEXT_LENGTH ? trimmed : undefined;
+}
 
 export interface ConfigStore {
   readonly path?: string;
@@ -78,16 +113,16 @@ export class FileConfigStore implements ConfigStore {
       throw new ConfigurationError('Application configuration is not valid JSON.');
     }
 
-    const config = configSchema.safeParse(parsed);
-    if (!config.success) {
+    const config = parseConfig(parsed);
+    if (!config) {
       throw new ConfigurationError('Application configuration has an invalid format.');
     }
-    return config.data;
+    return config;
   }
 
   async write(config: AppConfig): Promise<void> {
-    const validated = configSchema.safeParse(config);
-    if (!validated.success) {
+    const validated = parseConfig(config);
+    if (!validated) {
       throw new ConfigurationError('Cannot store invalid application configuration.');
     }
 
@@ -102,7 +137,7 @@ export class FileConfigStore implements ConfigStore {
 
     const temporaryPath = join(this.directory, `.config-${randomUUID()}.tmp`);
     try {
-      await writeFile(temporaryPath, `${JSON.stringify(validated.data, null, 2)}\n`, {
+      await writeFile(temporaryPath, `${JSON.stringify(validated, null, 2)}\n`, {
         encoding: 'utf8',
         flag: 'wx',
         mode: 0o600,
@@ -145,16 +180,16 @@ export function parseConfigValue<Key extends ConfigKey>(
   value: string,
 ): AppConfig[Key] {
   if (key === 'spotifyClientId') {
-    const clientId = enteredSpotifyClientIdSchema.safeParse(value);
-    if (clientId.success) return clientId.data as AppConfig[Key];
+    const clientId = value.trim();
+    if (ENTERED_CLIENT_ID_PATTERN.test(clientId)) return clientId as AppConfig[Key];
     throw new ConfigurationError(
       'Invalid Spotify client ID: expected the 32-character Client ID shown in your app\'s settings at https://developer.spotify.com/dashboard.',
     );
   }
 
   if (key === 'defaultDevice') {
-    const device = z.string().trim().min(1).max(256).safeParse(value);
-    if (device.success) return device.data as AppConfig[Key];
+    const device = parseTrimmedText(value);
+    if (device !== undefined) return device as AppConfig[Key];
     throw new ConfigurationError(
       'Invalid default device: expected a non-empty device name or ID.',
     );

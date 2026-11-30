@@ -1,7 +1,6 @@
-import { z } from 'zod';
-
 import { AppError, toError } from '../utils/errors.js';
 import { sanitizeOneLineText } from '../utils/text.js';
+import { isIntegerInRange, isRecord } from '../utils/validate.js';
 import { VERSION } from '../version.js';
 import type { Track } from './models.js';
 
@@ -11,20 +10,37 @@ const MAX_RETRIES = 2;
 const MAX_AUTOMATIC_WAIT_SECONDS = 5;
 const MAX_CACHE_ENTRIES = 50;
 
-const lyricsResponseSchema = z.object({
-  id: z.number().int().nonnegative(),
-  trackName: z.string().nullable().optional(),
-  name: z.string().nullable().optional(),
-  artistName: z.string().nullable(),
-  albumName: z.string().nullable(),
-  duration: z.number().nonnegative().nullable(),
-  instrumental: z.boolean(),
-  plainLyrics: z.string().nullable(),
-  syncedLyrics: z.string().nullable(),
-});
-const lyricsSearchResponseSchema = z.array(lyricsResponseSchema);
+interface LyricsResponse {
+  id: number;
+  trackName?: string | null;
+  name?: string | null;
+  artistName: string | null;
+  albumName: string | null;
+  duration: number | null;
+  instrumental: boolean;
+  plainLyrics: string | null;
+  syncedLyrics: string | null;
+}
 
-type LyricsResponse = z.infer<typeof lyricsResponseSchema>;
+function isLyricsResponse(value: unknown): value is LyricsResponse {
+  return (
+    isRecord(value) &&
+    isIntegerInRange(value.id, 0) &&
+    (value.trackName === undefined || isNullableString(value.trackName)) &&
+    (value.name === undefined || isNullableString(value.name)) &&
+    isNullableString(value.artistName) &&
+    isNullableString(value.albumName) &&
+    (value.duration === null ||
+      (typeof value.duration === 'number' && Number.isFinite(value.duration) && value.duration >= 0)) &&
+    typeof value.instrumental === 'boolean' &&
+    isNullableString(value.plainLyrics) &&
+    isNullableString(value.syncedLyrics)
+  );
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string';
+}
 type Sleep = (milliseconds: number, signal?: AbortSignal) => Promise<void>;
 
 export class LyricsRateLimitedError extends AppError {
@@ -63,9 +79,10 @@ export class LyricsService {
 
     const exactResponse = await this.requestJson(createExactLookupUrl(track), signal);
     if (exactResponse !== null) {
-      const exact = lyricsResponseSchema.safeParse(exactResponse);
-      if (!exact.success) throw new AppError('LRCLIB returned an unexpected response. Try again later.');
-      const lyrics = mapLyrics(exact.data, track);
+      if (!isLyricsResponse(exactResponse)) {
+        throw new AppError('LRCLIB returned an unexpected response. Try again later.');
+      }
+      const lyrics = mapLyrics(exactResponse, track);
       this.storeCacheEntry(cacheKey, lyrics);
       return lyrics;
     }
@@ -75,9 +92,10 @@ export class LyricsService {
       this.storeCacheEntry(cacheKey, null);
       return null;
     }
-    const searched = lyricsSearchResponseSchema.safeParse(searchResponse);
-    if (!searched.success) throw new AppError('LRCLIB returned an unexpected search response. Try again later.');
-    const match = selectFallbackMatch(searched.data, track);
+    if (!Array.isArray(searchResponse) || !searchResponse.every(isLyricsResponse)) {
+      throw new AppError('LRCLIB returned an unexpected search response. Try again later.');
+    }
+    const match = selectFallbackMatch(searchResponse, track);
     const lyrics = match ? mapLyrics(match, track) : null;
     this.storeCacheEntry(cacheKey, lyrics);
     return lyrics;

@@ -51,8 +51,7 @@
     "ink-picture": "^2.1.0",
     "open": "^11.0.2",
     "picocolors": "^1.1.1",
-    "react": "^19.2.8",
-    "zod": "^4.5.4"
+    "react": "^19.2.8"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
