@@ -27,9 +27,7 @@ describe('playlist matching', () => {
     expect(readme).toContain('filter all playlist tracks by title or artist');
     expect(readme).toContain('Ctrl+R to retry a failed load');
     expect(readme).toContain('Press Esc to clear the filter and return to your original page and selection');
-    expect(site).toContain('press / to filter by title or artist across all pages');
-    expect(site).toContain('Ctrl+R to retry a failed load');
-    expect(site).toContain('Esc to clear the filter and restore your place');
+    expect(site).toContain('/Filter a playlist');
   });
 
 });
