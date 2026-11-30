@@ -222,4 +222,21 @@ describe('QueueScreen', () => {
 
     expect(signals[1]?.aborted).toBe(true);
   });
+
+  it('keeps every key when several arrive before the screen redraws', async () => {
+    const { queue, search } = createDependencies();
+    const { view } = renderQueue({ queue, search });
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Next Song'));
+    view.stdin.write('a');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Add track to queue'));
+
+    for (const key of 'linkin park') view.stdin.write(key);
+    for (let deleted = 0; deleted < 5; deleted += 1) view.stdin.write('\x7f');
+    view.stdin.write('\r');
+
+    await vi.waitFor(() => {
+      expect(search.searchTracks).toHaveBeenCalledWith('linkin', 10, expect.any(AbortSignal));
+    });
+    view.unmount();
+  });
 });

@@ -71,6 +71,8 @@ export function SearchScreen({
   onExit,
 }: SearchScreenProps) {
   const [query, setQuery] = useState('');
+  // Keys can arrive before React re-renders, so input handlers read and extend this, not `query`.
+  const queryRef = useRef('');
   const [category, setCategory] = useState<SearchCategory>('track');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -104,6 +106,7 @@ export function SearchScreen({
   const editQuery = useCallback(
     (nextQuery: string) => {
       cancelRequest();
+      queryRef.current = nextQuery;
       setQuery(nextQuery);
       setResults(null);
       setSelectedIndex(0);
@@ -114,7 +117,7 @@ export function SearchScreen({
   );
 
   const runSearch = useCallback(
-    async (targetCategory = category, targetQuery = query) => {
+    async (targetCategory = category, targetQuery = queryRef.current) => {
       const normalizedQuery = targetQuery.trim();
       if (!normalizedQuery) return;
 
@@ -154,7 +157,7 @@ export function SearchScreen({
         }
       }
     },
-    [cache, cancelRequest, category, query, search],
+    [cache, cancelRequest, category, search],
   );
 
   const changeCategory = useCallback(
@@ -167,9 +170,9 @@ export function SearchScreen({
       setSelectedIndex(0);
       setError(null);
       setConfirmation(null);
-      if (query.trim()) void runSearch(nextCategory, query);
+      if (queryRef.current.trim()) void runSearch(nextCategory, queryRef.current);
     },
-    [category, query, runSearch],
+    [category, runSearch],
   );
 
   const playSelected = useCallback(async () => {
@@ -282,10 +285,10 @@ export function SearchScreen({
       return;
     }
     if (key.backspace || key.delete) {
-      editQuery(removeLastGrapheme(query));
+      editQuery(removeLastGrapheme(queryRef.current));
       return;
     }
-    if (isUnmodifiedKey(input, key)) editQuery(`${query}${input}`);
+    if (isUnmodifiedKey(input, key)) editQuery(`${queryRef.current}${input}`);
   });
 
   const resultRows = Math.max(1, availableRows - SEARCH_CHROME_ROWS);

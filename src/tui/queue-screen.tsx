@@ -35,6 +35,8 @@ export function QueueScreen({
   const [playbackQueue, setPlaybackQueue] = useState<PlaybackQueue | null>(null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
+  // Keys can arrive before React re-renders, so input handlers read and extend this, not `query`.
+  const queryRef = useRef('');
   const [results, setResults] = useState<Track[] | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [searching, setSearching] = useState(false);
@@ -87,6 +89,7 @@ export function QueueScreen({
   const editQuery = useCallback(
     (nextQuery: string) => {
       invalidatePendingWork();
+      queryRef.current = nextQuery;
       setQuery(nextQuery);
       setResults(null);
       setSelectedIndex(0);
@@ -100,6 +103,7 @@ export function QueueScreen({
   const beginAddFlow = useCallback(() => {
     invalidatePendingWork();
     setMode('add');
+    queryRef.current = '';
     setQuery('');
     setResults(null);
     setSelectedIndex(0);
@@ -112,6 +116,7 @@ export function QueueScreen({
   const cancelAddFlow = useCallback(() => {
     invalidatePendingWork();
     setMode('queue');
+    queryRef.current = '';
     setQuery('');
     setResults(null);
     setSelectedIndex(0);
@@ -121,7 +126,7 @@ export function QueueScreen({
   }, [invalidatePendingWork]);
 
   const runSearch = useCallback(async () => {
-    const normalizedQuery = query.trim();
+    const normalizedQuery = queryRef.current.trim();
     if (!normalizedQuery || searching || adding) return;
 
     invalidatePendingWork();
@@ -147,7 +152,7 @@ export function QueueScreen({
         setSearching(false);
       }
     }
-  }, [adding, invalidatePendingWork, query, search, searching]);
+  }, [adding, invalidatePendingWork, search, searching]);
 
   const addSelected = useCallback(async () => {
     const selected = results?.[selectedIndex];
@@ -166,6 +171,7 @@ export function QueueScreen({
       if (controller.signal.aborted || version !== requestVersion.current) return;
       setAdding(false);
       setMode('queue');
+      queryRef.current = '';
       setQuery('');
       setResults(null);
       setSelectedIndex(0);
@@ -240,10 +246,10 @@ export function QueueScreen({
       return;
     }
     if (key.backspace || key.delete) {
-      editQuery(removeLastGrapheme(query));
+      editQuery(removeLastGrapheme(queryRef.current));
       return;
     }
-    if (isUnmodifiedKey(input, key) && !searching && !adding) editQuery(`${query}${input}`);
+    if (isUnmodifiedKey(input, key) && !searching && !adding) editQuery(`${queryRef.current}${input}`);
   });
 
   return mode === 'add' ? (

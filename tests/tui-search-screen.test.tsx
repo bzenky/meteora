@@ -197,4 +197,28 @@ describe('SearchScreen', () => {
     expect(deps.library.toggleSaved).not.toHaveBeenCalled();
     view.unmount();
   });
+
+  it('keeps every key when several arrive before the screen redraws', async () => {
+    const deps = dependencies();
+    const view = render(
+      <SearchScreen
+        search={deps.search}
+        player={deps.player}
+        library={deps.library}
+        auth={deps.auth}
+        onBack={vi.fn()}
+        onExit={vi.fn()}
+      />,
+    );
+
+    for (const key of 'linkin park') view.stdin.write(key);
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Search: linkin park▌'));
+    for (let deleted = 0; deleted < 5; deleted += 1) view.stdin.write('\x7f');
+    view.stdin.write('\r');
+
+    await vi.waitFor(() => {
+      expect(deps.search.searchTracks).toHaveBeenCalledWith('linkin', 10, expect.any(AbortSignal));
+    });
+    view.unmount();
+  });
 });
