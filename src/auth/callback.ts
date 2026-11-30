@@ -1,6 +1,6 @@
 import { createServer, type ServerResponse } from 'node:http';
 
-import open from 'open';
+import { openExternal } from '../utils/open-external.js';
 
 import {
   AppError,
@@ -30,7 +30,7 @@ export function requestAuthorizationCode(
   const callbackUrl = validateRedirectUri(redirectUri);
   const port = Number(callbackUrl.port);
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const openBrowser = options.openBrowser ?? open;
+  const openBrowser = options.openBrowser ?? openExternal;
 
   return new Promise<string>((resolve, reject) => {
     let settled = false;
