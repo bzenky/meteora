@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-01
+
 ### Added
 
 - `spoti play album|playlist <query> --track <number>` starts the album or playlist at that track and continues from there, for example `spoti play album "Meteora" --track 5`.
