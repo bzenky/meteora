@@ -12,6 +12,9 @@ export async function startTui(services: TuiServices): Promise<void> {
   const instance = render(app, {
     alternateScreen: true,
     exitOnCtrlC: true,
+    // Rewrite only the lines that changed, and redraw within one 60 Hz frame of a key.
+    incrementalRendering: true,
+    maxFps: 60,
   });
   await instance.waitUntilExit();
 }

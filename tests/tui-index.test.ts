@@ -17,12 +17,14 @@ describe('startTui', () => {
     mocks.render.mockReturnValue({ waitUntilExit: mocks.waitUntilExit });
   });
 
-  it('uses the alternate screen and lets Ink handle Ctrl+C cleanup', async () => {
+  it('uses the alternate screen, redraws only changed lines, and lets Ink handle Ctrl+C cleanup', async () => {
     await startTui({} as TuiServices);
 
     expect(mocks.render).toHaveBeenCalledWith(expect.anything(), {
       alternateScreen: true,
       exitOnCtrlC: true,
+      incrementalRendering: true,
+      maxFps: 60,
     });
     expect(mocks.waitUntilExit).toHaveBeenCalledOnce();
   });
