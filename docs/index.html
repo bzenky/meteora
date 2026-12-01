@@ -95,13 +95,13 @@
           <article class="feature-card featured">
             <div class="feature-icon" aria-hidden="true">⌨</div>
             <h3>Keyboard-first TUI</h3>
-            <p>Player, Search, Queue, Devices, Library, Lyrics, and Help screens with responsive layouts, album artwork in supported terminals, saved albums and followed artists, and playlist editing. Every action is one key away. See the <a class="inline-link" href="#shortcuts">keyboard shortcuts</a>.</p>
+            <p>Player, Search, Queue, Devices, Library, Lyrics, and Help screens with responsive layouts, album artwork in supported terminals, podcasts and audiobooks, saved albums and followed artists, and playlist editing. Every action is one key away. See the <a class="inline-link" href="#shortcuts">keyboard shortcuts</a>.</p>
             <code>spoti interactive</code>
           </article>
           <article class="feature-card">
             <div class="feature-icon" aria-hidden="true">$</div>
             <h3>Composable CLI</h3>
-            <p>Control playback, inspect state, search Spotify, transfer devices, organize playlists, and manage your library one command at a time.</p>
+            <p>Control playback, inspect state, search Spotify, transfer devices, organize playlists, pick up podcasts and audiobooks where you stopped, and manage your library one command at a time.</p>
             <code>spoti now --short</code>
           </article>
           <article class="feature-card">
@@ -142,6 +142,11 @@
 <span>$</span> spoti liked --limit 10
 <span>$</span> spoti albums
 <span>$</span> spoti save album Meteora --first
+<span>$</span> spoti podcast The Rest Is History
+<span>$</span> spoti play show The Rest Is History --track 3
+<span>$</span> spoti play audiobook The Alaskans
+<span>$</span> spoti audiobooks
+<span>$</span> spoti save podcast The Rest Is History --first
 <span>$</span> spoti follow artist "Linkin Park" --first
 <span>$</span> spoti following
 <span>$</span> spoti doctor
@@ -216,7 +221,7 @@
             <h3>Search &amp; Queue</h3>
             <dl>
               <div><dt><kbd>Enter</kbd></dt><dd>Search, then play the selection</dd></div>
-              <div><dt><kbd>Tab</kbd></dt><dd>Tracks, albums, artists, playlists</dd></div>
+              <div><dt><kbd>Tab</kbd></dt><dd>Tracks, albums, artists, playlists, podcasts, episodes, audiobooks</dd></div>
               <div><dt><kbd>h</kbd></dt><dd>Like, save, or follow a result</dd></div>
               <div><dt><kbd>a</kbd></dt><dd>Add track to a playlist (Search)</dd></div>
               <div><dt><kbd>a</kbd></dt><dd>Find a track to queue (Queue)</dd></div>
@@ -236,7 +241,8 @@
           <article class="shortcut-group">
             <h3>Library &amp; playlists</h3>
             <dl>
-              <div><dt><kbd>Tab</kbd></dt><dd>Playlists, Albums, Artists, Liked, Recent, Top</dd></div>
+              <div><dt><kbd>Tab</kbd></dt><dd>Playlists, Albums, Artists, Liked, Podcasts, Episodes, Audiobooks, Recent, Top</dd></div>
+              <div><dt><kbd>Enter</kbd></dt><dd>Open a playlist, podcast, or audiobook</dd></div>
               <div><dt><kbd>h</kbd></dt><dd>Like, save, or follow</dd></div>
               <div><dt><kbd>n</kbd> <kbd>p</kbd></dt><dd>Next or previous page</dd></div>
               <div><dt><kbd>t</kbd></dt><dd>Top items time range</dd></div>
