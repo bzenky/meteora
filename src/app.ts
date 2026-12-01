@@ -1253,6 +1253,40 @@ export function createProgram(dependencies: AppDependencies): Command {
       if (selection?.type === 'show') await browseShowEpisodes(selection.show);
     });
 
+  program
+    .command('podcasts')
+    .description('Browse your saved podcasts and play one of their episodes')
+    .option('-l, --limit <number>', 'number of podcasts per page', parseCollectionLimit, 20)
+    .action(async (options: { limit: number }) => {
+      const browser = createCollectionBrowser<Show, OffsetToken>({
+        title: 'Saved podcasts',
+        loadPage: (token) =>
+          runTask('Loading saved podcasts…', () =>
+            dependencies.library.getSavedShowsPage(token, options.limit),
+          ),
+        formatItem: (show, index) => formatShow(show, index, styles),
+      });
+      const show = await browser.select();
+      if (show) await browseShowEpisodes(show);
+    });
+
+  program
+    .command('episodes')
+    .description('Browse and optionally play the episodes saved to Your Episodes')
+    .option('-l, --limit <number>', 'number of episodes per page', parseCollectionLimit, 20)
+    .action(async (options: { limit: number }) => {
+      const browser = createCollectionBrowser<Episode, OffsetToken>({
+        title: 'Saved episodes',
+        loadPage: (token) =>
+          runTask('Loading saved episodes…', () =>
+            dependencies.library.getSavedEpisodesPage(token, options.limit),
+          ),
+        formatItem: (episode, index) => formatEpisode(episode, index, styles),
+      });
+      const episode = await browser.select();
+      if (episode) dependencies.output.log(await playEpisode(episode));
+    });
+
   const browseAudiobookChapters = async (audiobook: Audiobook): Promise<void> => {
     const browser = createCollectionBrowser<Episode, OffsetToken>({
       title: `${safe(audiobook.name)} chapters`,
@@ -1298,40 +1332,6 @@ export function createProgram(dependencies: AppDependencies): Command {
       });
       const audiobook = await browser.select();
       if (audiobook) await browseAudiobookChapters(audiobook);
-    });
-
-  program
-    .command('podcasts')
-    .description('Browse your saved podcasts and play one of their episodes')
-    .option('-l, --limit <number>', 'number of podcasts per page', parseCollectionLimit, 20)
-    .action(async (options: { limit: number }) => {
-      const browser = createCollectionBrowser<Show, OffsetToken>({
-        title: 'Saved podcasts',
-        loadPage: (token) =>
-          runTask('Loading saved podcasts…', () =>
-            dependencies.library.getSavedShowsPage(token, options.limit),
-          ),
-        formatItem: (show, index) => formatShow(show, index, styles),
-      });
-      const show = await browser.select();
-      if (show) await browseShowEpisodes(show);
-    });
-
-  program
-    .command('episodes')
-    .description('Browse and optionally play the episodes saved to Your Episodes')
-    .option('-l, --limit <number>', 'number of episodes per page', parseCollectionLimit, 20)
-    .action(async (options: { limit: number }) => {
-      const browser = createCollectionBrowser<Episode, OffsetToken>({
-        title: 'Saved episodes',
-        loadPage: (token) =>
-          runTask('Loading saved episodes…', () =>
-            dependencies.library.getSavedEpisodesPage(token, options.limit),
-          ),
-        formatItem: (episode, index) => formatEpisode(episode, index, styles),
-      });
-      const episode = await browser.select();
-      if (episode) dependencies.output.log(await playEpisode(episode));
     });
 
   program
