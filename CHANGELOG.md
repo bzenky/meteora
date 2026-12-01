@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-01
+
 ### Added
 
 - The interactive Lyrics screen shows "Loading the next song…" instead of the previous song's lyrics when a song ends or while `n`/`p` skips. When a song ends, spoti asks Spotify for the next one right away instead of waiting up to 10 seconds, so Player switches sooner too.
