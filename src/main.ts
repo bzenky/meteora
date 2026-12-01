@@ -63,11 +63,21 @@ const dependencies: AppDependencies = {
   styles: createOutputStyles(Boolean(process.stdout.isTTY), process.env),
   startTui: async () => {
     if ('NO_COLOR' in process.env) process.env.FORCE_COLOR = '0';
-    // Loading the TUI takes ~400 ms, so ask Spotify for playback in the meantime.
+    // Loading the TUI takes ~400 ms, so ask Spotify for playback and its liked status meanwhile.
     const firstPlayback = player.getCurrentPlayback();
-    firstPlayback.catch(() => undefined);
+    const firstSaved = firstPlayback.then((playback) => {
+      const uri = playback?.track.uri;
+      return uri?.startsWith('spotify:track:') ? { uri, saved: library.isSaved(uri) } : null;
+    });
+    firstSaved.then((first) => first?.saved).catch(() => undefined);
+    // Loading the TUI blocks the event loop, so let the playback request go out first.
+    await new Promise((resolve) => setImmediate(resolve));
     const { startTui } = await import('./tui/index.js');
-    await startTui({ player: reuseFirstPlayback(player, firstPlayback), search, queue, device, config, playlists: playlist, auth, library, recent, lyrics, openExternal });
+    await startTui({
+      player: reuseFirstPlayback(player, firstPlayback),
+      library: reuseFirstSavedStatus(library, firstSaved),
+      search, queue, device, config, playlists: playlist, auth, recent, lyrics, openExternal,
+    });
   },
 };
 
@@ -115,6 +125,21 @@ function reuseFirstPlayback(
     const result = pending ?? player.getCurrentPlayback(signal);
     pending = undefined;
     return result;
+  };
+  return reusing;
+}
+
+/** Answers the TUI's first liked-status request with one already in flight when the track matches. */
+function reuseFirstSavedStatus(
+  library: LibraryService,
+  firstSaved: Promise<{ uri: string; saved: Promise<boolean> } | null>,
+): LibraryService {
+  let pending: typeof firstSaved | undefined = firstSaved;
+  const reusing = Object.create(library) as LibraryService;
+  reusing.isSaved = async (uri: string, signal?: AbortSignal) => {
+    const first = await pending?.catch(() => null);
+    pending = undefined;
+    return first?.uri === uri ? first.saved : library.isSaved(uri, signal);
   };
   return reusing;
 }
