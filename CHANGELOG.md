@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- After `n` or `p` on the Lyrics screen, the previous song's lyrics no longer come back before the new ones load. Spotify can report the old song for a moment after a skip, so spoti keeps "Loading the next song…" up and asks again every 2 seconds until the new song arrives, for at most 10 seconds.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added

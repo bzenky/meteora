@@ -35,9 +35,18 @@ import {
 } from './search-screen.js';
 
 export const TUI_PLAYBACK_REFRESH_MS = 10_000;
-/** How often to ask Spotify for the next song once the current one has played to its end. */
-const TRACK_END_REFRESH_MS = 2_000;
-const SKIP_LABELS = { next: 'Skipping…', previous: 'Going back…' } as const;
+/** How often to ask Spotify for the next song while a skip or a song end is settling. */
+const TRACK_CHANGE_REFRESH_MS = 2_000;
+/** Stop waiting for a new song after this long, so Lyrics never stays on its loading state. */
+const TRACK_CHANGE_TIMEOUT_MS = 10_000;
+/** A reported position below this means the same song restarted (p, or repeat one). */
+const TRACK_RESTART_MS = 3_000;
+
+/** The song being left by a skip or a song end. Spotify can keep reporting it for a moment. */
+interface TrackChange {
+  fromUri: string;
+  startedAt: number;
+}
 
 export type TuiPlayer = Pick<
   PlayerService,
@@ -110,6 +119,7 @@ export function TuiApp({
   const [playlistPickerTrack, setPlaylistPickerTrack] = useState<Track | null>(null);
   const [playlistPickerReturnScreen, setPlaylistPickerReturnScreen] = useState<TuiScreen>('player');
   const [observedAt, setObservedAt] = useState(Date.now());
+  const [trackChange, setTrackChange] = useState<TrackChange | null>(null);
   const [clock, setClock] = useState(Date.now());
   const actionInProgress = useRef(false);
   const refreshRequest = useRef<AbortController | null>(null);
@@ -339,8 +349,17 @@ export function TuiApp({
       );
       return;
     }
-    if (input === 'n') void runPlayerAction(SKIP_LABELS.next, () => player.next(), undefined, true);
-    if (input === 'p') void runPlayerAction(SKIP_LABELS.previous, () => player.previous(), undefined, true);
+    if ((input === 'n' || input === 'p') && !actionInProgress.current) {
+      if (trackUri) setTrackChange({ fromUri: trackUri, startedAt: Date.now() });
+      void runPlayerAction(input === 'n' ? 'Skipping…' : 'Going back…', async () => {
+        try {
+          await (input === 'n' ? player.next() : player.previous());
+        } catch (caught) {
+          setTrackChange(null);
+          throw caught;
+        }
+      }, undefined, true);
+    }
     if (key.leftArrow) {
       const target = Math.max(0, progressMs - 10_000);
       void runPlayerAction(
@@ -412,15 +431,41 @@ export function TuiApp({
   const trackEnded = Boolean(
     playback?.isPlaying && playback.track.durationMs > 0 && progressMs >= playback.track.durationMs,
   );
-  const trackChanging = trackEnded || action === SKIP_LABELS.next || action === SKIP_LABELS.previous;
+  const trackChanging = trackEnded || trackChange !== null;
+  const waitingForTrack = trackChange !== null;
 
-  // Spotify moves on by itself when a song ends; ask for the next one instead of waiting for the poll.
   useEffect(() => {
-    if (!trackEnded || !playbackPollingActive) return;
-    requestImmediatePlaybackRefresh.current?.();
-    const retry = setInterval(() => requestImmediatePlaybackRefresh.current?.(), TRACK_END_REFRESH_MS);
+    if (trackEnded && trackUri) {
+      setTrackChange((current) => current ?? { fromUri: trackUri, startedAt: Date.now() });
+    }
+  }, [trackEnded, trackUri]);
+
+  // The change is over once Spotify reports, after it began, another song, a restart, or no playback.
+  useEffect(() => {
+    if (!trackChange || observedAt <= trackChange.startedAt) return;
+    if (!playback?.isPlaying || playback.track.uri !== trackChange.fromUri
+      || playback.progressMs < TRACK_RESTART_MS) {
+      setTrackChange(null);
+    }
+  }, [observedAt, playback, trackChange]);
+
+  useEffect(() => {
+    if (!trackChange) return;
+    const timeout = setTimeout(
+      () => setTrackChange(null),
+      Math.max(0, trackChange.startedAt + TRACK_CHANGE_TIMEOUT_MS - Date.now()),
+    );
+    return () => clearTimeout(timeout);
+  }, [trackChange]);
+
+  // Ask for the new song every few seconds instead of waiting for the regular poll.
+  useEffect(() => {
+    if (!waitingForTrack || !playbackPollingActive) return;
+    // A skip refreshes once it completes; a song end has nothing else asking yet.
+    if (!actionInProgress.current) requestImmediatePlaybackRefresh.current?.();
+    const retry = setInterval(() => requestImmediatePlaybackRefresh.current?.(), TRACK_CHANGE_REFRESH_MS);
     return () => clearInterval(retry);
-  }, [playbackPollingActive, trackEnded]);
+  }, [playbackPollingActive, waitingForTrack]);
 
   if (terminalTooSmall) {
     return (
