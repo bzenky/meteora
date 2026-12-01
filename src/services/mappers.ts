@@ -1,5 +1,7 @@
 import type {
   SpotifyAlbum,
+  SpotifyAudiobook,
+  SpotifyChapter,
   SpotifyEpisode,
   SpotifyFullArtist,
   SpotifyShow,
@@ -14,6 +16,7 @@ import type {
   Album,
   AlbumDetail,
   Artist,
+  Audiobook,
   Episode,
   NowPlaying,
   Playlist,
@@ -53,7 +56,7 @@ export function mapNowPlaying(item: SpotifyPlaybackItem | null): NowPlaying | nu
  * episodes, because Spotify then leaves the show out of each episode.
  */
 export function mapEpisode(
-  episode: SpotifyEpisode | null,
+  episode: SpotifyEpisode | SpotifyChapter | null,
   fromShow?: Pick<Show, 'name' | 'uri'>,
 ): Episode | null {
   if (!episode || episode.is_playable === false) return null;
@@ -90,6 +93,39 @@ export function mapEpisode(
     ...(resume && typeof resume.resume_position_ms === 'number'
       ? { resumePoint: { positionMs: resume.resume_position_ms, fullyPlayed: resume.fully_played === true } }
       : {}),
+  };
+}
+
+/** Maps a chapter of an audiobook's chapter list, which leaves out the audiobook. */
+export function mapChapter(
+  chapter: SpotifyChapter | null,
+  audiobook: Pick<Audiobook, 'name' | 'uri'>,
+): Episode | null {
+  const episode = mapEpisode(chapter, audiobook);
+  if (!episode) return null;
+  const mapped: Episode = { ...episode, isAudiobookChapter: true };
+  // Every chapter carries the audiobook's release date, which says nothing about the chapter.
+  delete mapped.releaseDate;
+  return mapped;
+}
+
+export function mapAudiobook(audiobook: SpotifyAudiobook | null): Audiobook | null {
+  if (
+    !audiobook || typeof audiobook.id !== 'string' || !audiobook.id ||
+    !isShowUri(audiobook.uri) || typeof audiobook.name !== 'string'
+  ) {
+    return null;
+  }
+  const imageUrl = audiobook.images?.[0]?.url;
+  const externalUrl = audiobook.external_urls?.spotify;
+  return {
+    id: audiobook.id,
+    uri: audiobook.uri,
+    name: audiobook.name,
+    authors: (audiobook.authors ?? []).flatMap(({ name }) => (typeof name === 'string' ? [name] : [])),
+    totalChapters: audiobook.total_chapters ?? 0,
+    ...(imageUrl ? { imageUrl } : {}),
+    ...(externalUrl ? { externalUrl } : {}),
   };
 }
 

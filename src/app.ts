@@ -22,6 +22,7 @@ import {
   savableItem,
   type Album,
   type Artist,
+  type Audiobook,
   type Episode,
   type NowPlaying,
   type Playlist,
@@ -61,6 +62,7 @@ import {
   formatAlbumDetail,
   formatArtistDetail,
   formatArtist,
+  formatAudiobook,
   formatEpisode,
   formatLyrics,
   formatPlayback,
@@ -90,6 +92,7 @@ import {
   selectPlaylistAction,
   selectTrack,
   selectShow,
+  selectAudiobook,
   selectEpisode,
 } from './ui/prompts.js';
 import { generateCompletionScript, type CompletionShell } from './ui/completions.js';
@@ -126,6 +129,7 @@ export interface AppDependencies {
   chooseArtist?: typeof selectArtist;
   choosePlaylist?: typeof selectPlaylist;
   chooseShow?: typeof selectShow;
+  chooseAudiobook?: typeof selectAudiobook;
   chooseEpisode?: typeof selectEpisode;
   choosePageAction?: typeof selectPageAction;
   chooseAlbumAction?: typeof selectAlbumAction;
@@ -221,6 +225,7 @@ export function createProgram(dependencies: AppDependencies): Command {
     artist: chooseArtist,
     playlist: choosePlaylist,
     show: dependencies.chooseShow ?? selectShow,
+    audiobook: dependencies.chooseAudiobook ?? selectAudiobook,
     episode: dependencies.chooseEpisode ?? selectEpisode,
   };
 
@@ -250,6 +255,24 @@ export function createProgram(dependencies: AppDependencies): Command {
           );
         }
         return `${await playEpisode(episode)}${startNumber === undefined ? '' : `, episode ${number}`}`;
+      }
+      case 'audiobook': {
+        const found = startNumber === undefined
+          ? await runTask('Loading chapters…', () =>
+            dependencies.catalog.getAudiobookChapterToResume(selection.audiobook),
+          )
+          : await runTask('Loading chapters…', async () => {
+            const chapter = await dependencies.catalog.getAudiobookChapter(selection.audiobook, startNumber);
+            return chapter && { chapter, number: startNumber };
+          });
+        if (!found) {
+          throw new ConfigurationError(
+            startNumber === undefined
+              ? `"${selection.label}" has no chapters to play.`
+              : `"${selection.label}" has no chapter ${startNumber}. To list its chapters, run: spoti audiobook ${selection.label}`,
+          );
+        }
+        return `${await playEpisode(found.chapter)}, chapter ${found.number}`;
       }
       default: {
         const { totalTracks } = selection;
@@ -1230,6 +1253,53 @@ export function createProgram(dependencies: AppDependencies): Command {
       if (selection?.type === 'show') await browseShowEpisodes(selection.show);
     });
 
+  const browseAudiobookChapters = async (audiobook: Audiobook): Promise<void> => {
+    const browser = createCollectionBrowser<Episode, OffsetToken>({
+      title: `${safe(audiobook.name)} chapters`,
+      loadPage: (token) =>
+        runTask('Loading chapters…', () =>
+          dependencies.catalog.getAudiobookChaptersPage(audiobook, token, 10),
+        ),
+      formatItem: (chapter, index) => formatEpisode(chapter, index, styles, { withShow: false }),
+    });
+    const chapter = await browser.select();
+    if (chapter) dependencies.output.log(await playEpisode(chapter));
+  };
+
+  program
+    .command('audiobook')
+    .description('Search for an audiobook and play one of its chapters')
+    .argument('<query...>', 'audiobook title or author')
+    .option('--first', 'select the first result without prompting')
+    .action(async (queryParts: string[], options: { first?: boolean }) => {
+      const selection = await selectPlaybackItem({
+        type: 'audiobook',
+        query: queryParts.join(' ').trim(),
+        first: options.first ?? false,
+        dependencies,
+        choosers,
+        runTask,
+      });
+      if (selection?.type === 'audiobook') await browseAudiobookChapters(selection.audiobook);
+    });
+
+  program
+    .command('audiobooks')
+    .description('Browse your saved audiobooks and play one of their chapters')
+    .option('-l, --limit <number>', 'number of audiobooks per page', parseCollectionLimit, 20)
+    .action(async (options: { limit: number }) => {
+      const browser = createCollectionBrowser<Audiobook, OffsetToken>({
+        title: 'Saved audiobooks',
+        loadPage: (token) =>
+          runTask('Loading saved audiobooks…', () =>
+            dependencies.library.getSavedAudiobooksPage(token, options.limit),
+          ),
+        formatItem: (audiobook, index) => formatAudiobook(audiobook, index, styles),
+      });
+      const audiobook = await browser.select();
+      if (audiobook) await browseAudiobookChapters(audiobook);
+    });
+
   program
     .command('podcasts')
     .description('Browse your saved podcasts and play one of their episodes')
@@ -1339,14 +1409,17 @@ export function createProgram(dependencies: AppDependencies): Command {
     kinds: ReadonlyArray<SearchableLibraryKind>;
     description: string;
   }> = [
-    { name: 'save', saved: true, kinds: ['album', 'podcast'], description: 'Save a searched album or podcast to your library' },
-    { name: 'unsave', saved: false, kinds: ['album', 'podcast'], description: 'Remove a searched album or podcast from your library' },
+    { name: 'save', saved: true, kinds: ['album', 'podcast', 'audiobook'], description: 'Save a searched album, podcast, or audiobook to your library' },
+    { name: 'unsave', saved: false, kinds: ['album', 'podcast', 'audiobook'], description: 'Remove a searched album, podcast, or audiobook from your library' },
     { name: 'follow', saved: true, kinds: ['artist', 'playlist'], description: 'Follow a searched artist or playlist' },
     { name: 'unfollow', saved: false, kinds: ['artist', 'playlist'], description: 'Unfollow an artist or a playlist you follow' },
   ];
 
   for (const libraryCommand of libraryCommands) {
-    const choices = libraryCommand.kinds.join(' or ');
+    const kinds = libraryCommand.kinds;
+    const choices = kinds.length > 2
+      ? `${kinds.slice(0, -1).join(', ')}, or ${kinds.at(-1)}`
+      : kinds.join(' or ');
     program
       .command(libraryCommand.name)
       .description(libraryCommand.description)
@@ -1583,14 +1656,14 @@ export function createProgram(dependencies: AppDependencies): Command {
   program
     .command('play')
     .alias('p')
-    .description('Play a track, or an album, artist, playlist, podcast, or episode')
-    .argument('[query...]', 'track query, or: track|album|artist|playlist|show|episode <query>')
+    .description('Play a track, or an album, artist, playlist, podcast, episode, or audiobook')
+    .argument('[query...]', 'track query, or: track|album|artist|playlist|show|episode|audiobook <query>')
     .option('--first', 'play the first search result without prompting')
     .option('--watch', 'continuously refresh playback information')
     .option('--no-watch', 'return to the shell after starting playback')
     .option(
       '--track <number>',
-      'start an album or playlist at this track number, or a podcast at this episode number',
+      'start an album or playlist at this track number, a podcast at this episode, or an audiobook at this chapter',
       parseTrackNumber,
     )
     .action(async (
@@ -1600,9 +1673,9 @@ export function createProgram(dependencies: AppDependencies): Command {
       const query = queryParts.join(' ').trim();
       const explicitType = queryParts.length > 1 ? parsePlayableType(queryParts[0]) : null;
       const type = explicitType ?? 'track';
-      if (options.track !== undefined && type !== 'album' && type !== 'playlist' && type !== 'show') {
+      if (options.track !== undefined && !TRACK_NUMBERED_TYPES.has(type)) {
         throw new ConfigurationError(
-          '--track works only with an album, playlist, or podcast, for example: spoti play album "Meteora" --track 5',
+          '--track works only with an album, playlist, podcast, or audiobook, for example: spoti play album "Meteora" --track 5',
         );
       }
       if (!query) {
@@ -1681,7 +1754,7 @@ function formatCollectionPage<Item>(
 
 
 /** The library kinds that `save`, `unsave`, `follow`, and `unfollow` search for. */
-type SearchableLibraryKind = Extract<LibraryItemKind, 'album' | 'podcast' | 'artist' | 'playlist'>;
+type SearchableLibraryKind = Extract<LibraryItemKind, 'album' | 'podcast' | 'audiobook' | 'artist' | 'playlist'>;
 
 /** The episode name, with its show when Spotify reported it. */
 function episodeLabel(episode: Episode): string {
@@ -1690,12 +1763,16 @@ function episodeLabel(episode: Episode): string {
 }
 
 /** What `play <type> <query>` and the library commands can search for. */
-type PlayableType = 'track' | 'episode' | SpotifyContextType | 'show';
+type PlayableType = 'track' | 'episode' | SpotifyContextType | 'show' | 'audiobook';
+
+/** The types whose `--track <number>` picks a track, episode, or chapter to start from. */
+const TRACK_NUMBERED_TYPES: ReadonlySet<PlayableType> = new Set(['album', 'playlist', 'show', 'audiobook']);
 
 type PlaybackSelection =
   | { type: 'track'; uri: string; label: string; albumUri?: string }
   | { type: SpotifyContextType; uri: string; label: string; totalTracks?: number }
   | { type: 'show'; uri: string; label: string; show: Show }
+  | { type: 'audiobook'; uri: string; label: string; audiobook: Audiobook }
   | { type: 'episode'; uri: string; label: string; episode: Episode };
 
 interface Choosers {
@@ -1704,6 +1781,7 @@ interface Choosers {
   artist: typeof selectArtist;
   playlist: typeof selectPlaylist;
   show: typeof selectShow;
+  audiobook: typeof selectAudiobook;
   episode: typeof selectEpisode;
 }
 
@@ -1772,6 +1850,15 @@ async function selectPlaybackItem(
       const show = await find('podcasts', () => search.searchShows(query), choosers.show);
       return show && { type: 'show', uri: show.uri, label: sanitizeOneLineText(show.name), show };
     }
+    case 'audiobook': {
+      const audiobook = await find('audiobooks', () => search.searchAudiobooks(query), choosers.audiobook);
+      return audiobook && {
+        type: 'audiobook',
+        uri: audiobook.uri,
+        label: sanitizeOneLineText(audiobook.name),
+        audiobook,
+      };
+    }
     case 'episode': {
       const episode = await find('episodes', () => search.searchEpisodes(query), choosers.episode);
       return episode && { type: 'episode', uri: episode.uri, label: sanitizeOneLineText(episode.name), episode };
@@ -1779,7 +1866,7 @@ async function selectPlaybackItem(
   }
 }
 
-type SearchNoun = 'tracks' | 'albums' | 'artists' | 'playlists' | 'podcasts' | 'episodes';
+type SearchNoun = 'tracks' | 'albums' | 'artists' | 'playlists' | 'podcasts' | 'episodes' | 'audiobooks';
 
 function playlistNumberOutOfRange(number: string): ConfigurationError {
   return new ConfigurationError(
@@ -1805,6 +1892,7 @@ function parsePlayableType(value: string | undefined): PlayableType | null {
     case 'artist':
     case 'playlist':
     case 'show':
+    case 'audiobook':
       return value;
     case 'podcast':
       return 'show';

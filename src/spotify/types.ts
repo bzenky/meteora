@@ -126,6 +126,20 @@ export interface SpotifyShow {
   total_episodes?: number | null;
 }
 
+/** A simplified audiobook, as listed by search and /me/audiobooks. Its URI is a spotify:show: URI. */
+export interface SpotifyAudiobook {
+  id?: string | null;
+  uri?: string;
+  name?: string;
+  authors?: Array<{ name?: string }>;
+  total_chapters?: number;
+  images?: SpotifyImage[];
+  external_urls?: SpotifyExternalUrls;
+}
+
+/** An audiobook chapter as /audiobooks/{id}/chapters lists it. Its URI is a spotify:episode: URI. */
+export type SpotifyChapter = Omit<SpotifyEpisode, 'type'> & { type: 'chapter'; chapter_number?: number };
+
 export interface SpotifyEpisode {
   type: 'episode';
   id?: string | null;
@@ -193,6 +207,7 @@ export interface SpotifySearchResponse {
   playlists?: SpotifyPaging<SpotifySimplifiedPlaylist | null>;
   shows?: SpotifyPaging<SpotifyShow | null>;
   episodes?: SpotifyPaging<SpotifyEpisode | null>;
+  audiobooks?: SpotifyPaging<SpotifyAudiobook | null>;
 }
 
 export interface SpotifySavedShow {

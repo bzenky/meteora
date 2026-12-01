@@ -3,13 +3,14 @@ import type { SpotifySearchResponse } from '../spotify/types.js';
 import {
   mapAlbum,
   mapArtist,
+  mapAudiobook,
   mapEpisode,
   mapPlaylist,
   mapShow,
   mapTrack,
   normalizeLimit,
 } from './mappers.js';
-import type { Album, Artist, Episode, Playlist, Show, Track } from './models.js';
+import type { Album, Artist, Audiobook, Episode, Playlist, Show, Track } from './models.js';
 
 const DEFAULT_SEARCH_LIMIT = 10;
 
@@ -79,9 +80,20 @@ export class SearchService {
       .filter((episode): episode is Episode => episode !== null);
   }
 
+  async searchAudiobooks(
+    query: string,
+    limit = DEFAULT_SEARCH_LIMIT,
+    signal?: AbortSignal,
+  ): Promise<Audiobook[]> {
+    const response = await this.search(query, 'audiobook', limit, signal);
+    return (response?.audiobooks?.items ?? [])
+      .map(mapAudiobook)
+      .filter((audiobook): audiobook is Audiobook => audiobook !== null);
+  }
+
   private async search(
     query: string,
-    type: 'track' | 'album' | 'artist' | 'playlist' | 'show' | 'episode',
+    type: 'track' | 'album' | 'artist' | 'playlist' | 'show' | 'episode' | 'audiobook',
     limit: number,
     signal?: AbortSignal,
   ): Promise<SpotifySearchResponse | null> {

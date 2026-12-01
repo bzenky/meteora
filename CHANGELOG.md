@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `spoti play show <query>` plays a podcast's newest episode, and `--track <number>` plays that episode, newest first. `podcast` works as another word for `show`. `spoti play episode <query>` plays a searched episode. An episode starts where you stopped listening, unless you finished it.
 - `spoti podcast <query>` lists a podcast's episodes with their date, length, and how far you listened, and plays the one you select. `spoti podcasts` opens your saved podcasts the same way, and `spoti episodes` lists the episodes saved to Your Episodes.
 - `spoti save podcast <query>` and `spoti unsave podcast <query>` save and remove podcasts.
+- `spoti play audiobook <query>` continues an audiobook where you stopped, and `--track <number>` plays that chapter. `spoti audiobook <query>` lists an audiobook's chapters with how far you listened, `spoti audiobooks` opens your saved audiobooks the same way, and `spoti save|unsave audiobook <query>` saves and removes them. Audiobooks are available only where Spotify sells them.
 - Durations of an hour or more show hours, such as `1:16:20` instead of `76:20`.
 
 ### Changed

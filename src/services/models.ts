@@ -43,6 +43,33 @@ export interface Show {
   externalUrl?: string;
 }
 
+export interface Audiobook {
+  id: string;
+  /** A spotify:show: URI, like a podcast's. */
+  uri: string;
+  name: string;
+  authors: string[];
+  totalChapters: number;
+  imageUrl?: string;
+  externalUrl?: string;
+}
+
+/**
+ * The zero-based index of the chapter to continue an audiobook from: the
+ * furthest one started and not finished, when it comes after the last finished
+ * chapter; else the one after the last finished chapter; else the first.
+ */
+export function chapterToResume(chapters: ReadonlyArray<Pick<Episode, 'resumePoint'>>): number {
+  let lastFinished = -1;
+  let lastStarted = -1;
+  chapters.forEach(({ resumePoint }, index) => {
+    if (resumePoint?.fullyPlayed) lastFinished = index;
+    else if (resumePoint && resumePoint.positionMs > 0) lastStarted = index;
+  });
+  if (lastStarted > lastFinished) return lastStarted;
+  return lastFinished + 1 < chapters.length ? lastFinished + 1 : 0;
+}
+
 /** Where playing an episode starts: its saved position, unless the listener finished it. */
 export function resumePositionMs(episode: Pick<Episode, 'resumePoint'>): number {
   const point = episode.resumePoint;

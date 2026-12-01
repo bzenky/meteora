@@ -5,6 +5,7 @@ import type {
   Album,
   AlbumDetail,
   Artist,
+  Audiobook,
   CurrentPlayback,
   Episode,
   NowPlaying,
@@ -185,6 +186,18 @@ export function formatShow(
   const prefix = index === undefined ? '' : `${index + 1}. `;
   const episodes = show.totalEpisodes === 1 ? '1 episode' : `${show.totalEpisodes} episodes`;
   return `${prefix}${styles.name(sanitizeOneLineText(show.name))} · ${styles.metadata(episodes)}`;
+}
+
+export function formatAudiobook(
+  audiobook: Audiobook,
+  index?: number,
+  styles: OutputStyles = plainOutputStyles,
+): string {
+  const prefix = index === undefined ? '' : `${index + 1}. `;
+  const authors = audiobook.authors.length > 0
+    ? ` — ${styles.metadata(audiobook.authors.map(sanitizeOneLineText).join(', '))}` : '';
+  const chapters = audiobook.totalChapters === 1 ? '1 chapter' : `${audiobook.totalChapters} chapters`;
+  return `${prefix}${styles.name(sanitizeOneLineText(audiobook.name))}${authors} · ${styles.metadata(chapters)}`;
 }
 
 /** Name, show when known, release date, length, and how far the listener got. */

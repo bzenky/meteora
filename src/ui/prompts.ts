@@ -5,6 +5,7 @@ import { stdin, stdout } from 'node:process';
 import type {
   Album,
   Artist,
+  Audiobook,
   Episode,
   Playlist,
   Show,
@@ -15,6 +16,7 @@ import {
   createOutputStyles,
   formatAlbum,
   formatArtist,
+  formatAudiobook,
   formatEpisode,
   formatPlaylist,
   formatShow,
@@ -51,6 +53,11 @@ export async function selectPlaylist(playlists: Playlist[]): Promise<Playlist | 
 export async function selectShow(shows: Show[]): Promise<Show | null> {
   const styles = createOutputStyles(Boolean(stdout.isTTY), process.env);
   return selectItem(shows, (show, index) => formatShow(show, index, styles));
+}
+
+export async function selectAudiobook(audiobooks: Audiobook[]): Promise<Audiobook | null> {
+  const styles = createOutputStyles(Boolean(stdout.isTTY), process.env);
+  return selectItem(audiobooks, (audiobook, index) => formatAudiobook(audiobook, index, styles));
 }
 
 export async function selectEpisode(episodes: Episode[]): Promise<Episode | null> {

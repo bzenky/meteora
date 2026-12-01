@@ -338,6 +338,31 @@ describe('LibraryService', () => {
     expect(api.get).toHaveBeenLastCalledWith('/me/episodes', { query: { limit: 5, offset: 0 } });
   });
 
+  it('pages saved audiobooks, which Spotify lists without a wrapper', async () => {
+    const api = createApi();
+    vi.mocked(api.get).mockResolvedValue({
+      items: [{
+        id: 'book-1',
+        uri: 'spotify:show:book-1',
+        name: 'The Alaskans',
+        authors: [{ name: 'Steven Rinella' }],
+        total_chapters: 14,
+        type: 'audiobook',
+      }],
+      limit: 20,
+      offset: 0,
+      total: 1,
+      next: null,
+    });
+
+    await expect(new LibraryService(api).getSavedAudiobooksPage()).resolves.toEqual({
+      items: [{ id: 'book-1', uri: 'spotify:show:book-1', name: 'The Alaskans', authors: ['Steven Rinella'], totalChapters: 14 }],
+      nextToken: null,
+      total: 1,
+    });
+    expect(api.get).toHaveBeenCalledWith('/me/audiobooks', { query: { limit: 20, offset: 0 } });
+  });
+
   it('saves the current podcast episode', async () => {
     const api = createApi();
     vi.mocked(api.get).mockResolvedValue({ is_playing: true, progress_ms: 0, item: episode });

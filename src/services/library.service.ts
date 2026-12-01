@@ -2,6 +2,7 @@ import type { SpotifyApi } from '../spotify/client.js';
 import { AppError } from '../utils/errors.js';
 import { sanitizeOneLineText } from '../utils/text.js';
 import type {
+  SpotifyAudiobook,
   SpotifyFollowedArtistsResponse,
   SpotifyPaging,
   SpotifySavedAlbum,
@@ -14,6 +15,7 @@ import type {
 import {
   mapAlbum,
   mapArtist,
+  mapAudiobook,
   mapEpisode,
   mapNowPlaying,
   mapShow,
@@ -23,6 +25,7 @@ import {
 import {
   savableItem,
   type Artist,
+  type Audiobook,
   type Episode,
   type Show,
   type NowPlaying,
@@ -166,6 +169,23 @@ export class LibraryService {
       items: response.items
         .map(({ show }) => mapShow(show))
         .filter((show): show is Show => show !== null),
+      nextToken: nextOffsetToken(response),
+      total: response.total,
+    };
+  }
+
+  async getSavedAudiobooksPage(
+    token?: OffsetToken,
+    limit = DEFAULT_LIBRARY_LIMIT,
+  ): Promise<Page<Audiobook, OffsetToken>> {
+    // Unlike /me/shows, Spotify lists the audiobooks themselves, without an added_at wrapper.
+    const response = await this.spotify.get<SpotifyPaging<SpotifyAudiobook | null>>('/me/audiobooks', {
+      query: { limit: normalizeLimit(limit), offset: normalizeOffset(token?.offset) },
+    });
+    return {
+      items: response.items
+        .map(mapAudiobook)
+        .filter((audiobook): audiobook is Audiobook => audiobook !== null),
       nextToken: nextOffsetToken(response),
       total: response.total,
     };

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { CatalogService } from '../src/services/catalog.service.js';
+import { chapterToResume } from '../src/services/models.js';
 import { SearchService } from '../src/services/search.service.js';
 import type { SpotifyApi } from '../src/spotify/client.js';
 
@@ -251,3 +252,110 @@ describe('podcasts', () => {
     await expect(catalog.getShowEpisode(show, 60)).resolves.toBeNull();
   });
 });
+
+describe('audiobooks', () => {
+  const book = { id: 'book-1', name: 'The Alaskans', uri: 'spotify:show:book-1' };
+
+  /** Shaped like /audiobooks/{id}/chapters: type chapter, an episode URI, and the book's release date. */
+  function chapterItem(number: number, resume: { fully_played: boolean; resume_position_ms: number }) {
+    return {
+      type: 'chapter',
+      id: `ch-${number}`,
+      uri: `spotify:episode:ch-${number}`,
+      name: `Chapter ${number}`,
+      chapter_number: number,
+      duration_ms: 1_800_000,
+      release_date: '2026-10-20',
+      is_playable: true,
+      resume_point: resume,
+    };
+  }
+
+  it.each([
+    ['the furthest started chapter after the last finished one', [[true, 0], [false, 63_868], [false, 0]], 1],
+    ['the chapter after the last finished one', [[true, 0], [true, 0], [false, 0]], 2],
+    ['past an old started chapter to the one after the last finished', [[false, 5_000], [true, 0], [false, 0]], 2],
+    ['the first chapter of an unstarted book', [[false, 0], [false, 0]], 0],
+    ['the first chapter of a finished book', [[true, 0], [true, 0]], 0],
+  ] as const)('resumes at %s', (_case, points, expected) => {
+    const chapters = points.map(([fullyPlayed, positionMs]) => ({ resumePoint: { fullyPlayed, positionMs } }));
+    expect(chapterToResume(chapters)).toBe(expected);
+    expect(chapterToResume([])).toBe(0);
+  });
+
+  it('searches audiobooks with their authors', async () => {
+    const api = createApi();
+    vi.mocked(api.get).mockResolvedValue({
+      audiobooks: {
+        items: [null, {
+          id: 'book-1',
+          uri: 'spotify:show:book-1',
+          name: 'The Alaskans',
+          authors: [{ name: 'Steven Rinella' }],
+          narrators: [{ name: 'Steven Rinella' }],
+          total_chapters: 14,
+          type: 'audiobook',
+        }],
+      },
+    });
+
+    await expect(new SearchService(api).searchAudiobooks('alaskans')).resolves.toEqual([
+      { id: 'book-1', uri: 'spotify:show:book-1', name: 'The Alaskans', authors: ['Steven Rinella'], totalChapters: 14 },
+    ]);
+    expect(api.get).toHaveBeenCalledWith('/search', { query: { q: 'alaskans', type: 'audiobook', limit: 10 } });
+  });
+
+  it('lists chapters as chapters of the book, without the book\'s release date', async () => {
+    const api = createApi();
+    vi.mocked(api.get).mockResolvedValue({
+      items: [chapterItem(0, { fully_played: false, resume_position_ms: 0 }), null],
+      limit: 10,
+      offset: 0,
+      total: 14,
+      next: 'next',
+    });
+
+    const page = await new CatalogService(api).getAudiobookChaptersPage(book);
+
+    expect(api.get).toHaveBeenCalledWith('/audiobooks/book-1/chapters', { query: { limit: 10, offset: 0 } });
+    expect(page.items).toEqual([{
+      id: 'ch-0',
+      uri: 'spotify:episode:ch-0',
+      name: 'Chapter 0',
+      show: 'The Alaskans',
+      showUri: 'spotify:show:book-1',
+      isAudiobookChapter: true,
+      durationMs: 1_800_000,
+      resumePoint: { positionMs: 0, fullyPlayed: false },
+    }]);
+  });
+
+  it('finds the chapter to resume across every page, with its number', async () => {
+    const api = createApi();
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({
+        items: Array.from({ length: 50 }, (_, index) => chapterItem(index, { fully_played: true, resume_position_ms: 0 })),
+        limit: 50,
+        offset: 0,
+        total: 52,
+        next: 'next',
+      })
+      .mockResolvedValueOnce({
+        items: [
+          chapterItem(50, { fully_played: false, resume_position_ms: 90_000 }),
+          chapterItem(51, { fully_played: false, resume_position_ms: 0 }),
+        ],
+        limit: 50,
+        offset: 50,
+        total: 52,
+        next: null,
+      });
+
+    await expect(new CatalogService(api).getAudiobookChapterToResume(book)).resolves.toMatchObject({
+      chapter: { name: 'Chapter 50', resumePoint: { positionMs: 90_000 } },
+      number: 51,
+    });
+    expect(api.get).toHaveBeenCalledTimes(2);
+  });
+});
+

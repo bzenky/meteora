@@ -6,7 +6,7 @@ import type { CatalogService } from '../src/services/catalog.service.js';
 import type { DeviceService } from '../src/services/device.service.js';
 import type { LibraryService } from '../src/services/library.service.js';
 import type { LyricsService } from '../src/services/lyrics.service.js';
-import type { Album, Artist, CurrentPlayback, Episode, Playlist, Show, Track } from '../src/services/models.js';
+import type { Album, Artist, Audiobook, CurrentPlayback, Episode, Playlist, Show, Track } from '../src/services/models.js';
 import type { PlayerService } from '../src/services/player.service.js';
 import type { PlaylistService } from '../src/services/playlist.service.js';
 import type { QueueService } from '../src/services/queue.service.js';
@@ -73,6 +73,9 @@ function dependencies() {
       getArtistAlbumsPage: vi.fn(),
       getShowEpisodesPage: vi.fn(),
       getShowEpisode: vi.fn(),
+      getAudiobookChaptersPage: vi.fn(),
+      getAudiobookChapter: vi.fn(),
+      getAudiobookChapterToResume: vi.fn(),
     } as unknown as CatalogService,
     player: {
       playTrack: vi.fn(),
@@ -100,6 +103,7 @@ function dependencies() {
       searchPlaylists: vi.fn(),
       searchShows: vi.fn(),
       searchEpisodes: vi.fn(),
+      searchAudiobooks: vi.fn(),
     } as unknown as SearchService,
     playlist: {
       listPlaylists: vi.fn(),
@@ -121,6 +125,7 @@ function dependencies() {
       getFollowedArtistsPage: vi.fn(),
       getSavedShowsPage: vi.fn(),
       getSavedEpisodesPage: vi.fn(),
+      getSavedAudiobooksPage: vi.fn(),
       saveItem: vi.fn(),
       removeItem: vi.fn(),
       saveCurrentItem: vi.fn(),
@@ -160,6 +165,7 @@ function dependencies() {
     chooseArtist: vi.fn(),
     choosePlaylist: vi.fn(),
     chooseShow: vi.fn(),
+    chooseAudiobook: vi.fn(),
     chooseEpisode: vi.fn(),
     choosePageAction: vi.fn().mockResolvedValue({ type: 'cancel' }),
     chooseAlbumAction: vi.fn(),
@@ -1203,10 +1209,10 @@ describe('CLI application', () => {
     const deps = dependencies();
 
     await expect(run(['play', 'Numb', '--track', '2'], deps)).rejects.toThrow(
-      '--track works only with an album, playlist, or podcast',
+      '--track works only with an album, playlist, podcast, or audiobook',
     );
     await expect(run(['play', 'artist', 'Linkin Park', '--track', '2'], deps)).rejects.toThrow(
-      '--track works only with an album, playlist, or podcast',
+      '--track works only with an album, playlist, podcast, or audiobook',
     );
     expect(deps.search.searchTracks).not.toHaveBeenCalled();
     expect(deps.search.searchArtists).not.toHaveBeenCalled();
@@ -1662,6 +1668,105 @@ describe('CLI application', () => {
     });
   });
 
+  describe('audiobooks', () => {
+    const book: Audiobook = {
+      id: 'book-1',
+      uri: 'spotify:show:book-1',
+      name: 'The Alaskans',
+      authors: ['Steven Rinella'],
+      totalChapters: 14,
+    };
+    const chapter: Episode = {
+      id: 'ch-2',
+      uri: 'spotify:episode:ch-2',
+      name: 'Chapter 1: Sourdoughs',
+      show: book.name,
+      showUri: book.uri,
+      isAudiobookChapter: true,
+      durationMs: 1_800_000,
+      resumePoint: { positionMs: 63_868, fullyPlayed: false },
+    };
+
+    it('continues a searched audiobook where the listener stopped, or at the --track numbered chapter', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.search.searchAudiobooks).mockResolvedValue([book]);
+      vi.mocked(deps.catalog.getAudiobookChapterToResume).mockResolvedValue({ chapter, number: 3 });
+      vi.mocked(deps.catalog.getAudiobookChapter).mockResolvedValue(chapter);
+
+      await run(['play', 'audiobook', 'alaskans', '--first', '--no-watch'], deps);
+      await run(['play', 'audiobook', 'alaskans', '--first', '--track', '3', '--no-watch'], deps);
+
+      expect(deps.catalog.getAudiobookChapterToResume).toHaveBeenCalledWith(book);
+      expect(deps.catalog.getAudiobookChapter).toHaveBeenCalledWith(book, 3);
+      expect(deps.player.playEpisode).toHaveBeenCalledTimes(2);
+      expect(deps.player.playEpisode).toHaveBeenCalledWith(chapter);
+      expect(deps.messages).toEqual([
+        '▶ Playing Chapter 1: Sourdoughs — The Alaskans, chapter 3',
+        '▶ Playing Chapter 1: Sourdoughs — The Alaskans, chapter 3',
+      ]);
+    });
+
+    it('explains a missing chapter number without starting playback', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.search.searchAudiobooks).mockResolvedValue([book]);
+      vi.mocked(deps.catalog.getAudiobookChapter).mockResolvedValue(null);
+
+      await expect(run(['play', 'audiobook', 'alaskans', '--first', '--track', '99'], deps)).rejects.toThrow(
+        '"The Alaskans" has no chapter 99. To list its chapters, run: spoti audiobook The Alaskans',
+      );
+      expect(deps.player.playEpisode).not.toHaveBeenCalled();
+    });
+
+    it('reports when no audiobook matches, as in markets without audiobooks', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.search.searchAudiobooks).mockResolvedValue([]);
+
+      await run(['audiobook', 'alaskans'], deps);
+
+      expect(deps.messages).toEqual(['No audiobooks found for "alaskans".']);
+    });
+
+    it('lists the chapters of a searched audiobook and plays the selected one', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.search.searchAudiobooks).mockResolvedValue([book]);
+      vi.mocked(deps.chooseAudiobook).mockResolvedValue(book);
+      vi.mocked(deps.catalog.getAudiobookChaptersPage).mockResolvedValue({ items: [chapter], nextToken: null, total: 14 });
+      deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
+
+      await run(['audiobook', 'alaskans'], deps);
+
+      expect(deps.catalog.getAudiobookChaptersPage).toHaveBeenCalledWith(book, undefined, 10);
+      expect(deps.messages[0]).toContain('The Alaskans chapters — page 1 · 1-1 of 14');
+      expect(deps.messages[0]).toContain('1. Chapter 1: Sourdoughs · 30:00 · stopped at 1:03');
+      expect(deps.player.playEpisode).toHaveBeenCalledWith(chapter);
+    });
+
+    it('browses saved audiobooks into their chapters', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.library.getSavedAudiobooksPage).mockResolvedValue({ items: [book], nextToken: null, total: 1 });
+      vi.mocked(deps.catalog.getAudiobookChaptersPage).mockResolvedValue({ items: [chapter], nextToken: null });
+      deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
+
+      await run(['audiobooks', '-l', '5'], deps);
+
+      expect(deps.library.getSavedAudiobooksPage).toHaveBeenCalledWith(undefined, 5);
+      expect(deps.messages[0]).toContain('1. The Alaskans — Steven Rinella · 14 chapters');
+      expect(deps.player.playEpisode).toHaveBeenCalledWith(chapter);
+    });
+
+    it('saves and removes a searched audiobook', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.search.searchAudiobooks).mockResolvedValue([book]);
+
+      await run(['save', 'audiobook', 'alaskans', '--first'], deps);
+      await run(['unsave', 'audiobook', 'alaskans', '--first'], deps);
+
+      expect(deps.library.saveItem).toHaveBeenCalledWith(book.uri);
+      expect(deps.library.removeItem).toHaveBeenCalledWith(book.uri);
+      expect(deps.messages).toEqual(['✓ Saved audiobook The Alaskans', '✓ Removed audiobook The Alaskans']);
+    });
+  });
+
   it('lists saved albums and plays the selected one', async () => {
     const deps = dependencies();
     vi.mocked(deps.library.getSavedAlbumsPage).mockResolvedValue({
@@ -1777,8 +1882,8 @@ describe('CLI application', () => {
   });
 
   it.each([
-    [['save', 'artist', 'x'], 'Choose what to save: album or podcast.'],
-    [['unsave', 'playlist', 'x'], 'Choose what to unsave: album or podcast.'],
+    [['save', 'artist', 'x'], 'Choose what to save: album, podcast, or audiobook.'],
+    [['unsave', 'playlist', 'x'], 'Choose what to unsave: album, podcast, or audiobook.'],
     [['follow', 'album', 'x'], 'Choose what to follow: artist or playlist.'],
     [['unfollow', 'track', 'x'], 'Choose what to unfollow: artist or playlist.'],
   ])('rejects the unsupported library target in %j before searching', async (args, message) => {
