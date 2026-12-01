@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The interactive Lyrics screen shows "Loading the next song…" instead of the previous song's lyrics when a song ends or while `n`/`p` skips. When a song ends, spoti asks Spotify for the next one right away instead of waiting up to 10 seconds, so Player switches sooner too.
+
+### Changed
+
+- Typing in `spoti interactive` is smoother. Each key now redraws only the lines that changed, about 90 bytes instead of 1.9 KB, which reduces flicker on terminals such as Windows Terminal. Keys that arrive back to back reach the screen in about 19 ms instead of 36 ms.
+
+### Fixed
+
+- A space typed in Search, the Queue track search, or the Library filter appears right away. Before, it appeared only after the next letter.
+- The interactive Help screen lists every key the screens handle. It covers Ctrl+X on every screen, Ctrl+R on Queue and Devices, the playlist edit menu, the add-to-playlist picker, and scrolling Help itself. It also says `x` exits only from Player and Help.
+- Playlist name, description, and move-position fields show pasted control characters as spaces instead of sending them to the terminal.
+
 ## [1.16.0] - 2026-12-01
 
 ### Added

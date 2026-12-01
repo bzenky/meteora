@@ -228,6 +228,24 @@ describe('LibraryScreen', () => {
     view.unmount();
   });
 
+  it('shows pasted control characters in a playlist name as spaces', async () => {
+    const deps = dependencies();
+    const view = renderLibrary(deps);
+
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+    view.stdin.write('\r');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Playlist tracks'));
+    view.stdin.write('e');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Edit playlist'));
+    view.stdin.write('n');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('New playlist name: Workout'));
+    view.stdin.write(' A\u0007B ');
+
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('New playlist name: Workout A B'));
+    expect(view.lastFrame()).not.toContain('\u0007');
+    view.unmount();
+  });
+
   it('aborts a pending playlist save on Escape and ignores its late result', async () => {
     const deps = dependencies();
     let finishSave!: () => void;

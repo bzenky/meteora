@@ -843,13 +843,13 @@ export function LibraryScreen({
       ) : null}
       {editMode === 'name' ? (
         <Box flexDirection="column">
-          <Text>New playlist name: {draft}</Text>
+          <Text>New playlist name: {blankControlCharacters(draft)}</Text>
           <Text dimColor>Enter save · Esc cancel</Text>
         </Box>
       ) : null}
       {editMode === 'description' ? (
         <Box flexDirection="column">
-          <Text>New playlist description: {draft}</Text>
+          <Text>New playlist description: {blankControlCharacters(draft)}</Text>
           <Text dimColor>Enter save · Esc cancel</Text>
         </Box>
       ) : null}
@@ -865,7 +865,7 @@ export function LibraryScreen({
       ) : null}
       {editMode === 'move-target' ? (
         <Box flexDirection="column">
-          <Text>Move selected track to position: {draft}</Text>
+          <Text>Move selected track to position: {blankControlCharacters(draft)}</Text>
           <Text dimColor>Enter move · Esc cancel</Text>
         </Box>
       ) : null}
