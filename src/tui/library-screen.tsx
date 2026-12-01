@@ -8,7 +8,7 @@ import type { ArtistCursorToken, OffsetToken, RecentCursorToken } from '../servi
 import type { PlayerService } from '../services/player.service.js';
 import type { PlaylistService } from '../services/playlist.service.js';
 import type { RecentService } from '../services/recent.service.js';
-import { sanitizeOneLineText } from '../utils/text.js';
+import { blankControlCharacters, sanitizeOneLineText } from '../utils/text.js';
 import { createListWindow } from './viewport.js';
 import { removeLastGrapheme } from './input.js';
 import {
@@ -779,7 +779,7 @@ export function LibraryScreen({
       )}
       {filterActive ? (
         <>
-          <Text wrap="truncate-end">Filter: {sanitizeOneLineText(filterQuery)}</Text>
+          <Text wrap="truncate-end">Filter: {blankControlCharacters(filterQuery)}</Text>
           <Text dimColor wrap="truncate-end">{displayRows.length} matches · {filterRows.length} tracks loaded</Text>
           {filterLoading ? <Text color="yellow">Loading playlist…</Text> : null}
           {filterError ? (

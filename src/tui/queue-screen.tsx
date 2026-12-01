@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Track } from '../services/models.js';
 import type { PlaybackQueue, QueueItem, QueueService } from '../services/queue.service.js';
 import type { SearchService } from '../services/search.service.js';
-import { sanitizeOneLineText } from '../utils/text.js';
+import { blankControlCharacters, sanitizeOneLineText } from '../utils/text.js';
 import { formatDuration } from '../utils/time.js';
 import { isUnmodifiedKey, removeLastGrapheme } from './input.js';
 import { createListWindow } from './viewport.js';
@@ -365,7 +365,7 @@ function AddTrackView({
     <Box flexDirection="column" height="100%" overflow="hidden">
       <Text bold>Add track to queue</Text>
       <Box marginTop={1} overflow="hidden">
-        <Text wrap="truncate-start">Search: {sanitizeOneLineText(query)}▌</Text>
+        <Text wrap="truncate-start">Search: {blankControlCharacters(query)}▌</Text>
       </Box>
       <Box marginTop={1} flexDirection="column">
         {searching ? <Text color="yellow">Searching tracks…</Text> : null}

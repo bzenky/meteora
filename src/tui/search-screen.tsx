@@ -5,7 +5,7 @@ import type { Album, Artist, Playlist, Track } from '../services/models.js';
 import type { PlayerService } from '../services/player.service.js';
 import type { SearchService } from '../services/search.service.js';
 import type { LibraryItemKind } from '../services/library.service.js';
-import { sanitizeOneLineText } from '../utils/text.js';
+import { blankControlCharacters, sanitizeOneLineText } from '../utils/text.js';
 import { isUnmodifiedKey, removeLastGrapheme } from './input.js';
 import {
   albumTarget,
@@ -308,7 +308,7 @@ export function SearchScreen({
         ))}
       </Box>
       <Box marginTop={1} overflow="hidden">
-        <Text wrap="truncate-start">Search: {sanitizeOneLineText(query)}▌</Text>
+        <Text wrap="truncate-start">Search: {blankControlCharacters(query)}▌</Text>
       </Box>
       <Box marginTop={1} flexDirection="column" flexGrow={1} minHeight={0} overflow="hidden">
         {loading ? <Text color="yellow">Searching {CATEGORY_LABELS[category].toLowerCase()}…</Text> : null}

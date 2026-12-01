@@ -198,6 +198,25 @@ describe('SearchScreen', () => {
     view.unmount();
   });
 
+  it('shows a typed space right away instead of on the next letter', async () => {
+    const deps = dependencies();
+    const view = render(
+      <SearchScreen
+        search={deps.search}
+        player={deps.player}
+        library={deps.library}
+        auth={deps.auth}
+        onBack={vi.fn()}
+        onExit={vi.fn()}
+      />,
+    );
+
+    for (const key of 'linkin ') view.stdin.write(key);
+
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Search: linkin ▌'));
+    view.unmount();
+  });
+
   it('keeps every key when several arrive before the screen redraws', async () => {
     const deps = dependencies();
     const view = render(
