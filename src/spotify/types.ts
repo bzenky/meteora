@@ -115,6 +115,17 @@ export interface SpotifyEpisode {
   id?: string | null;
   uri?: string;
   name?: string;
+  duration_ms?: number;
+  images?: SpotifyImage[];
+  external_urls?: SpotifyExternalUrls;
+  /** Audiobook chapters arrive here too, with their audiobook as the show. */
+  show?: {
+    name?: string;
+    uri?: string;
+    images?: SpotifyImage[];
+    /** null when the show is an audiobook and the item one of its chapters. */
+    total_episodes?: number | null;
+  } | null;
 }
 
 export type SpotifyPlaybackItem = SpotifyTrack | SpotifyEpisode | Record<string, unknown>;

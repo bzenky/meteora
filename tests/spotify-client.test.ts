@@ -193,6 +193,24 @@ describe('SpotifyClient', () => {
       'Forbidden',
       'Forbidden\n\nSpotify only lets developer apps read and change the tracks of playlists you own or collaborate on.',
     ],
+    [
+      'PUT',
+      '/me/player/repeat',
+      'Player command failed: Restriction violated',
+      'Podcasts and audiobooks cannot repeat one episode, or repeat a whole show.',
+    ],
+    [
+      'POST',
+      '/me/player/previous',
+      'Player command failed: Restriction violated',
+      'Spotify does not allow going back from what is playing, such as the first episode of a podcast or a single episode.',
+    ],
+    [
+      'PUT',
+      '/me/player/pause',
+      'Player command failed: Restriction violated',
+      'Player command failed: Restriction violated',
+    ],
     ['GET', '/me/top/tracks', 'Forbidden', 'Forbidden'],
     ['GET', '/me/playlists', 'Forbidden', 'Forbidden'],
   ])('explains a 403 from %s %s', async (method, path, spotifyMessage, expected) => {
@@ -204,7 +222,8 @@ describe('SpotifyClient', () => {
       Response.json({ error: { status: 403, message: spotifyMessage } }, { status: 403 }),
     );
     const client = new SpotifyClient(auth, fetcher);
-    const request = method === 'GET' ? client.get(path) : client.post(path, {});
+    const request = method === 'GET' ? client.get(path)
+      : method === 'PUT' ? client.put(path, {}) : client.post(path, {});
 
     await expect(request).rejects.toThrow(expected);
     if (path === '/me/playlists') await expect(request).rejects.not.toThrow('own or collaborate');

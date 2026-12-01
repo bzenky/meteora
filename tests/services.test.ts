@@ -47,6 +47,8 @@ describe('time formatting', () => {
   it('formats durations and clamps progress bars', () => {
     expect(formatDuration(134_000)).toBe('2:14');
     expect(formatDuration(-1)).toBe('0:00');
+    expect(formatDuration(3_599_999)).toBe('59:59');
+    expect(formatDuration(4_580_117)).toBe('1:16:20');
     expect(createProgressBar(50, 100, 4)).toBe('━━──');
     expect(createProgressBar(200, 100, 4)).toBe('━━━━');
   });
@@ -71,6 +73,7 @@ describe('PlayerService', () => {
     });
 
     await expect(new PlayerService(api).getCurrentPlayback()).resolves.toMatchObject({
+      kind: 'track',
       isPlaying: true,
       progressMs: 10_000,
       volumePercent: 67,
@@ -85,6 +88,50 @@ describe('PlayerService', () => {
     });
   });
 
+  it('maps a playing podcast episode or audiobook chapter', async () => {
+    const api = createApi();
+    vi.mocked(api.get).mockResolvedValue({
+      is_playing: false,
+      progress_ms: 3_297,
+      repeat_state: 'off',
+      shuffle_state: false,
+      currently_playing_type: 'episode',
+      // Shaped like a real chapter from /me/player: Spotify reports it as an episode of a show.
+      item: {
+        type: 'episode',
+        id: '1QPdhvpfENgdvnN5iBmgmC',
+        uri: 'spotify:episode:1QPdhvpfENgdvnN5iBmgmC',
+        name: 'Introduction',
+        duration_ms: 150_625,
+        release_date: '0000',
+        images: [{ url: 'https://i.scdn.co/image/chapter', height: 640, width: 640 }],
+        external_urls: { spotify: 'https://open.spotify.com/episode/1QPdhvpfENgdvnN5iBmgmC' },
+        show: { name: "MeatEater's American History", uri: 'spotify:show:3kJz', total_episodes: null },
+      },
+      device: { id: 'device', name: 'Laptop', is_active: true, supports_volume: false, volume_percent: null },
+    });
+
+    await expect(new PlayerService(api).getCurrentPlayback()).resolves.toEqual({
+      kind: 'episode',
+      isPlaying: false,
+      progressMs: 3_297,
+      deviceName: 'Laptop',
+      shuffleState: false,
+      repeatMode: 'off',
+      episode: {
+        id: '1QPdhvpfENgdvnN5iBmgmC',
+        uri: 'spotify:episode:1QPdhvpfENgdvnN5iBmgmC',
+        name: 'Introduction',
+        show: "MeatEater's American History",
+        showUri: 'spotify:show:3kJz',
+        isAudiobookChapter: true,
+        durationMs: 150_625,
+        imageUrl: 'https://i.scdn.co/image/chapter',
+        externalUrl: 'https://open.spotify.com/episode/1QPdhvpfENgdvnN5iBmgmC',
+      },
+    });
+  });
+
   it('passes cancellation to the current playback request', async () => {
     const api = createApi();
     const signal = new AbortController().signal;
@@ -92,7 +139,7 @@ describe('PlayerService', () => {
 
     await new PlayerService(api).getCurrentPlayback(signal);
 
-    expect(api.get).toHaveBeenCalledWith('/me/player', { signal });
+    expect(api.get).toHaveBeenCalledWith('/me/player', { query: { additional_types: 'episode' }, signal });
   });
 
   it('automatically retries track playback on the only controllable device', async () => {
@@ -372,7 +419,7 @@ describe('PlayerService', () => {
 
     await expect(player.getShuffleState()).resolves.toBe(true);
     await expect(player.getRepeatState()).resolves.toBe('context');
-    expect(api.get).toHaveBeenCalledWith('/me/player');
+    expect(api.get).toHaveBeenCalledWith('/me/player', { query: { additional_types: 'episode' } });
   });
 
   it('reports a missing playback state when reading shuffle', async () => {
@@ -397,7 +444,7 @@ describe('PlayerService', () => {
     });
 
     await expect(new PlayerService(api).getVolume()).resolves.toBe(65);
-    expect(api.get).toHaveBeenCalledWith('/me/player');
+    expect(api.get).toHaveBeenCalledWith('/me/player', { query: { additional_types: 'episode' } });
   });
 
   it('sets an absolute volume through the documented query parameter', async () => {

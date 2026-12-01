@@ -20,6 +20,22 @@ const track = {
   album: { name: 'Meteora', images: [] },
 };
 
+// Shaped like a real /me/player item for a podcast episode: no episode image, so the show's is used.
+const episode = {
+  type: 'episode',
+  id: 'ep-1',
+  uri: 'spotify:episode:ep-1',
+  name: '727. Age of Extinction',
+  duration_ms: 4_580_117,
+  images: [],
+  show: {
+    name: 'The Rest Is History',
+    uri: 'spotify:show:show-1',
+    total_episodes: 746,
+    images: [{ url: 'https://i.scdn.co/image/show', height: 640, width: 640 }],
+  },
+};
+
 describe('LibraryService', () => {
   it.each([true, false])('reads saved status (%s) through the URI library endpoint', async (saved) => {
     const api = createApi();
@@ -42,8 +58,6 @@ describe('LibraryService', () => {
   );
 
   it.each([
-    'spotify:episode:episode',
-    'spotify:show:show',
     'spotify:user:someone',
     'spotify:track:',
     'https://open.spotify.com/track/abc',
@@ -275,7 +289,7 @@ describe('LibraryService', () => {
     ).resolves.toEqual({ items: [], nextToken: null });
   });
 
-  it('likes the current track and safely ignores non-track playback', async () => {
+  it('likes the current track and safely ignores an incomplete episode', async () => {
     const api = createApi();
     vi.mocked(api.get)
       .mockResolvedValueOnce({ is_playing: true, progress_ms: 0, item: track })
@@ -286,16 +300,37 @@ describe('LibraryService', () => {
       });
     const library = new LibraryService(api);
 
-    await expect(library.likeCurrentTrack()).resolves.toMatchObject({ name: 'Numb' });
-    await expect(library.likeCurrentTrack()).resolves.toBeNull();
+    await expect(library.saveCurrentItem()).resolves.toMatchObject({ kind: 'track', track: { name: 'Numb' } });
+    await expect(library.saveCurrentItem()).resolves.toBeNull();
+    expect(api.get).toHaveBeenCalledWith('/me/player', { query: { additional_types: 'episode' } });
     expect(api.put).toHaveBeenCalledExactlyOnceWith('/me/library', { query: { uris: track.uri } });
+  });
+
+  it('saves the current podcast episode', async () => {
+    const api = createApi();
+    vi.mocked(api.get).mockResolvedValue({ is_playing: true, progress_ms: 0, item: episode });
+
+    await expect(new LibraryService(api).saveCurrentItem()).resolves.toEqual({
+      kind: 'episode',
+      episode: {
+        id: 'ep-1',
+        uri: 'spotify:episode:ep-1',
+        name: '727. Age of Extinction',
+        show: 'The Rest Is History',
+        showUri: 'spotify:show:show-1',
+        isAudiobookChapter: false,
+        durationMs: 4_580_117,
+        imageUrl: 'https://i.scdn.co/image/show',
+      },
+    });
+    expect(api.put).toHaveBeenCalledExactlyOnceWith('/me/library', { query: { uris: 'spotify:episode:ep-1' } });
   });
 
   it('unlikes the current track by URI', async () => {
     const api = createApi();
     vi.mocked(api.get).mockResolvedValue({ is_playing: true, progress_ms: 0, item: track });
 
-    await expect(new LibraryService(api).unlikeCurrentTrack()).resolves.toMatchObject({ name: 'Numb' });
+    await expect(new LibraryService(api).removeCurrentItem()).resolves.toMatchObject({ track: { name: 'Numb' } });
     expect(api.delete).toHaveBeenCalledExactlyOnceWith('/me/library', { query: { uris: track.uri } });
   });
 });

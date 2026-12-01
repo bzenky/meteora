@@ -16,17 +16,20 @@ import {
   type LibraryItemKind,
   type LibraryService,
 } from './services/library.service.js';
-import type { LyricsService } from './services/lyrics.service.js';
-import type {
-  Album,
-  Artist,
-  Playlist,
-  RecentlyPlayedTrack,
-  SavedAlbum,
-  SavedTrack,
-  SpotifyContextType,
-  TopItemsRange,
-  Track,
+import { EPISODE_LYRICS_MESSAGE, type LyricsService } from './services/lyrics.service.js';
+import {
+  nowPlayingItem,
+  savableItem,
+  type Album,
+  type Artist,
+  type NowPlaying,
+  type Playlist,
+  type RecentlyPlayedTrack,
+  type SavedAlbum,
+  type SavedTrack,
+  type SpotifyContextType,
+  type TopItemsRange,
+  type Track,
 } from './services/models.js';
 import type { PlayerService } from './services/player.service.js';
 import type { PlaylistService } from './services/playlist.service.js';
@@ -51,6 +54,7 @@ import {
 } from './storage/config.js';
 import { recordVersion, type VersionHistoryStore } from './storage/version-history.js';
 import {
+  describeNowPlaying,
   formatAlbum,
   formatAlbumDetail,
   formatArtistDetail,
@@ -396,10 +400,11 @@ export function createProgram(dependencies: AppDependencies): Command {
       if (!dependencies.openExternal) {
         throw new AppError('Opening Spotify links is unavailable in this environment.');
       }
-      const url = playback.track.externalUrl ??
-        `https://open.spotify.com/track/${encodeURIComponent(playback.track.id)}`;
+      const item = nowPlayingItem(playback);
+      const url = item.externalUrl ??
+        `https://open.spotify.com/${playback.kind}/${encodeURIComponent(item.id)}`;
       await dependencies.openExternal(url);
-      dependencies.output.log(`✓ Opened ${safe(playback.track.name)} in Spotify`);
+      dependencies.output.log(`✓ Opened ${safe(item.name)} in Spotify`);
     });
 
   program
@@ -440,8 +445,9 @@ export function createProgram(dependencies: AppDependencies): Command {
         track = options.first || !isInteractive ? tracks[0] : (await chooseTrack(tracks)) ?? undefined;
       } else {
         const playback = await dependencies.player.getCurrentPlayback();
-        track = playback?.track;
-        if (!track) throw new AppError('Nothing is currently playing, so there are no lyrics to show.');
+        if (!playback) throw new AppError('Nothing is currently playing, so there are no lyrics to show.');
+        if (playback.kind === 'episode') throw new AppError(EPISODE_LYRICS_MESSAGE);
+        track = playback.track;
       }
       if (!track) return;
 
@@ -949,6 +955,11 @@ export function createProgram(dependencies: AppDependencies): Command {
         track = options.first || !isInteractive ? matches[0] ?? null : await chooseTrack(matches);
       } else {
         const playback = await dependencies.player.getCurrentPlayback();
+        if (playback?.kind === 'episode') {
+          throw new AppError(
+            'A podcast or audiobook is playing. spoti adds only songs to playlists.',
+          );
+        }
         track = playback?.track ?? null;
       }
       if (!track) {
@@ -1088,25 +1099,25 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   program
     .command('like')
-    .description('Add the current track to your Spotify library')
+    .description('Like the current track, or save the current episode, in your Spotify library')
     .action(async () => {
-      const track = await dependencies.library.likeCurrentTrack();
+      const nowPlaying = await dependencies.library.saveCurrentItem();
       dependencies.output.log(
-        track
-          ? `♥ ${LIBRARY_ITEM_WORDS.track.saved} ${safe(track.name)} — ${safeArtists(track.artists)}`
-          : 'No playable track is currently selected.',
+        nowPlaying
+          ? `♥ ${describeCurrentItemChange(nowPlaying, true)}`
+          : 'Nothing is currently playing.',
       );
     });
 
   program
     .command('unlike')
-    .description('Remove the current track from your Spotify library')
+    .description('Unlike the current track, or remove the current episode, from your Spotify library')
     .action(async () => {
-      const track = await dependencies.library.unlikeCurrentTrack();
+      const nowPlaying = await dependencies.library.removeCurrentItem();
       dependencies.output.log(
-        track
-          ? `♡ ${LIBRARY_ITEM_WORDS.track.removed} ${safe(track.name)} — ${safeArtists(track.artists)}`
-          : 'No playable track is currently selected.',
+        nowPlaying
+          ? `♡ ${describeCurrentItemChange(nowPlaying, false)}`
+          : 'Nothing is currently playing.',
       );
     });
 
@@ -1155,7 +1166,7 @@ export function createProgram(dependencies: AppDependencies): Command {
   }
 
   const findLibraryTarget = async (
-    kind: Exclude<LibraryItemKind, 'track'>,
+    kind: Exclude<LibraryItemKind, 'track' | 'episode' | 'show'>,
     query: string,
     first: boolean,
     saved: boolean,
@@ -1204,7 +1215,7 @@ export function createProgram(dependencies: AppDependencies): Command {
   const libraryCommands: ReadonlyArray<{
     name: string;
     saved: boolean;
-    kinds: ReadonlyArray<Exclude<LibraryItemKind, 'track'>>;
+    kinds: ReadonlyArray<Exclude<LibraryItemKind, 'track' | 'episode' | 'show'>>;
     description: string;
   }> = [
     { name: 'save', saved: true, kinds: ['album'], description: 'Save a searched album to your library' },
@@ -1475,9 +1486,8 @@ export function createProgram(dependencies: AppDependencies): Command {
         const shouldWatch = options.watch ?? config.watchAfterPlay;
         const playback = await dependencies.player.getCurrentPlayback();
         if (playback?.isPlaying) {
-          dependencies.output.log(
-            `▶ Already playing ${safe(playback.track.name)} — ${safeArtists(playback.track.artists)}`,
-          );
+          const { name, byline } = describeNowPlaying(playback);
+          dependencies.output.log(`▶ Already playing ${name} — ${byline}`);
         } else {
           await dependencies.player.resume();
           dependencies.output.log('▶ Resumed');
@@ -1534,6 +1544,15 @@ export function createProgram(dependencies: AppDependencies): Command {
     });
 
   return program;
+}
+
+function describeCurrentItemChange(nowPlaying: NowPlaying, saved: boolean): string {
+  const { name, byline } = describeNowPlaying(nowPlaying);
+  const kind = savableItem(nowPlaying)?.kind ?? nowPlaying.kind;
+  const words = LIBRARY_ITEM_WORDS[kind === 'audiobook' ? 'show' : kind];
+  const verb = saved ? words.saved : words.removed;
+  if (kind === 'audiobook') return `${verb} audiobook ${byline}`;
+  return `${verb}${kind === 'episode' ? ' episode' : ''} ${name} — ${byline}`;
 }
 
 function formatCollectionPage<Item>(

@@ -6,8 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `spoti now`, `--watch`, and the interactive Player and Lyrics screens show a playing podcast episode or audiobook chapter, with its show or audiobook. Before, spoti reported that nothing was playing.
+- `spoti like` and `spoti unlike`, and `h` on Player and Lyrics, save or remove the playing podcast episode. For an audiobook chapter they save or remove the audiobook, because Spotify cannot save a single chapter.
+- Durations of an hour or more show hours, such as `1:16:20` instead of `76:20`.
+
+### Changed
+
+- spoti needs the Spotify permission to read playback positions. Run `spoti login` again when spoti asks.
+
 ### Fixed
 
+- `spoti seek +30` and `-10` work while a podcast or audiobook plays.
+- When Spotify blocks repeat or previous for a podcast or audiobook, spoti says why instead of "Restriction violated".
+- `spoti lyrics`, `spoti add`, and `a` on Player say that podcasts and audiobooks have no lyrics and cannot be added to playlists, instead of saying that nothing is playing.
 - After `n` or `p` on the Lyrics screen, the previous song's lyrics no longer come back before the new ones load. Spotify can report the old song for a moment after a skip, so spoti keeps "Loading the next song…" up and asks again every 2 seconds until the new song arrives, for at most 10 seconds.
 
 ## [1.17.0] - 2026-12-01

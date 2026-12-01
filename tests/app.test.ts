@@ -6,7 +6,7 @@ import type { CatalogService } from '../src/services/catalog.service.js';
 import type { DeviceService } from '../src/services/device.service.js';
 import type { LibraryService } from '../src/services/library.service.js';
 import type { LyricsService } from '../src/services/lyrics.service.js';
-import type { Album, Artist, Playlist, Track } from '../src/services/models.js';
+import type { Album, Artist, CurrentPlayback, Playlist, Track } from '../src/services/models.js';
 import type { PlayerService } from '../src/services/player.service.js';
 import type { PlaylistService } from '../src/services/playlist.service.js';
 import type { QueueService } from '../src/services/queue.service.js';
@@ -116,8 +116,8 @@ function dependencies() {
       getFollowedArtistsPage: vi.fn(),
       saveItem: vi.fn(),
       removeItem: vi.fn(),
-      likeCurrentTrack: vi.fn(),
-      unlikeCurrentTrack: vi.fn(),
+      saveCurrentItem: vi.fn(),
+      removeCurrentItem: vi.fn(),
     } as unknown as LibraryService,
     lyrics: {
       getLyrics: vi.fn(),
@@ -542,6 +542,7 @@ describe('CLI application', () => {
   it('prints compact playback and rejects combining it with watch mode', async () => {
     const deps = dependencies();
     vi.mocked(deps.player.getCurrentPlayback).mockResolvedValue({
+      kind: 'track',
       isPlaying: true,
       progressMs: 1_000,
       track,
@@ -558,6 +559,7 @@ describe('CLI application', () => {
   it('opens the current track in Spotify', async () => {
     const deps = dependencies();
     vi.mocked(deps.player.getCurrentPlayback).mockResolvedValue({
+      kind: 'track',
       isPlaying: true,
       progressMs: 1_000,
       track: { ...track, externalUrl: 'https://open.spotify.com/track/1' },
@@ -567,6 +569,58 @@ describe('CLI application', () => {
 
     expect(deps.openExternal).toHaveBeenCalledWith('https://open.spotify.com/track/1');
     expect(deps.messages).toContain('✓ Opened Numb in Spotify');
+  });
+
+  it('shows, opens, and saves a playing podcast episode, and refuses lyrics and playlists', async () => {
+    const episode = {
+      id: 'ep-1',
+      uri: 'spotify:episode:ep-1',
+      name: '727. Age of Extinction',
+      show: 'The Rest Is History',
+      showUri: 'spotify:show:show-1',
+      isAudiobookChapter: false,
+      durationMs: 4_580_117,
+    };
+    const playback: CurrentPlayback = { kind: 'episode', isPlaying: true, progressMs: 60_000, episode };
+    const deps = dependencies();
+    vi.mocked(deps.player.getCurrentPlayback).mockResolvedValue(playback);
+    vi.mocked(deps.library.saveCurrentItem).mockResolvedValue({ kind: 'episode', episode });
+    vi.mocked(deps.library.removeCurrentItem).mockResolvedValue({ kind: 'episode', episode });
+
+    await run(['now', '--short'], deps);
+    await run(['now'], deps);
+    await run(['open'], deps);
+    await run(['like'], deps);
+    await run(['unlike'], deps);
+
+    expect(deps.messages[0]).toBe('▶ The Rest Is History — 727. Age of Extinction');
+    expect(deps.messages[1]).toContain('▶ 727. Age of Extinction\nThe Rest Is History\n');
+    expect(deps.openExternal).toHaveBeenCalledWith('https://open.spotify.com/episode/ep-1');
+    expect(deps.messages).toContain('♥ Saved episode 727. Age of Extinction — The Rest Is History');
+    expect(deps.messages).toContain('♡ Removed episode 727. Age of Extinction — The Rest Is History');
+    await expect(run(['lyrics'], deps)).rejects.toThrow('Podcasts and audiobooks have no lyrics.');
+    await expect(run(['add', '1'], deps)).rejects.toThrow('spoti adds only songs to playlists');
+    expect(deps.lyrics.getLyrics).not.toHaveBeenCalled();
+  });
+
+  it('saves and removes the audiobook of a playing chapter', async () => {
+    const chapter = {
+      id: 'ch-1',
+      uri: 'spotify:episode:ch-1',
+      name: 'Introduction',
+      show: 'The Alaskans',
+      showUri: 'spotify:show:book-1',
+      isAudiobookChapter: true,
+      durationMs: 150_625,
+    };
+    const deps = dependencies();
+    vi.mocked(deps.library.saveCurrentItem).mockResolvedValue({ kind: 'episode', episode: chapter });
+    vi.mocked(deps.library.removeCurrentItem).mockResolvedValue({ kind: 'episode', episode: chapter });
+
+    await run(['like'], deps);
+    await run(['unlike'], deps);
+
+    expect(deps.messages).toEqual(['♥ Saved audiobook The Alaskans', '♡ Removed audiobook The Alaskans']);
   });
 
   it('launches the local Spotify app through the spotify URI handler', async () => {
@@ -603,6 +657,7 @@ describe('CLI application', () => {
   it('shows LRCLIB lyrics for the current track', async () => {
     const deps = dependencies();
     vi.mocked(deps.player.getCurrentPlayback).mockResolvedValue({
+      kind: 'track',
       isPlaying: true,
       progressMs: 1_000,
       track,
@@ -1022,6 +1077,7 @@ describe('CLI application', () => {
   it('does not send a redundant resume request when playback is already active', async () => {
     const deps = dependencies();
     vi.mocked(deps.player.getCurrentPlayback).mockResolvedValue({
+      kind: 'track',
       isPlaying: true,
       progressMs: 10_000,
       track,
@@ -1278,6 +1334,7 @@ describe('CLI application', () => {
   it('adds the current track to a selected playlist', async () => {
     const deps = dependencies();
     vi.mocked(deps.player.getCurrentPlayback).mockResolvedValue({
+      kind: 'track',
       isPlaying: true,
       progressMs: 1_000,
       track,
@@ -1293,6 +1350,7 @@ describe('CLI application', () => {
   it('continues paginated name lookup beyond the first 50 playlists', async () => {
     const deps = dependencies();
     vi.mocked(deps.player.getCurrentPlayback).mockResolvedValue({
+      kind: 'track',
       isPlaying: true,
       progressMs: 1_000,
       track,
@@ -1311,6 +1369,7 @@ describe('CLI application', () => {
   it('requires a playlist outside a TTY and supports interactive paginated selection', async () => {
     const deps = dependencies();
     vi.mocked(deps.player.getCurrentPlayback).mockResolvedValue({
+      kind: 'track',
       isPlaying: true,
       progressMs: 1_000,
       track,
@@ -1424,8 +1483,8 @@ describe('CLI application', () => {
       nextToken: null,
       total: 1,
     });
-    vi.mocked(deps.library.likeCurrentTrack).mockResolvedValue(track);
-    vi.mocked(deps.library.unlikeCurrentTrack).mockResolvedValue(track);
+    vi.mocked(deps.library.saveCurrentItem).mockResolvedValue({ kind: 'track', track });
+    vi.mocked(deps.library.removeCurrentItem).mockResolvedValue({ kind: 'track', track });
 
     await run(['liked'], deps);
     await run(['like'], deps);

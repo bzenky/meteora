@@ -11,6 +11,10 @@ export type TuiLyrics = Pick<LyricsService, 'getLyrics'>;
 export interface LyricsScreenProps {
   lyrics: TuiLyrics;
   track: Track | null;
+  /** Shown instead of lyrics when no track is playing, such as for a podcast episode. */
+  notice?: string;
+  /** Sanitized name line for what plays when `track` is null. */
+  heading?: string;
   progressMs: number;
   playbackStatus?: string;
   playbackAction?: string | null;
@@ -40,6 +44,8 @@ const TIMESTAMP = /^\[(\d{1,6}):(\d{1,2})(?:[.:](\d{1,3}))?\]/;
 export function LyricsScreen({
   lyrics,
   track,
+  notice,
+  heading,
   progressMs,
   playbackStatus,
   playbackAction,
@@ -154,12 +160,16 @@ export function LyricsScreen({
         <Text dimColor wrap="truncate-end">
           {safeText(track.name, 'Unknown track')} — {safeArtists(track.artists)}
         </Text>
+      ) : heading ? (
+        <Text dimColor wrap="truncate-end">{heading}</Text>
       ) : null}
       {playbackStatus ? <Text dimColor wrap="truncate-end">{playbackStatus}</Text> : null}
       {playbackAction ? <Text color="yellow" wrap="truncate-end">{playbackAction}</Text> : null}
       {playbackError ? <Text color="red" wrap="truncate-end">{playbackError}</Text> : null}
       <Box marginTop={1} flexDirection="column" minHeight={0} overflow="hidden">
-        {!track ? (
+        {!track && notice ? (
+          <Text dimColor>{notice}</Text>
+        ) : !track ? (
           <Text dimColor>
             Nothing is currently playing. Start playback in Spotify, then press Ctrl+R to refresh.
           </Text>

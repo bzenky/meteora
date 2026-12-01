@@ -1,5 +1,6 @@
 import type {
   SpotifyAlbum,
+  SpotifyEpisode,
   SpotifyFullArtist,
   SpotifyPlaybackItem,
   SpotifyPlaylist,
@@ -12,6 +13,8 @@ import type {
   Album,
   AlbumDetail,
   Artist,
+  Episode,
+  NowPlaying,
   Playlist,
   Track,
 } from './models.js';
@@ -32,6 +35,42 @@ export function mapSimplifiedTrack(
 
 export function mapPlaybackItem(item: SpotifyPlaybackItem | null): Track | null {
   return isFullSpotifyTrack(item) ? mapTrack(item) : null;
+}
+
+export function mapNowPlaying(item: SpotifyPlaybackItem | null): NowPlaying | null {
+  if (item?.type === 'episode') {
+    const episode = mapEpisode(item as SpotifyEpisode);
+    return episode ? { kind: 'episode', episode } : null;
+  }
+  const track = mapPlaybackItem(item);
+  return track ? { kind: 'track', track } : null;
+}
+
+function mapEpisode(episode: SpotifyEpisode): Episode | null {
+  const { id, uri, name, duration_ms: durationMs, show } = episode;
+  if (
+    typeof id !== 'string' || !id ||
+    typeof uri !== 'string' || !uri.startsWith('spotify:episode:') ||
+    typeof name !== 'string' ||
+    typeof durationMs !== 'number'
+  ) {
+    return null;
+  }
+  const imageUrl = episode.images?.[0]?.url ?? show?.images?.[0]?.url;
+  const externalUrl = episode.external_urls?.spotify;
+  const showUri = typeof show?.uri === 'string' && show.uri.startsWith('spotify:show:') ? show.uri : undefined;
+  return {
+    id,
+    uri,
+    name,
+    show: typeof show?.name === 'string' ? show.name : '',
+    ...(showUri ? { showUri } : {}),
+    // Observed 2026-12: a podcast reports its episode count; an audiobook reports null.
+    isAudiobookChapter: show?.total_episodes === null,
+    durationMs,
+    ...(imageUrl ? { imageUrl } : {}),
+    ...(externalUrl ? { externalUrl } : {}),
+  };
 }
 
 export function mapAlbum(album: SpotifySimplifiedAlbum): Album | null {

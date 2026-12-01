@@ -3,7 +3,7 @@ import type { SpotifyPlaybackState } from '../spotify/types.js';
 import type { ConfigStore } from '../storage/config.js';
 import { AppError, NoActiveDeviceError } from '../utils/errors.js';
 import type { DeviceService } from './device.service.js';
-import { mapPlaybackItem } from './mappers.js';
+import { mapNowPlaying } from './mappers.js';
 import type { CurrentPlayback, RepeatMode } from './models.js';
 
 export class PlayerService {
@@ -14,16 +14,12 @@ export class PlayerService {
   ) {}
 
   async getCurrentPlayback(signal?: AbortSignal): Promise<CurrentPlayback | null> {
-    const playback =
-      signal === undefined
-        ? await this.spotify.get<SpotifyPlaybackState | undefined>('/me/player')
-        : await this.spotify.get<SpotifyPlaybackState | undefined>('/me/player', { signal });
-    if (!playback?.item) return null;
-    const track = mapPlaybackItem(playback.item);
-    if (!track) return null;
+    const playback = await readPlayerState(this.spotify, signal);
+    const nowPlaying = mapNowPlaying(playback?.item ?? null);
+    if (!playback || !nowPlaying) return null;
     return {
+      ...nowPlaying,
       isPlaying: playback.is_playing,
-      track,
       progressMs: playback.progress_ms ?? 0,
       deviceName: playback.device.name,
       shuffleState: playback.shuffle_state,
@@ -59,7 +55,7 @@ export class PlayerService {
   }
 
   async getShuffleState(): Promise<boolean> {
-    const playback = await this.spotify.get<SpotifyPlaybackState | undefined>('/me/player');
+    const playback = await readPlayerState(this.spotify);
     if (!playback) throw new NoActiveDeviceError();
     if (typeof playback.shuffle_state !== 'boolean') {
       throw new AppError('Spotify did not return the current shuffle state. Try again.');
@@ -74,7 +70,7 @@ export class PlayerService {
   }
 
   async getRepeatState(): Promise<RepeatMode> {
-    const playback = await this.spotify.get<SpotifyPlaybackState | undefined>('/me/player');
+    const playback = await readPlayerState(this.spotify);
     if (!playback) throw new NoActiveDeviceError();
     if (!isRepeatMode(playback.repeat_state)) {
       throw new AppError('Spotify did not return a valid repeat state. Try again.');
@@ -105,7 +101,7 @@ export class PlayerService {
   }
 
   async getVolume(): Promise<number> {
-    const playback = await this.spotify.get<SpotifyPlaybackState | undefined>('/me/player');
+    const playback = await readPlayerState(this.spotify);
     if (!playback) throw new NoActiveDeviceError();
     if (!playback.device.supports_volume || playback.device.volume_percent === null) {
       throw new AppError('The active Spotify device does not support volume control.');
@@ -134,7 +130,7 @@ export class PlayerService {
   }
 
   async changePosition(deltaMs: number): Promise<number> {
-    const playback = await this.spotify.get<SpotifyPlaybackState | undefined>('/me/player');
+    const playback = await readPlayerState(this.spotify);
     if (!playback?.item) {
       throw new AppError('Nothing is currently playing, so there is no position to seek.');
     }
@@ -199,6 +195,20 @@ export class PlayerService {
       query: { ...options?.query, device_id: device.id },
     });
   }
+}
+
+/**
+ * Reads /me/player. Without additional_types=episode, Spotify reports no item
+ * while a podcast episode or audiobook chapter plays.
+ */
+export function readPlayerState(
+  spotify: SpotifyApi,
+  signal?: AbortSignal,
+): Promise<SpotifyPlaybackState | undefined> {
+  return spotify.get<SpotifyPlaybackState | undefined>('/me/player', {
+    query: { additional_types: 'episode' },
+    ...(signal === undefined ? {} : { signal }),
+  });
 }
 
 function findPreferredDevice(

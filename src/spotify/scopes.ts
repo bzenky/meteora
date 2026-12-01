@@ -14,4 +14,5 @@ export const SPOTIFY_SCOPES = [
   'user-top-read',
   'user-follow-read',
   'user-follow-modify',
+  'user-read-playback-position',
 ] as const;

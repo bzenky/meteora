@@ -15,6 +15,7 @@ import {
   UPDATE_CHECK_INTERVAL_MS,
   UpdateService,
 } from './services/update.service.js';
+import { savableItem } from './services/models.js';
 import { FileConfigStore } from './storage/config.js';
 import { FileUpdateCacheStore, type UpdateCache } from './storage/update-cache.js';
 import {
@@ -66,8 +67,8 @@ const dependencies: AppDependencies = {
     // Loading the TUI takes ~400 ms, so ask Spotify for playback and its liked status meanwhile.
     const firstPlayback = player.getCurrentPlayback();
     const firstSaved = firstPlayback.then((playback) => {
-      const uri = playback?.track.uri;
-      return uri?.startsWith('spotify:track:') ? { uri, saved: library.isSaved(uri) } : null;
+      const uri = playback ? savableItem(playback)?.uri : undefined;
+      return uri ? { uri, saved: library.isSaved(uri) } : null;
     });
     firstSaved.then((first) => first?.saved).catch(() => undefined);
     // Loading the TUI blocks the event loop, so let the playback request go out first.

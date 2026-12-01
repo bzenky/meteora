@@ -5,6 +5,8 @@ import { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { CurrentPlayback } from '../src/services/models.js';
+
+type TrackPlayback = Extract<CurrentPlayback, { kind: 'track' }>;
 import { TuiApp, type TuiPlayer } from '../src/tui/app.js';
 import { DevelopmentQuotaExceededError } from '../src/utils/errors.js';
 import type { TuiSearch } from '../src/tui/search-screen.js';
@@ -28,7 +30,8 @@ vi.mock('ink-picture', async (importOriginal) => {
   };
 });
 
-const playback: CurrentPlayback = {
+const playback: TrackPlayback = {
+  kind: 'track',
   isPlaying: true,
   progressMs: 74_000,
   deviceName: 'Notebook',
@@ -315,7 +318,7 @@ describe('TuiApp', () => {
     try {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Nothing is currently playing'));
       view.stdin.write('h');
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('No playable track is currently selected'));
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Nothing is currently playing.'));
       expect(props.library.isSaved).not.toHaveBeenCalled();
       expect(props.library.saveItem).not.toHaveBeenCalled();
       expect(props.library.removeItem).not.toHaveBeenCalled();
@@ -521,6 +524,81 @@ describe('TuiApp', () => {
       }
     },
   );
+
+  it('plays, saves, and explains a podcast episode on Player and Lyrics', async () => {
+    const episodePlayback: CurrentPlayback = {
+      kind: 'episode',
+      isPlaying: true,
+      progressMs: 60_000,
+      deviceName: 'Notebook',
+      episode: {
+        id: 'ep-1',
+        uri: 'spotify:episode:ep-1',
+        name: '727. Age of Extinction',
+        show: 'The Rest Is History',
+        showUri: 'spotify:show:show-1',
+        isAudiobookChapter: false,
+        durationMs: 4_580_117,
+      },
+    };
+    const props = createTuiProps(createPlayer(), createSearch());
+    vi.mocked(props.player.getCurrentPlayback).mockResolvedValue(episodePlayback);
+    props.library.isSaved.mockResolvedValue(false);
+    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
+    try {
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('♡ Not saved'));
+      const frame = view.lastFrame() ?? '';
+      expect(frame).toContain('727. Age of Extinction');
+      expect(frame).toContain('The Rest Is History');
+      expect(frame).toContain('1:00 ──────────────────────── 1:16:20');
+      expect(frame).toContain('[h] Save');
+      expect(props.library.isSaved).toHaveBeenCalledWith('spotify:episode:ep-1', expect.any(AbortSignal));
+
+      view.stdin.write('h');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Saved'));
+      expect(props.library.saveItem).toHaveBeenCalledWith('spotify:episode:ep-1');
+
+      view.stdin.write('a');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('spoti adds only songs to playlists'));
+
+      view.stdin.write('y');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Podcasts and audiobooks have no lyrics.'));
+      expect(view.lastFrame()).toContain('727. Age of Extinction — The Rest Is History');
+      expect(props.lyrics.getLyrics).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('saves the audiobook, not the chapter, while a chapter plays', async () => {
+    const props = createTuiProps(createPlayer(), createSearch());
+    vi.mocked(props.player.getCurrentPlayback).mockResolvedValue({
+      kind: 'episode',
+      isPlaying: true,
+      progressMs: 6_000,
+      episode: {
+        id: 'ch-1',
+        uri: 'spotify:episode:ch-1',
+        name: 'Introduction',
+        show: 'The Alaskans',
+        showUri: 'spotify:show:book-1',
+        isAudiobookChapter: true,
+        durationMs: 150_625,
+      },
+    });
+    props.library.isSaved.mockResolvedValue(false);
+    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
+    try {
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('♡ Audiobook not saved'));
+      expect(view.lastFrame()).toContain('[h] Save');
+      view.stdin.write('h');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Audiobook saved'));
+      expect(props.library.isSaved).toHaveBeenCalledWith('spotify:show:book-1', expect.any(AbortSignal));
+      expect(props.library.saveItem).toHaveBeenCalledExactlyOnceWith('spotify:show:book-1');
+    } finally {
+      view.unmount();
+    }
+  });
 
   it('renders the current playback and keyboard help', async () => {
     const player = createPlayer();

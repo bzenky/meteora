@@ -2,8 +2,16 @@ import { Box, Text, useApp, useInput, useWindowSize } from 'ink';
 import Image, { useTerminalInfo, type ImageProtocolName } from 'ink-picture';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { CurrentPlayback, Track } from '../services/models.js';
-import type { LibraryService } from '../services/library.service.js';
+import { EPISODE_LYRICS_MESSAGE } from '../services/lyrics.service.js';
+import {
+  nowPlayingItem,
+  savableItem,
+  type CurrentPlayback,
+  type SavableKind,
+  type Track,
+} from '../services/models.js';
+import { describeNowPlaying } from '../ui/output.js';
+import type { LibraryItemKind, LibraryService } from '../services/library.service.js';
 import type { PlayerService } from '../services/player.service.js';
 import type { ConfigStore } from '../storage/config.js';
 import { DevelopmentQuotaExceededError } from '../utils/errors.js';
@@ -169,16 +177,19 @@ export function TuiApp({
   }, [player]);
 
   const playbackPollingActive = activeScreen === 'player' || activeScreen === 'lyrics';
-  const trackUri = playback?.track.uri;
-  const canLikeTrack = Boolean(trackUri?.startsWith('spotify:track:'));
+  const playingItem = playback ? nowPlayingItem(playback) : null;
+  const savable = playback ? savableItem(playback) : null;
+  const trackUri = savable?.uri;
+  const canLikeTrack = Boolean(trackUri);
+  const savedWords = SAVED_WORDS[savable?.kind ?? 'track'];
   const currentSavedTrack = savedTrack?.uri === trackUri ? savedTrack : null;
   const likeStatus = !canLikeTrack ? null
-    : currentSavedTrack?.liked === true ? '♥ Liked'
-      : currentSavedTrack?.liked === false ? '♡ Not liked'
-        : currentSavedTrack?.error ? 'Like status unavailable' : 'Checking liked status…';
+    : currentSavedTrack?.liked === true ? `♥ ${savedWords.saved}`
+      : currentSavedTrack?.liked === false ? `♡ ${savedWords.notSaved}`
+        : currentSavedTrack?.error ? savedWords.unavailable : savedWords.checking;
   const playbackError = error ?? currentSavedTrack?.error ?? null;
-  const likeHint = currentSavedTrack?.liked === true ? 'Unlike'
-    : currentSavedTrack?.liked === false ? 'Like' : '♥';
+  const likeHint = currentSavedTrack?.liked === true ? savedWords.remove
+    : currentSavedTrack?.liked === false ? savedWords.save : '♥';
 
   useEffect(() => {
     if (!playbackPollingActive || !canLikeTrack || !trackUri) return;
@@ -308,8 +319,8 @@ export function TuiApp({
 
     if (input === 'h') {
       if (actionInProgress.current) return;
-      if (!canLikeTrack || !trackUri) {
-        setError('No playable track is currently selected.');
+      if (!playback || !savable || !trackUri) {
+        setError(playback ? 'Spotify cannot save what is playing.' : 'Nothing is currently playing.');
         return;
       }
       if (currentSavedTrack?.liked === null || !currentSavedTrack) {
@@ -317,13 +328,14 @@ export function TuiApp({
         return;
       }
       const liked = !currentSavedTrack.liked;
-      void runPlayerAction(liked ? 'Liking track…' : 'Unliking track…', async () => {
+      const cacheKey = LIBRARY_CACHE_KEYS[SAVED_LIBRARY_KINDS[savable.kind]];
+      void runPlayerAction(liked ? savedWords.saving : savedWords.removing, async () => {
         await (liked ? library.saveItem(trackUri) : library.removeItem(trackUri));
         // A status read started while navigating must not overwrite this completed save.
         if (savedRequest.current?.uri === trackUri) savedRequest.current.controller.abort();
         setSavedTrack((current) => current?.uri === trackUri
           ? { uri: trackUri, liked, error: null } : current);
-        libraryCache.current.delete(LIBRARY_CACHE_KEYS.track);
+        libraryCache.current.delete(cacheKey);
       });
       return;
     }
@@ -333,6 +345,8 @@ export function TuiApp({
       setConfirmation(null);
       if (!playback) {
         setError('Nothing is currently playing to add.');
+      } else if (playback.kind === 'episode') {
+        setError('A podcast or audiobook is playing. spoti adds only songs to playlists.');
       } else {
         setPlaylistPickerTrack(playback.track);
         setPlaylistPickerReturnScreen('player');
@@ -372,7 +386,7 @@ export function TuiApp({
       );
     }
     if (key.rightArrow) {
-      const target = Math.min(playback?.track.durationMs ?? 0, progressMs + 10_000);
+      const target = Math.min(playingItem?.durationMs ?? 0, progressMs + 10_000);
       void runPlayerAction(
         'Seeking forward…',
         () => player.seek(target),
@@ -429,7 +443,8 @@ export function TuiApp({
 
   const progressMs = getDisplayedProgress(playback, observedAt, clock);
   const trackEnded = Boolean(
-    playback?.isPlaying && playback.track.durationMs > 0 && progressMs >= playback.track.durationMs,
+    playback?.isPlaying && playingItem && playingItem.durationMs > 0
+      && progressMs >= playingItem.durationMs,
   );
   const trackChanging = trackEnded || trackChange !== null;
   const waitingForTrack = trackChange !== null;
@@ -443,7 +458,7 @@ export function TuiApp({
   // The change is over once Spotify reports, after it began, another song, a restart, or no playback.
   useEffect(() => {
     if (!trackChange || observedAt <= trackChange.startedAt) return;
-    if (!playback?.isPlaying || playback.track.uri !== trackChange.fromUri
+    if (!playback?.isPlaying || nowPlayingItem(playback).uri !== trackChange.fromUri
       || playback.progressMs < TRACK_RESTART_MS) {
       setTrackChange(null);
     }
@@ -545,10 +560,11 @@ export function TuiApp({
         ) : activeScreen === 'lyrics' ? (
           <LyricsScreen
             lyrics={lyrics}
-            track={playback?.track ?? null}
+            track={playback?.kind === 'track' ? playback.track : null}
+            {...(playback?.kind === 'episode' ? episodeLyricsProps(playback) : {})}
             progressMs={progressMs}
             playbackStatus={playback
-              ? `${likeStatus ? `${likeStatus} · ` : ''}${playback.isPlaying ? 'Playing' : 'Paused'} · ${formatDuration(progressMs)} / ${formatDuration(playback.track.durationMs)} · Volume: ${playback.volumePercent ?? 'Unavailable'}${playback.volumePercent === undefined ? '' : '%'} · Shuffle: ${playback.shuffleState ? 'On' : 'Off'} · Repeat: ${formatRepeatMode(playback.repeatMode)}`
+              ? `${likeStatus ? `${likeStatus} · ` : ''}${playback.isPlaying ? 'Playing' : 'Paused'} · ${formatDuration(progressMs)} / ${formatDuration(nowPlayingItem(playback).durationMs)} · Volume: ${playback.volumePercent ?? 'Unavailable'}${playback.volumePercent === undefined ? '' : '%'} · Shuffle: ${playback.shuffleState ? 'On' : 'Off'} · Repeat: ${formatRepeatMode(playback.repeatMode)}`
               : 'Playback unavailable. Press Ctrl+R to refresh.'}
             playbackAction={action}
             playbackError={playbackError}
@@ -656,16 +672,17 @@ function PlaybackView({
   imageProtocol?: ImageProtocolName;
 }) {
   const status = playback.isPlaying ? '▶' : '⏸';
-  const artists = playback.track.artists.map(sanitizeOneLineText).join(', ');
+  const { name, details, durationMs } = describeNowPlaying(playback);
+  const { imageUrl } = nowPlayingItem(playback);
   return (
     <Box flexDirection="column">
-      {imageProtocol && playback.track.imageUrl && !compact ? (
+      {imageProtocol && imageUrl && !compact ? (
         <Box flexDirection="row" columnGap={2}>
           <Box flexDirection="column" aria-label="Album artwork">
             <Image
               // Resizing can clear terminal graphics without invalidating the loaded image.
               key={artworkViewport}
-              src={playback.track.imageUrl}
+              src={imageUrl}
               width={18}
               height={artworkHeight}
               objectFit="contain"
@@ -680,11 +697,10 @@ function PlaybackView({
               compact={compact}
               likeStatus={likeStatus}
               isPlaying={playback.isPlaying}
-              trackName={playback.track.name}
-              artists={artists}
-              album={playback.track.album}
+              name={name}
+              details={details}
               progressMs={progressMs}
-              durationMs={playback.track.durationMs}
+              durationMs={durationMs}
               contentWidth={Math.max(20, contentWidth - 20)}
             />
           </Box>
@@ -695,11 +711,10 @@ function PlaybackView({
           compact={compact}
           likeStatus={likeStatus}
           isPlaying={playback.isPlaying}
-          trackName={playback.track.name}
-          artists={artists}
-          album={playback.track.album}
+          name={name}
+          details={details}
           progressMs={progressMs}
-          durationMs={playback.track.durationMs}
+          durationMs={durationMs}
           contentWidth={contentWidth}
         />
       )}
@@ -726,9 +741,8 @@ function PlaybackDetails({
   compact,
   likeStatus,
   isPlaying,
-  trackName,
-  artists,
-  album,
+  name,
+  details,
   progressMs,
   durationMs,
   contentWidth,
@@ -737,9 +751,10 @@ function PlaybackDetails({
   compact: boolean;
   likeStatus: string | null;
   isPlaying: boolean;
-  trackName: string;
-  artists: string;
-  album: string;
+  /** Already sanitized. */
+  name: string;
+  /** Already sanitized. */
+  details: string;
   progressMs: number;
   durationMs: number;
   contentWidth: number;
@@ -748,15 +763,15 @@ function PlaybackDetails({
     <Box flexDirection="column">
       <Text wrap="truncate-end">
         <Text color={isPlaying ? 'green' : 'yellow'}>{status}</Text>{' '}
-        <Text bold>{sanitizeOneLineText(trackName)}</Text>
+        <Text bold>{name}</Text>
       </Text>
       <Text dimColor wrap="truncate-end">
-        {artists} · {sanitizeOneLineText(album)}
+        {details}
       </Text>
       <Box flexDirection="column" marginTop={compact ? 0 : 1}>
         <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth)}</Text>
         {likeStatus ? (
-          <Text wrap="truncate-end" {...(likeStatus === '♥ Liked' ? { color: 'green' as const } : { dimColor: true })}>
+          <Text wrap="truncate-end" {...(likeStatus.startsWith('♥') ? { color: 'green' as const } : { dimColor: true })}>
             {likeStatus}
           </Text>
         ) : null}
@@ -772,12 +787,47 @@ function getImageProtocol(terminalInfo: ReturnType<typeof useTerminalInfo>): Ima
   return undefined;
 }
 
+const SAVED_WORDS = {
+  track: {
+    saved: 'Liked', notSaved: 'Not liked', save: 'Like', remove: 'Unlike',
+    saving: 'Liking track…', removing: 'Unliking track…',
+    checking: 'Checking liked status…', unavailable: 'Like status unavailable',
+  },
+  episode: {
+    saved: 'Saved', notSaved: 'Not saved', save: 'Save', remove: 'Remove',
+    saving: 'Saving episode…', removing: 'Removing episode…',
+    checking: 'Checking saved status…', unavailable: 'Saved status unavailable',
+  },
+  audiobook: {
+    saved: 'Audiobook saved', notSaved: 'Audiobook not saved', save: 'Save', remove: 'Remove',
+    saving: 'Saving audiobook…', removing: 'Removing audiobook…',
+    checking: 'Checking saved status…', unavailable: 'Saved status unavailable',
+  },
+} as const satisfies Record<SavableKind, Record<string, string>>;
+
+const SAVED_LIBRARY_KINDS = {
+  track: 'track',
+  episode: 'episode',
+  audiobook: 'show',
+} as const satisfies Record<SavableKind, LibraryItemKind>;
+
+function episodeLyricsProps(playback: CurrentPlayback): { notice: string; heading: string } {
+  const { name, byline } = describeNowPlaying(playback);
+  return { notice: EPISODE_LYRICS_MESSAGE, heading: `${name} — ${byline}` };
+}
+
 function preserveTrackReference(
   previous: CurrentPlayback | null,
   current: CurrentPlayback | null,
 ): CurrentPlayback | null {
-  if (!previous || !current || previous.track.uri !== current.track.uri) return current;
-  return { ...current, track: previous.track };
+  if (previous?.kind === 'track' && current?.kind === 'track' && previous.track.uri === current.track.uri) {
+    return { ...current, track: previous.track };
+  }
+  if (previous?.kind === 'episode' && current?.kind === 'episode'
+    && previous.episode.uri === current.episode.uri) {
+    return { ...current, episode: previous.episode };
+  }
+  return current;
 }
 
 function getDisplayedProgress(
@@ -787,7 +837,7 @@ function getDisplayedProgress(
 ): number {
   if (!playback) return 0;
   const elapsed = playback.isPlaying ? Math.max(0, clock - observedAt) : 0;
-  return Math.min(playback.track.durationMs, playback.progressMs + elapsed);
+  return Math.min(nowPlayingItem(playback).durationMs, playback.progressMs + elapsed);
 }
 
 function formatPlaybackProgress(progressMs: number, durationMs: number, contentWidth: number): string {

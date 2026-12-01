@@ -16,15 +16,49 @@ export interface Track {
   externalUrl?: string;
 }
 
-export interface CurrentPlayback {
+/** A podcast episode or an audiobook chapter. Spotify reports both as episodes. */
+export interface Episode {
+  id: string;
+  uri: string;
+  name: string;
+  /** The podcast or audiobook the episode belongs to. */
+  show: string;
+  showUri?: string;
+  isAudiobookChapter: boolean;
+  imageUrl?: string;
+  durationMs: number;
+  externalUrl?: string;
+}
+
+export type NowPlaying =
+  | { kind: 'track'; track: Track }
+  | { kind: 'episode'; episode: Episode };
+
+export function nowPlayingItem(nowPlaying: NowPlaying): Track | Episode {
+  return nowPlaying.kind === 'track' ? nowPlaying.track : nowPlaying.episode;
+}
+
+export type SavableKind = 'track' | 'episode' | 'audiobook';
+
+/**
+ * What liking or saving the current item changes in the library. Spotify cannot
+ * save one audiobook chapter, so a chapter saves its audiobook.
+ */
+export function savableItem(nowPlaying: NowPlaying): { kind: SavableKind; uri: string } | null {
+  if (nowPlaying.kind === 'track') return { kind: 'track', uri: nowPlaying.track.uri };
+  const { episode } = nowPlaying;
+  if (!episode.isAudiobookChapter) return { kind: 'episode', uri: episode.uri };
+  return episode.showUri ? { kind: 'audiobook', uri: episode.showUri } : null;
+}
+
+export type CurrentPlayback = NowPlaying & {
   isPlaying: boolean;
-  track: Track;
   progressMs: number;
   deviceName?: string;
   volumePercent?: number;
   shuffleState?: boolean;
   repeatMode?: RepeatMode;
-}
+};
 
 export interface Album {
   id: string;

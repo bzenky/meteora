@@ -6,6 +6,7 @@ import type {
   AlbumDetail,
   Artist,
   CurrentPlayback,
+  NowPlaying,
   Playlist,
   PlaylistDetail,
   RecentlyPlayedTrack,
@@ -77,10 +78,39 @@ export function createOutputStyles(
 }
 
 
+/** Sanitized display text for what is playing: a track or a podcast/audiobook episode. */
+export function describeNowPlaying(nowPlaying: NowPlaying): {
+  name: string;
+  /** The artists of a track, or the show or audiobook of an episode. */
+  byline: string;
+  /** The byline, plus the album for a track. */
+  details: string;
+  durationMs: number;
+} {
+  if (nowPlaying.kind === 'episode') {
+    const { episode } = nowPlaying;
+    const show = sanitizeOneLineText(episode.show);
+    return {
+      name: sanitizeOneLineText(episode.name),
+      byline: show,
+      details: show,
+      durationMs: episode.durationMs,
+    };
+  }
+  const { track } = nowPlaying;
+  const artists = track.artists.map(sanitizeOneLineText).join(', ');
+  return {
+    name: sanitizeOneLineText(track.name),
+    byline: artists,
+    details: `${artists} · ${sanitizeOneLineText(track.album)}`,
+    durationMs: track.durationMs,
+  };
+}
+
 export function formatPlaybackShort(playback: CurrentPlayback): string {
   const indicator = playback.isPlaying ? '▶' : '⏸';
-  const artists = playback.track.artists.map(sanitizeOneLineText).join(', ');
-  return `${indicator} ${artists} — ${sanitizeOneLineText(playback.track.name)}`;
+  const { name, byline } = describeNowPlaying(playback);
+  return `${indicator} ${byline} — ${name}`;
 }
 
 export function formatPlayback(
@@ -88,13 +118,13 @@ export function formatPlayback(
   styles: OutputStyles = plainOutputStyles,
 ): string {
   const indicator = playback.isPlaying ? '▶' : '⏸';
-  const artists = playback.track.artists.map(sanitizeOneLineText).join(', ');
-  const duration = Math.max(0, playback.track.durationMs);
+  const { name, details, durationMs } = describeNowPlaying(playback);
+  const duration = Math.max(0, durationMs);
   const progress = Math.min(Math.max(0, playback.progressMs), duration);
   const progressLine = `${formatDuration(progress)} ${createProgressBar(progress, duration)} ${formatDuration(duration)}`;
   return [
-    `${indicator} ${styles.name(sanitizeOneLineText(playback.track.name))}`,
-    styles.metadata(`${artists} · ${sanitizeOneLineText(playback.track.album)}`),
+    `${indicator} ${styles.name(name)}`,
+    styles.metadata(details),
     '',
     styles.progress(progressLine),
   ].join('\n');

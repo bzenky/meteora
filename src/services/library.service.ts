@@ -4,14 +4,22 @@ import { sanitizeOneLineText } from '../utils/text.js';
 import type {
   SpotifyFollowedArtistsResponse,
   SpotifyPaging,
-  SpotifyPlaybackState,
   SpotifySavedAlbum,
   SpotifySavedTrack,
   SpotifyFullArtist,
   SpotifyTrack,
 } from '../spotify/types.js';
-import { mapAlbum, mapArtist, mapPlaybackItem, mapTrack, normalizeLimit } from './mappers.js';
-import type { Artist, SavedAlbum, SavedTrack, TopItemsRange, Track } from './models.js';
+import { mapAlbum, mapArtist, mapNowPlaying, mapTrack, normalizeLimit } from './mappers.js';
+import {
+  savableItem,
+  type Artist,
+  type NowPlaying,
+  type SavedAlbum,
+  type SavedTrack,
+  type TopItemsRange,
+  type Track,
+} from './models.js';
+import { readPlayerState } from './player.service.js';
 import {
   nextArtistCursorToken,
   nextOffsetToken,
@@ -22,16 +30,18 @@ import {
 
 const DEFAULT_LIBRARY_LIMIT = 20;
 
-export type LibraryItemKind = 'track' | 'album' | 'artist' | 'playlist';
+export type LibraryItemKind = 'track' | 'episode' | 'show' | 'album' | 'artist' | 'playlist';
 
 export const LIBRARY_ITEM_WORDS: Record<LibraryItemKind, { saved: string; removed: string }> = {
   track: { saved: 'Liked', removed: 'Unliked' },
+  episode: { saved: 'Saved', removed: 'Removed' },
+  show: { saved: 'Saved', removed: 'Removed' },
   album: { saved: 'Saved', removed: 'Removed' },
   artist: { saved: 'Followed', removed: 'Unfollowed' },
   playlist: { saved: 'Followed', removed: 'Unfollowed' },
 };
 
-const LIBRARY_ITEM_URI = /^spotify:(track|album|artist|playlist):[^:\s]+$/;
+const LIBRARY_ITEM_URI = /^spotify:(track|episode|show|album|artist|playlist):[^:\s]+$/;
 
 export function libraryItemKind(uri: string): LibraryItemKind | null {
   const match = LIBRARY_ITEM_URI.exec(uri.trim());
@@ -175,29 +185,32 @@ export class LibraryService {
     return saved;
   }
 
-  async likeCurrentTrack(): Promise<Track | null> {
-    return this.changeCurrentTrackSavedState('put');
+  /** Likes the current track, or saves the current episode or audiobook. */
+  async saveCurrentItem(): Promise<NowPlaying | null> {
+    return this.changeCurrentItemSavedState('put');
   }
 
-  async unlikeCurrentTrack(): Promise<Track | null> {
-    return this.changeCurrentTrackSavedState('delete');
+  /** Unlikes the current track, or removes the current episode or audiobook. */
+  async removeCurrentItem(): Promise<NowPlaying | null> {
+    return this.changeCurrentItemSavedState('delete');
   }
 
-  private async changeCurrentTrackSavedState(
+  private async changeCurrentItemSavedState(
     method: 'put' | 'delete',
-  ): Promise<Track | null> {
-    const playback = await this.spotify.get<SpotifyPlaybackState | undefined>('/me/player');
-    const track = mapPlaybackItem(playback?.item ?? null);
-    if (!track) return null;
-    await (method === 'put' ? this.saveItem(track.uri) : this.removeItem(track.uri));
-    return track;
+  ): Promise<NowPlaying | null> {
+    const playback = await readPlayerState(this.spotify);
+    const nowPlaying = mapNowPlaying(playback?.item ?? null);
+    const target = nowPlaying ? savableItem(nowPlaying) : null;
+    if (!nowPlaying || !target) return null;
+    await (method === 'put' ? this.saveItem(target.uri) : this.removeItem(target.uri));
+    return nowPlaying;
   }
 }
 
 function requireLibraryUri(uri: string): string {
   if (libraryItemKind(uri) === null) {
     throw new AppError(
-      `Cannot save or follow "${sanitizeOneLineText(uri)}". Only tracks, albums, artists, and playlists can be added to your library.`,
+      `Cannot save or follow "${sanitizeOneLineText(uri)}". Only tracks, episodes, podcasts, audiobooks, albums, artists, and playlists can be added to your library.`,
     );
   }
   return uri.trim();

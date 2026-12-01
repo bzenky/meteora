@@ -72,6 +72,7 @@ const playlist: PlaylistDetail = {
 };
 
 const playback: CurrentPlayback = {
+  kind: 'track',
   isPlaying: true,
   track,
   progressMs: 61_000,
@@ -229,6 +230,27 @@ describe('plain output compatibility', () => {
         '',
         '1:01 ━━━━━━────────────────── 4:00',
       ].join('\n'),
+    );
+  });
+
+  it('formats a playing episode with its show and strips control characters', () => {
+    const episodePlayback: CurrentPlayback = {
+      kind: 'episode',
+      isPlaying: false,
+      progressMs: 61_000,
+      episode: {
+        id: 'ep-1',
+        uri: 'spotify:episode:ep-1',
+        name: 'Part 1\u001b[2J',
+        show: 'History\nShow',
+        isAudiobookChapter: false,
+        durationMs: 240_000,
+      },
+    };
+
+    expect(formatPlaybackShort(episodePlayback)).toBe('⏸ History Show — Part 1');
+    expect(formatPlayback(episodePlayback)).toBe(
+      ['⏸ Part 1', 'History Show', '', '1:01 ━━━━━━────────────────── 4:00'].join('\n'),
     );
   });
 });

@@ -4,6 +4,8 @@ import { isIntegerInRange, isRecord } from '../utils/validate.js';
 import { VERSION } from '../version.js';
 import type { Track } from './models.js';
 
+export const EPISODE_LYRICS_MESSAGE = 'Podcasts and audiobooks have no lyrics.';
+
 const LRCLIB_BASE_URL = 'https://lrclib.net';
 const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_RETRIES = 2;

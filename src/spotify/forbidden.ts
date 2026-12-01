@@ -31,6 +31,18 @@ const FORBIDDEN_RULES: readonly ForbiddenRule[] = [
     toError: () => new PremiumRequiredError(),
   },
   {
+    matches: (message, path) => path === '/me/player/repeat' && /restriction violated/i.test(message),
+    toError: () =>
+      new AppError(
+        'Spotify does not allow this repeat mode for what is playing. Podcasts and audiobooks cannot repeat one episode, or repeat a whole show.',
+      ),
+  },
+  {
+    matches: (message, path) => path === '/me/player/previous' && /restriction violated/i.test(message),
+    toError: () =>
+      new AppError('Spotify does not allow going back from what is playing, such as the first episode of a podcast or a single episode.'),
+  },
+  {
     matches: (_message, path) => /^\/playlists\/[^/]+\/items$/.test(path),
     toError: (message) =>
       new SpotifyApiError(
