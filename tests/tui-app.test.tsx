@@ -803,7 +803,8 @@ describe('TuiApp', () => {
 
     await vi.waitFor(() => expect(view.lastFrame()).toContain('Loading the next song…'), { timeout: 3_000 });
     expect(view.lastFrame()).not.toContain('First track lyrics');
-    expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2);
+    // The refresh starts in an effect after the loading frame, and well before the 60 s poll.
+    await vi.waitFor(() => expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2));
 
     releaseNext?.();
     await vi.waitFor(() => expect(view.lastFrame()).toContain('Next track lyrics'));
