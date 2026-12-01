@@ -47,9 +47,13 @@ export class PlayerService {
     });
   }
 
-  async playContext(contextUri: string, signal?: AbortSignal): Promise<void> {
+  /** `position` is the zero-based track to start from; Spotify starts at the first track otherwise. */
+  async playContext(contextUri: string, signal?: AbortSignal, position?: number): Promise<void> {
     await this.putWithDeviceFallback('/me/player/play', {
-      body: { context_uri: contextUri },
+      body:
+        position === undefined
+          ? { context_uri: contextUri }
+          : { context_uri: contextUri, offset: { position } },
       ...(signal === undefined ? {} : { signal }),
     });
   }

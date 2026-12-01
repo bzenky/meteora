@@ -325,6 +325,7 @@ spoti add "Workout" --search "Numb" --first
 spoti add "Workout" --first
 spoti play track "Numb"
 spoti play album "Meteora"
+spoti play album "Meteora" --track 5
 spoti play artist "Linkin Park"
 spoti play playlist "Workout"
 spoti play playlist 1
@@ -340,7 +341,7 @@ In an interactive terminal, `spoti album` can play the entire album or a selecte
 already running. Watch flags and the saved watch preference apply to this form
 too.
 
-`spoti play <query>` remains shorthand for track playback. The words `track`, `album`, `artist`, and `playlist` are treated as explicit types when followed by another argument. For a track query that starts with one of those reserved words, use `spoti play track <query>` (or quote the complete query as one shell argument). Context commands support `--first` to skip interactive selection.
+`spoti play <query>` remains shorthand for track playback. The words `track`, `album`, `artist`, and `playlist` are treated as explicit types when followed by another argument. For a track query that starts with one of those reserved words, use `spoti play track <query>` (or quote the complete query as one shell argument). Context commands support `--first` to skip interactive selection. For an album or playlist, `--track <number>` starts at that track, counting from 1, and playback continues through the rest of it.
 
 Manage and inspect your Spotify library:
 

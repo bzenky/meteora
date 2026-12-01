@@ -1456,8 +1456,20 @@ export function createProgram(dependencies: AppDependencies): Command {
     .option('--first', 'play the first search result without prompting')
     .option('--watch', 'continuously refresh playback information')
     .option('--no-watch', 'return to the shell after starting playback')
-    .action(async (queryParts: string[], options: { first?: boolean; watch?: boolean }) => {
+    .option('--track <number>', 'start an album or playlist at this track number', parseTrackNumber)
+    .action(async (
+      queryParts: string[],
+      options: { first?: boolean; watch?: boolean; track?: number },
+    ) => {
       const query = queryParts.join(' ').trim();
+      const firstPart = queryParts[0];
+      const hasExplicitType = queryParts.length > 1 && isSpotifyPlayableType(firstPart);
+      const explicitType = hasExplicitType ? firstPart : 'track';
+      if (options.track !== undefined && explicitType !== 'album' && explicitType !== 'playlist') {
+        throw new ConfigurationError(
+          '--track works only with an album or playlist, for example: spoti play album "Meteora" --track 5',
+        );
+      }
       if (!query) {
         const config = await dependencies.config.read();
         const shouldWatch = options.watch ?? config.watchAfterPlay;
@@ -1479,9 +1491,6 @@ export function createProgram(dependencies: AppDependencies): Command {
         return;
       }
 
-      const firstPart = queryParts[0];
-      const hasExplicitType = queryParts.length > 1 && isSpotifyPlayableType(firstPart);
-      const explicitType = hasExplicitType ? firstPart : 'track';
       const searchQuery = hasExplicitType ? queryParts.slice(1).join(' ').trim() : query;
       const selection = await selectPlaybackItem({
         type: explicitType,
@@ -1495,12 +1504,27 @@ export function createProgram(dependencies: AppDependencies): Command {
         runTask,
       });
       if (!selection) return;
+      const startTrack = options.track;
+      if (
+        startTrack !== undefined &&
+        selection.totalTracks !== undefined &&
+        startTrack > selection.totalTracks
+      ) {
+        throw new ConfigurationError(
+          selection.totalTracks === 0
+            ? `"${selection.label}" has no tracks to play.`
+            : `"${selection.label}" has ${selection.totalTracks} tracks. Choose a track from 1 to ${selection.totalTracks}.`,
+        );
+      }
 
       const config = await dependencies.config.read();
       const shouldWatch = options.watch ?? config.watchAfterPlay;
       if (selection.type === 'track') await playTrack(selection);
-      else await dependencies.player.playContext(selection.uri);
-      dependencies.output.log(`▶ Playing ${safe(selection.label)}`);
+      else if (startTrack === undefined) await dependencies.player.playContext(selection.uri);
+      else await dependencies.player.playContext(selection.uri, undefined, startTrack - 1);
+      dependencies.output.log(
+        `▶ Playing ${safe(selection.label)}${startTrack === undefined ? '' : `, from track ${startTrack}`}`,
+      );
       if (shouldWatch) {
         await startWatching({
           player: dependencies.player,
@@ -1537,6 +1561,7 @@ interface PlaybackSelection {
   uri: string;
   label: string;
   albumUri?: string;
+  totalTracks?: number;
 }
 
 interface SelectPlaybackItemOptions {
@@ -1615,6 +1640,7 @@ async function selectPlaybackItem(
     type: options.type,
     uri: selected.uri,
     label: sanitizeOneLineText(selected.name),
+    ...('totalTracks' in selected ? { totalTracks: selected.totalTracks } : {}),
   };
 }
 
@@ -1733,6 +1759,14 @@ function parseLimit(value: string): number {
     throw new Error('Search limit must be an integer between 1 and 10.');
   }
   return limit;
+}
+
+function parseTrackNumber(value: string): number {
+  const track = /^\d+$/.test(value) ? Number(value) : Number.NaN;
+  if (!Number.isSafeInteger(track) || track < 1) {
+    throw new Error('Track number must be a whole number from 1.');
+  }
+  return track;
 }
 
 function parseCollectionLimit(value: string): number {

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `spoti play album|playlist <query> --track <number>` starts the album or playlist at that track and continues from there, for example `spoti play album "Meteora" --track 5`.
+
 ### Changed
 
 - Every command starts about 40% faster (`spoti --version` went from 134 ms to 77 ms on a Linux test machine). spoti now caches compiled code between runs, loads the browser opener only when it opens something, and no longer depends on zod.

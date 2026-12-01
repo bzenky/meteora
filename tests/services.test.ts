@@ -129,6 +129,18 @@ describe('PlayerService', () => {
     });
   });
 
+  it('starts a context at a zero-based track position when one is given', async () => {
+    const api = createApi();
+    vi.mocked(api.put).mockResolvedValue(undefined);
+    const service = new PlayerService(api);
+
+    await service.playContext('spotify:album:album-id', undefined, 4);
+
+    expect(api.put).toHaveBeenCalledWith('/me/player/play', {
+      body: { context_uri: 'spotify:album:album-id', offset: { position: 4 } },
+    });
+  });
+
   it('propagates cancellation through track and context playback fallbacks', async () => {
     const signal = new AbortController().signal;
     const directApi = createApi();

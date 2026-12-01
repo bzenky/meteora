@@ -1104,6 +1104,60 @@ describe('CLI application', () => {
     expect(deps.player.playContext).toHaveBeenNthCalledWith(3, playlist.uri);
   });
 
+  it('starts an album or playlist at the track given with --track', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.search.searchAlbums).mockResolvedValue([album]);
+
+    await run(['play', 'album', 'Meteora', '--first', '--track', '5'], deps);
+
+    expect(deps.player.playContext).toHaveBeenCalledWith(album.uri, undefined, 4);
+    expect(deps.messages).toContain('▶ Playing Meteora, from track 5');
+  });
+
+  it('rejects --track beyond the end of the album before playing', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.search.searchAlbums).mockResolvedValue([album]);
+
+    await expect(run(['play', 'album', 'Meteora', '--first', '--track', '14'], deps)).rejects.toThrow(
+      '"Meteora" has 13 tracks. Choose a track from 1 to 13.',
+    );
+    expect(deps.player.playContext).not.toHaveBeenCalled();
+  });
+
+  it('says an empty playlist has no tracks when --track is given', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.search.searchPlaylists).mockResolvedValue([{ ...playlist, totalTracks: 0 }]);
+
+    await expect(run(['play', 'playlist', 'Workout', '--first', '--track', '1'], deps)).rejects.toThrow(
+      '"Workout" has no tracks to play.',
+    );
+    expect(deps.player.playContext).not.toHaveBeenCalled();
+  });
+
+  it('rejects --track for tracks and artists without searching', async () => {
+    const deps = dependencies();
+
+    await expect(run(['play', 'Numb', '--track', '2'], deps)).rejects.toThrow(
+      '--track works only with an album or playlist',
+    );
+    await expect(run(['play', 'artist', 'Linkin Park', '--track', '2'], deps)).rejects.toThrow(
+      '--track works only with an album or playlist',
+    );
+    expect(deps.search.searchTracks).not.toHaveBeenCalled();
+    expect(deps.search.searchArtists).not.toHaveBeenCalled();
+  });
+
+  it('rejects a --track value that is not a positive whole number', async () => {
+    const deps = dependencies();
+
+    for (const value of ['0', '-1', '2.5', 'five']) {
+      await expect(run(['play', 'album', 'Meteora', '--track', value], deps)).rejects.toThrow(
+        'Track number must be a whole number from 1.',
+      );
+    }
+    expect(deps.search.searchAlbums).not.toHaveBeenCalled();
+  });
+
   it('supports explicit track playback and preserves quoted context-prefixed queries', async () => {
     const deps = dependencies();
     vi.mocked(deps.search.searchTracks).mockResolvedValue([track]);

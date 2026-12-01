@@ -70,7 +70,7 @@ _spoti_completion() {
       COMPREPLY=( $(compgen -W "--check -h --help" -- "$cur") )
       ;;
     play|p)
-      COMPREPLY=( $(compgen -W "track album artist playlist --first --watch --no-watch -h --help" -- "$cur") )
+      COMPREPLY=( $(compgen -W "track album artist playlist --first --watch --no-watch --track -h --help" -- "$cur") )
       ;;
     shuffle)
       COMPREPLY=( $(compgen -W "on off -h --help" -- "$cur") )
@@ -245,7 +245,7 @@ _spoti() {
           _arguments '--check[check without installing]'
           ;;
         play|p)
-          _arguments '--first[play the first result without prompting]' '--watch[continuously refresh playback information]' '--no-watch[return after starting playback]' '1:type:(track album artist playlist)' '*:query:'
+          _arguments '--first[play the first result without prompting]' '--watch[continuously refresh playback information]' '--no-watch[return after starting playback]' '--track[start an album or playlist at this track number]:number:' '1:type:(track album artist playlist)' '*:query:'
           ;;
         shuffle)
           _values 'shuffle state' on off
@@ -350,6 +350,7 @@ complete -c spoti -n '__fish_seen_subcommand_from update' -l check -d 'Check wit
 complete -c spoti -n '__fish_seen_subcommand_from play p' -l first -d 'Play the first result without prompting'
 complete -c spoti -n '__fish_seen_subcommand_from play p' -l watch -d 'Continuously refresh playback information'
 complete -c spoti -n '__fish_seen_subcommand_from play p' -l no-watch -d 'Return after starting playback'
+complete -c spoti -n '__fish_seen_subcommand_from play p' -l track -r -d 'Start an album or playlist at this track number'
 complete -c spoti -n '__fish_seen_subcommand_from play p' -a 'track album artist playlist'
 complete -c spoti -n '__fish_seen_subcommand_from shuffle' -a 'on off'
 complete -c spoti -n '__fish_seen_subcommand_from repeat rep' -a 'off track context'
