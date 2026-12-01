@@ -5,7 +5,9 @@ import { stdin, stdout } from 'node:process';
 import type {
   Album,
   Artist,
+  Episode,
   Playlist,
+  Show,
   Track,
 } from '../services/models.js';
 import type { PageAction, PageView } from './pagination.js';
@@ -13,7 +15,9 @@ import {
   createOutputStyles,
   formatAlbum,
   formatArtist,
+  formatEpisode,
   formatPlaylist,
+  formatShow,
   formatTrack,
 } from './output.js';
 
@@ -42,6 +46,16 @@ export async function selectArtist(artists: Artist[]): Promise<Artist | null> {
 export async function selectPlaylist(playlists: Playlist[]): Promise<Playlist | null> {
   const styles = createOutputStyles(Boolean(stdout.isTTY), process.env);
   return selectItem(playlists, (playlist, index) => formatPlaylist(playlist, index, styles));
+}
+
+export async function selectShow(shows: Show[]): Promise<Show | null> {
+  const styles = createOutputStyles(Boolean(stdout.isTTY), process.env);
+  return selectItem(shows, (show, index) => formatShow(show, index, styles));
+}
+
+export async function selectEpisode(episodes: Episode[]): Promise<Episode | null> {
+  const styles = createOutputStyles(Boolean(stdout.isTTY), process.env);
+  return selectItem(episodes, (episode, index) => formatEpisode(episode, index, styles));
 }
 
 

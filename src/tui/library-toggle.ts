@@ -22,7 +22,8 @@ export type LibraryToggleOutcome =
 export const LIBRARY_CACHE_KEYS: Record<LibraryItemKind, string> = {
   track: 'liked',
   episode: 'episodes',
-  show: 'shows',
+  podcast: 'podcasts',
+  audiobook: 'audiobooks',
   album: 'albums',
   artist: 'artists',
   playlist: 'playlists',

@@ -4,7 +4,7 @@ import type { ConfigStore } from '../storage/config.js';
 import { AppError, NoActiveDeviceError } from '../utils/errors.js';
 import type { DeviceService } from './device.service.js';
 import { mapNowPlaying } from './mappers.js';
-import type { CurrentPlayback, RepeatMode } from './models.js';
+import { resumePositionMs, type CurrentPlayback, type Episode, type RepeatMode } from './models.js';
 
 export class PlayerService {
   constructor(
@@ -39,6 +39,26 @@ export class PlayerService {
       body: albumUri
         ? { context_uri: albumUri, offset: { uri } }
         : { uris: [uri] },
+      ...(signal === undefined ? {} : { signal }),
+    });
+  }
+
+  /**
+   * Plays an episode where the listener stopped. Inside its show, so the next
+   * episodes follow; alone when the show is unknown, as for search results.
+   */
+  async playEpisode(
+    episode: Pick<Episode, 'uri' | 'showUri' | 'resumePoint'>,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const positionMs = resumePositionMs(episode);
+    await this.putWithDeviceFallback('/me/player/play', {
+      body: {
+        ...(episode.showUri
+          ? { context_uri: episode.showUri, offset: { uri: episode.uri } }
+          : { uris: [episode.uri] }),
+        ...(positionMs > 0 ? { position_ms: positionMs } : {}),
+      },
       ...(signal === undefined ? {} : { signal }),
     });
   }

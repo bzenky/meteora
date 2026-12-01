@@ -329,6 +329,9 @@ spoti play album "Meteora" --track 5
 spoti play artist "Linkin Park"
 spoti play playlist "Workout"
 spoti play playlist 1
+spoti play show "The Rest Is History"
+spoti play podcast "The Rest Is History" --track 3
+spoti play episode "Age of Extinction"
 ```
 
 `spoti playlist-create <name>` creates a private playlist by default; pass `--public` to create a public one. `spoti playlist-edit <playlist>` updates a playlist you own: provide `--name`, `--description`, `--public`, or `--private` (the visibility options cannot be combined). `spoti playlist-move <playlist> <from> <to>` moves an item between one-based positions in a playlist you own; quote playlist names containing spaces. `spoti playlist-remove <playlist> <position>` removes the track at a one-based position from a playlist you own after a confirmation prompt; pass `--yes` to skip it (required without a terminal). Spotify removes every copy of that track from the playlist. The TUI offers the same operation from Library: open a playlist, select a track, press `e`, then `m`, and enter its destination position, or press `e`, then `r`, to remove it. `spoti add` adds the currently playing track to an existing playlist. Pass `--search <query>` to select a searched track instead; `--first` chooses the first track and matching playlist without prompting. In an interactive terminal, omit the playlist to browse lazily loaded pages; otherwise pass a displayed number or playlist name. The TUI offers the same flow with `a` from Player or for a selected track in Search. These features require Spotify playlist-modification scopes. If your saved credentials lack those permissions, run `spoti login` again when prompted.
@@ -341,7 +344,7 @@ In an interactive terminal, `spoti album` can play the entire album or a selecte
 already running. Watch flags and the saved watch preference apply to this form
 too.
 
-`spoti play <query>` remains shorthand for track playback. The words `track`, `album`, `artist`, and `playlist` are treated as explicit types when followed by another argument. For a track query that starts with one of those reserved words, use `spoti play track <query>` (or quote the complete query as one shell argument). Context commands support `--first` to skip interactive selection. For an album or playlist, `--track <number>` starts at that track, counting from 1, and playback continues through the rest of it.
+`spoti play <query>` remains shorthand for track playback. The words `track`, `album`, `artist`, `playlist`, `show`, `podcast` (another word for `show`), and `episode` are treated as explicit types when followed by another argument. For a track query that starts with one of those reserved words, use `spoti play track <query>` (or quote the complete query as one shell argument). Context commands support `--first` to skip interactive selection. For an album or playlist, `--track <number>` starts at that track, counting from 1, and playback continues through the rest of it. `spoti play show <query>` plays the podcast's newest episode; with `--track <number>`, it plays that episode as `spoti podcast` numbers them, newest first. An episode starts where you stopped listening, unless you finished it.
 
 Manage and inspect your Spotify library:
 
@@ -352,8 +355,12 @@ spoti like
 spoti unlike
 spoti albums
 spoti following
+spoti podcast "The Rest Is History"
+spoti podcasts
+spoti episodes
 spoti save album "Meteora"
 spoti unsave album Meteora --first
+spoti save podcast "The Rest Is History" --first
 spoti follow artist "Linkin Park"
 spoti follow playlist "Deep Focus" --first
 spoti unfollow artist "Linkin Park"
@@ -364,7 +371,7 @@ spoti top tracks
 spoti top artists --range short
 ```
 
-`spoti like` and `spoti unlike` operate on the currently playing track. When a podcast episode or audiobook chapter plays, they save it to or remove it from your library instead. Advertisements, local files, and unavailable items are ignored safely. `spoti albums` and `spoti following` browse your saved albums and the artists you follow, and selecting one plays it. `spoti save album <query>` and `spoti unsave album <query>` change your saved albums. `spoti follow artist|playlist <query>` and `spoti unfollow artist|playlist <query>` follow or unfollow an artist or playlist; follow searches Spotify, while `unfollow playlist` takes a displayed number from `spoti playlists` or a name among your own playlists. Pass `--first` to skip the choice among search results. `spoti unfollow playlist` refuses playlists you own, because Spotify deletes a playlist when its owner unfollows it. Following and unfollowing need Spotify's follow scopes. If your saved credentials lack them, run `spoti login` again when prompted. `spoti top tracks|artists` browses Spotify's affinity rankings, which estimate your top items over a time window rather than report exact play counts. Use `--range short|medium|long` (default `medium`): short covers about 4 weeks, medium about 6 months, and long about 1 year. The CLI page title shows the selected range. Artist albums, `spoti playlists`, `spoti liked`, `spoti albums`, `spoti following`, `spoti recent`, and `spoti top` use paginated browsers: enter a displayed number to select it, `n` for the next page, `p` for the previous page, or press Enter to go back or leave playback unchanged. Pages are requested only when needed, and previously visited pages are cached for the duration of the command. Short Spotify rate limits are retried automatically with bounded backoff; when `Retry-After` exceeds five seconds, `spoti` exits immediately with a human-readable retry time instead of holding the terminal on a spinner. For collection commands, `--limit` controls the page size from 1 to 50; artist album pages use Spotify’s maximum of 10. Non-interactive runs display only the first page and never start playback implicitly.
+`spoti like` and `spoti unlike` operate on the currently playing track. When a podcast episode or audiobook chapter plays, they save it to or remove it from your library instead. Advertisements, local files, and unavailable items are ignored safely. `spoti albums` and `spoti following` browse your saved albums and the artists you follow, and selecting one plays it. `spoti podcast <query>` searches for a podcast and lists its episodes, newest first, with how far you listened; selecting one plays it. `spoti podcasts` lists your saved podcasts and opens the episodes of the one you select. `spoti episodes` lists the episodes saved to Your Episodes. `spoti save album|podcast <query>` and `spoti unsave album|podcast <query>` change your saved albums and podcasts. `spoti follow artist|playlist <query>` and `spoti unfollow artist|playlist <query>` follow or unfollow an artist or playlist; follow searches Spotify, while `unfollow playlist` takes a displayed number from `spoti playlists` or a name among your own playlists. Pass `--first` to skip the choice among search results. `spoti unfollow playlist` refuses playlists you own, because Spotify deletes a playlist when its owner unfollows it. Following and unfollowing need Spotify's follow scopes. If your saved credentials lack them, run `spoti login` again when prompted. `spoti top tracks|artists` browses Spotify's affinity rankings, which estimate your top items over a time window rather than report exact play counts. Use `--range short|medium|long` (default `medium`): short covers about 4 weeks, medium about 6 months, and long about 1 year. The CLI page title shows the selected range. Artist albums, podcast episodes, `spoti playlists`, `spoti liked`, `spoti albums`, `spoti following`, `spoti podcasts`, `spoti episodes`, `spoti recent`, and `spoti top` use paginated browsers: enter a displayed number to select it, `n` for the next page, `p` for the previous page, or press Enter to go back or leave playback unchanged. Pages are requested only when needed, and previously visited pages are cached for the duration of the command. Short Spotify rate limits are retried automatically with bounded backoff; when `Retry-After` exceeds five seconds, `spoti` exits immediately with a human-readable retry time instead of holding the terminal on a spinner. For collection commands, `--limit` controls the page size from 1 to 50; artist album pages use Spotify’s maximum of 10. Non-interactive runs display only the first page and never start playback implicitly.
 
 Check for updates or install the latest npm release:
 
@@ -402,7 +409,7 @@ vol   volume       sk    seek        rst  restart     alb   album
 art   artist       dev   device     app   launch
 pl    playlist     pls   playlists   rep   repeat
 rec   recent       n     next        prev  previous
-tt    top tracks   ta    top artists
+tt    top tracks   ta    top artists  pod   podcast
 ```
 
 `devices` and `devs` also remain aliases for `device`.
@@ -556,7 +563,7 @@ The tag must exactly match the package version. Never push a release tag before 
 ## Current scope
 
 spoti provides a command-driven CLI and an interactive TUI for Spotify Connect
-controls, search, paginated library browsing, saving albums and following artists and playlists, Top rankings, playlist creation
+controls, search, paginated library browsing, podcasts, saving albums and podcasts and following artists and playlists, Top rankings, playlist creation
 and editing, track insertion and reordering, and LRCLIB lyrics. It also includes
 local Spotify launch, album artwork in supported terminals, PKCE authentication,
 quota-aware requests, update checks, shell completions, a configurable default

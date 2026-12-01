@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   LibraryService,
   describeLibraryChange,
-  libraryItemKind,
 } from '../src/services/library.service.js';
 import type { SpotifyApi } from '../src/spotify/client.js';
 
@@ -82,14 +81,6 @@ describe('LibraryService', () => {
     );
   });
 
-  it.each([
-    ['spotify:track:track-id', 'track'],
-    ['spotify:album:album-id', 'album'],
-    ['spotify:artist:artist-id', 'artist'],
-    ['spotify:playlist:37i9dQZF1DXcBWIGoYBM5M', 'playlist'],
-  ])('classifies %s as a %s', (uri, kind) => {
-    expect(libraryItemKind(uri)).toBe(kind);
-  });
 
   it('uses one copy registry for every kind', () => {
     expect(describeLibraryChange('track', true, 'Numb')).toBe('Liked track Numb');
@@ -97,12 +88,15 @@ describe('LibraryService', () => {
     expect(describeLibraryChange('album', false, 'Meteora')).toBe('Removed album Meteora');
     expect(describeLibraryChange('artist', true, 'Linkin Park')).toBe('Followed artist Linkin Park');
     expect(describeLibraryChange('playlist', false, 'Workout')).toBe('Unfollowed playlist Workout');
+    expect(describeLibraryChange('podcast', true, 'The Rest Is History')).toBe('Saved podcast The Rest Is History');
   });
 
   it.each([
     ['spotify:album:album-id'],
     ['spotify:artist:artist-id'],
     ['spotify:playlist:playlist-id'],
+    ['spotify:show:show-id'],
+    ['spotify:episode:episode-id'],
   ])('saves and removes %s with URI query parameters on /me/library', async (uri) => {
     const api = createApi();
     const library = new LibraryService(api);
@@ -304,6 +298,44 @@ describe('LibraryService', () => {
     await expect(library.saveCurrentItem()).resolves.toBeNull();
     expect(api.get).toHaveBeenCalledWith('/me/player', { query: { additional_types: 'episode' } });
     expect(api.put).toHaveBeenCalledExactlyOnceWith('/me/library', { query: { uris: track.uri } });
+  });
+
+  it('pages saved podcasts and saved episodes', async () => {
+    const api = createApi();
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({
+        items: [{ added_at: '2024-02-26T16:11:11Z', show: { id: 'show-1', ...episode.show } }],
+        limit: 20,
+        offset: 0,
+        total: 10,
+        next: 'https://api.spotify.com/v1/me/shows?offset=20',
+      })
+      .mockResolvedValueOnce({
+        items: [{ added_at: '2022-08-27T12:56:12Z', episode }],
+        limit: 20,
+        offset: 0,
+        total: 2,
+        next: null,
+      });
+    const library = new LibraryService(api);
+
+    await expect(library.getSavedShowsPage()).resolves.toEqual({
+      items: [{
+        id: 'show-1',
+        uri: 'spotify:show:show-1',
+        name: 'The Rest Is History',
+        totalEpisodes: 746,
+        imageUrl: 'https://i.scdn.co/image/show',
+      }],
+      nextToken: { offset: 20 },
+      total: 10,
+    });
+    await expect(library.getSavedEpisodesPage(undefined, 5)).resolves.toMatchObject({
+      items: [{ uri: 'spotify:episode:ep-1', show: 'The Rest Is History' }],
+      nextToken: null,
+      total: 2,
+    });
+    expect(api.get).toHaveBeenLastCalledWith('/me/episodes', { query: { limit: 5, offset: 0 } });
   });
 
   it('saves the current podcast episode', async () => {

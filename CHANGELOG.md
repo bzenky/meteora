@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `spoti now`, `--watch`, and the interactive Player and Lyrics screens show a playing podcast episode or audiobook chapter, with its show or audiobook. Before, spoti reported that nothing was playing.
 - `spoti like` and `spoti unlike`, and `h` on Player and Lyrics, save or remove the playing podcast episode. For an audiobook chapter they save or remove the audiobook, because Spotify cannot save a single chapter.
+- `spoti play show <query>` plays a podcast's newest episode, and `--track <number>` plays that episode, newest first. `podcast` works as another word for `show`. `spoti play episode <query>` plays a searched episode. An episode starts where you stopped listening, unless you finished it.
+- `spoti podcast <query>` lists a podcast's episodes with their date, length, and how far you listened, and plays the one you select. `spoti podcasts` opens your saved podcasts the same way, and `spoti episodes` lists the episodes saved to Your Episodes.
+- `spoti save podcast <query>` and `spoti unsave podcast <query>` save and remove podcasts.
 - Durations of an hour or more show hours, such as `1:16:20` instead of `76:20`.
 
 ### Changed

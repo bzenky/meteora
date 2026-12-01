@@ -2,6 +2,7 @@ import type {
   SpotifyAlbum,
   SpotifyEpisode,
   SpotifyFullArtist,
+  SpotifyShow,
   SpotifyPlaybackItem,
   SpotifyPlaylist,
   SpotifySimplifiedAlbum,
@@ -16,6 +17,7 @@ import type {
   Episode,
   NowPlaying,
   Playlist,
+  Show,
   Track,
 } from './models.js';
 
@@ -46,8 +48,16 @@ export function mapNowPlaying(item: SpotifyPlaybackItem | null): NowPlaying | nu
   return track ? { kind: 'track', track } : null;
 }
 
-function mapEpisode(episode: SpotifyEpisode): Episode | null {
-  const { id, uri, name, duration_ms: durationMs, show } = episode;
+/**
+ * Maps an episode or audiobook chapter. Pass `fromShow` when listing a show's
+ * episodes, because Spotify then leaves the show out of each episode.
+ */
+export function mapEpisode(
+  episode: SpotifyEpisode | null,
+  fromShow?: Pick<Show, 'name' | 'uri'>,
+): Episode | null {
+  if (!episode || episode.is_playable === false) return null;
+  const { id, uri, name, duration_ms: durationMs } = episode;
   if (
     typeof id !== 'string' || !id ||
     typeof uri !== 'string' || !uri.startsWith('spotify:episode:') ||
@@ -56,21 +66,51 @@ function mapEpisode(episode: SpotifyEpisode): Episode | null {
   ) {
     return null;
   }
+  const show = episode.show;
   const imageUrl = episode.images?.[0]?.url ?? show?.images?.[0]?.url;
   const externalUrl = episode.external_urls?.spotify;
-  const showUri = typeof show?.uri === 'string' && show.uri.startsWith('spotify:show:') ? show.uri : undefined;
+  const showName = typeof show?.name === 'string' ? show.name : fromShow?.name ?? '';
+  const showUri = isShowUri(show?.uri) ? show.uri : fromShow?.uri;
+  // Audiobook chapters report a release date of "0000".
+  const releaseDate = episode.release_date && !/^0+$/.test(episode.release_date)
+    ? episode.release_date : undefined;
+  const resume = episode.resume_point;
   return {
     id,
     uri,
     name,
-    show: typeof show?.name === 'string' ? show.name : '',
+    show: showName,
     ...(showUri ? { showUri } : {}),
     // Observed 2026-12: a podcast reports its episode count; an audiobook reports null.
     isAudiobookChapter: show?.total_episodes === null,
     durationMs,
     ...(imageUrl ? { imageUrl } : {}),
     ...(externalUrl ? { externalUrl } : {}),
+    ...(releaseDate ? { releaseDate } : {}),
+    ...(resume && typeof resume.resume_position_ms === 'number'
+      ? { resumePoint: { positionMs: resume.resume_position_ms, fullyPlayed: resume.fully_played === true } }
+      : {}),
   };
+}
+
+export function mapShow(show: SpotifyShow | null): Show | null {
+  if (!show || typeof show.id !== 'string' || !show.id || !isShowUri(show.uri) || typeof show.name !== 'string') {
+    return null;
+  }
+  const imageUrl = show.images?.[0]?.url;
+  const externalUrl = show.external_urls?.spotify;
+  return {
+    id: show.id,
+    uri: show.uri,
+    name: show.name,
+    totalEpisodes: show.total_episodes ?? 0,
+    ...(imageUrl ? { imageUrl } : {}),
+    ...(externalUrl ? { externalUrl } : {}),
+  };
+}
+
+function isShowUri(uri: string | undefined): uri is string {
+  return typeof uri === 'string' && uri.startsWith('spotify:show:');
 }
 
 export function mapAlbum(album: SpotifySimplifiedAlbum): Album | null {

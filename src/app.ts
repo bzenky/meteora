@@ -22,11 +22,13 @@ import {
   savableItem,
   type Album,
   type Artist,
+  type Episode,
   type NowPlaying,
   type Playlist,
   type RecentlyPlayedTrack,
   type SavedAlbum,
   type SavedTrack,
+  type Show,
   type SpotifyContextType,
   type TopItemsRange,
   type Track,
@@ -59,6 +61,7 @@ import {
   formatAlbumDetail,
   formatArtistDetail,
   formatArtist,
+  formatEpisode,
   formatLyrics,
   formatPlayback,
   formatPlaybackShort,
@@ -66,6 +69,7 @@ import {
   formatPlaylistOverview,
   formatRecentlyPlayed,
   formatSavedTrack,
+  formatShow,
   formatTrack,
   plainOutputStyles,
   sanitizeOneLineText,
@@ -85,6 +89,8 @@ import {
   selectPlaylist,
   selectPlaylistAction,
   selectTrack,
+  selectShow,
+  selectEpisode,
 } from './ui/prompts.js';
 import { generateCompletionScript, type CompletionShell } from './ui/completions.js';
 import { withProgress, type ProgressRunner } from './ui/progress.js';
@@ -119,6 +125,8 @@ export interface AppDependencies {
   chooseAlbum?: typeof selectAlbum;
   chooseArtist?: typeof selectArtist;
   choosePlaylist?: typeof selectPlaylist;
+  chooseShow?: typeof selectShow;
+  chooseEpisode?: typeof selectEpisode;
   choosePageAction?: typeof selectPageAction;
   chooseAlbumAction?: typeof selectAlbumAction;
   chooseArtistAction?: typeof selectArtistAction;
@@ -206,6 +214,59 @@ export function createProgram(dependencies: AppDependencies): Command {
           emptyAction: options.emptyAction ?? 'keep current playback',
         })) as PageActionPrompt<Item>,
     });
+
+  const choosers: Choosers = {
+    track: chooseTrack,
+    album: chooseAlbum,
+    artist: chooseArtist,
+    playlist: choosePlaylist,
+    show: dependencies.chooseShow ?? selectShow,
+    episode: dependencies.chooseEpisode ?? selectEpisode,
+  };
+
+  const playEpisode = async (episode: Episode): Promise<string> => {
+    await dependencies.player.playEpisode(episode);
+    return `▶ Playing ${episodeLabel(episode)}`;
+  };
+
+  /** Starts the selection and returns the line that says what plays. */
+  const startPlayback = async (selection: PlaybackSelection, startNumber?: number): Promise<string> => {
+    switch (selection.type) {
+      case 'track':
+        await playTrack(selection);
+        return `▶ Playing ${selection.label}`;
+      case 'episode':
+        return playEpisode(selection.episode);
+      case 'show': {
+        const number = startNumber ?? 1;
+        const episode = await runTask('Loading episodes…', () =>
+          dependencies.catalog.getShowEpisode(selection.show, number),
+        );
+        if (!episode) {
+          throw new ConfigurationError(
+            number === 1
+              ? `"${selection.label}" has no episodes to play.`
+              : `"${selection.label}" has no episode ${number}. To list its episodes, run: spoti podcast ${selection.label}`,
+          );
+        }
+        return `${await playEpisode(episode)}${startNumber === undefined ? '' : `, episode ${number}`}`;
+      }
+      default: {
+        const { totalTracks } = selection;
+        if (startNumber !== undefined && totalTracks !== undefined && startNumber > totalTracks) {
+          throw new ConfigurationError(
+            totalTracks === 0
+              ? `"${selection.label}" has no tracks to play.`
+              : `"${selection.label}" has ${totalTracks} tracks. Choose a track from 1 to ${totalTracks}.`,
+          );
+        }
+        await (startNumber === undefined
+          ? dependencies.player.playContext(selection.uri)
+          : dependencies.player.playContext(selection.uri, undefined, startNumber - 1));
+        return `▶ Playing ${selection.label}${startNumber === undefined ? '' : `, from track ${startNumber}`}`;
+      }
+    }
+  };
 
   const runAlbumAction = async (
     album: Album,
@@ -1140,6 +1201,69 @@ export function createProgram(dependencies: AppDependencies): Command {
       dependencies.output.log(`▶ Playing album ${safe(selected.album.name)}`);
     });
 
+  const browseShowEpisodes = async (show: Show): Promise<void> => {
+    const browser = createCollectionBrowser<Episode, OffsetToken>({
+      title: `${safe(show.name)} episodes`,
+      loadPage: (token) =>
+        runTask('Loading episodes…', () => dependencies.catalog.getShowEpisodesPage(show, token, 10)),
+      formatItem: (episode, index) => formatEpisode(episode, index, styles, { withShow: false }),
+    });
+    const episode = await browser.select();
+    if (episode) dependencies.output.log(await playEpisode(episode));
+  };
+
+  program
+    .command('podcast')
+    .alias('pod')
+    .description('Search for a podcast and play one of its episodes')
+    .argument('<query...>', 'podcast name')
+    .option('--first', 'select the first result without prompting')
+    .action(async (queryParts: string[], options: { first?: boolean }) => {
+      const selection = await selectPlaybackItem({
+        type: 'show',
+        query: queryParts.join(' ').trim(),
+        first: options.first ?? false,
+        dependencies,
+        choosers,
+        runTask,
+      });
+      if (selection?.type === 'show') await browseShowEpisodes(selection.show);
+    });
+
+  program
+    .command('podcasts')
+    .description('Browse your saved podcasts and play one of their episodes')
+    .option('-l, --limit <number>', 'number of podcasts per page', parseCollectionLimit, 20)
+    .action(async (options: { limit: number }) => {
+      const browser = createCollectionBrowser<Show, OffsetToken>({
+        title: 'Saved podcasts',
+        loadPage: (token) =>
+          runTask('Loading saved podcasts…', () =>
+            dependencies.library.getSavedShowsPage(token, options.limit),
+          ),
+        formatItem: (show, index) => formatShow(show, index, styles),
+      });
+      const show = await browser.select();
+      if (show) await browseShowEpisodes(show);
+    });
+
+  program
+    .command('episodes')
+    .description('Browse and optionally play the episodes saved to Your Episodes')
+    .option('-l, --limit <number>', 'number of episodes per page', parseCollectionLimit, 20)
+    .action(async (options: { limit: number }) => {
+      const browser = createCollectionBrowser<Episode, OffsetToken>({
+        title: 'Saved episodes',
+        loadPage: (token) =>
+          runTask('Loading saved episodes…', () =>
+            dependencies.library.getSavedEpisodesPage(token, options.limit),
+          ),
+        formatItem: (episode, index) => formatEpisode(episode, index, styles),
+      });
+      const episode = await browser.select();
+      if (episode) dependencies.output.log(await playEpisode(episode));
+    });
+
   program
     .command('following')
     .description('Browse and optionally play the artists you follow')
@@ -1166,21 +1290,18 @@ export function createProgram(dependencies: AppDependencies): Command {
   }
 
   const findLibraryTarget = async (
-    kind: Exclude<LibraryItemKind, 'track' | 'episode' | 'show'>,
+    kind: SearchableLibraryKind,
     query: string,
     first: boolean,
     saved: boolean,
   ): Promise<LibraryTarget | null> => {
     if (kind !== 'playlist') {
       const selection = await selectPlaybackItem({
-        type: kind,
+        type: kind === 'podcast' ? 'show' : kind,
         query,
         first,
         dependencies,
-        chooseTrack,
-        chooseAlbum,
-        chooseArtist,
-        choosePlaylist,
+        choosers,
         runTask,
       });
       return selection && { uri: selection.uri, label: selection.label };
@@ -1215,11 +1336,11 @@ export function createProgram(dependencies: AppDependencies): Command {
   const libraryCommands: ReadonlyArray<{
     name: string;
     saved: boolean;
-    kinds: ReadonlyArray<Exclude<LibraryItemKind, 'track' | 'episode' | 'show'>>;
+    kinds: ReadonlyArray<SearchableLibraryKind>;
     description: string;
   }> = [
-    { name: 'save', saved: true, kinds: ['album'], description: 'Save a searched album to your library' },
-    { name: 'unsave', saved: false, kinds: ['album'], description: 'Remove a searched album from your library' },
+    { name: 'save', saved: true, kinds: ['album', 'podcast'], description: 'Save a searched album or podcast to your library' },
+    { name: 'unsave', saved: false, kinds: ['album', 'podcast'], description: 'Remove a searched album or podcast from your library' },
     { name: 'follow', saved: true, kinds: ['artist', 'playlist'], description: 'Follow a searched artist or playlist' },
     { name: 'unfollow', saved: false, kinds: ['artist', 'playlist'], description: 'Unfollow an artist or a playlist you follow' },
   ];
@@ -1462,23 +1583,26 @@ export function createProgram(dependencies: AppDependencies): Command {
   program
     .command('play')
     .alias('p')
-    .description('Play a track or an explicit album, artist, or playlist context')
-    .argument('[query...]', 'track query, or: track|album|artist|playlist <query>')
+    .description('Play a track, or an album, artist, playlist, podcast, or episode')
+    .argument('[query...]', 'track query, or: track|album|artist|playlist|show|episode <query>')
     .option('--first', 'play the first search result without prompting')
     .option('--watch', 'continuously refresh playback information')
     .option('--no-watch', 'return to the shell after starting playback')
-    .option('--track <number>', 'start an album or playlist at this track number', parseTrackNumber)
+    .option(
+      '--track <number>',
+      'start an album or playlist at this track number, or a podcast at this episode number',
+      parseTrackNumber,
+    )
     .action(async (
       queryParts: string[],
       options: { first?: boolean; watch?: boolean; track?: number },
     ) => {
       const query = queryParts.join(' ').trim();
-      const firstPart = queryParts[0];
-      const hasExplicitType = queryParts.length > 1 && isSpotifyPlayableType(firstPart);
-      const explicitType = hasExplicitType ? firstPart : 'track';
-      if (options.track !== undefined && explicitType !== 'album' && explicitType !== 'playlist') {
+      const explicitType = queryParts.length > 1 ? parsePlayableType(queryParts[0]) : null;
+      const type = explicitType ?? 'track';
+      if (options.track !== undefined && type !== 'album' && type !== 'playlist' && type !== 'show') {
         throw new ConfigurationError(
-          '--track works only with an album or playlist, for example: spoti play album "Meteora" --track 5',
+          '--track works only with an album, playlist, or podcast, for example: spoti play album "Meteora" --track 5',
         );
       }
       if (!query) {
@@ -1501,40 +1625,21 @@ export function createProgram(dependencies: AppDependencies): Command {
         return;
       }
 
-      const searchQuery = hasExplicitType ? queryParts.slice(1).join(' ').trim() : query;
+      const searchQuery = explicitType ? queryParts.slice(1).join(' ').trim() : query;
       const selection = await selectPlaybackItem({
-        type: explicitType,
+        type,
         query: searchQuery,
         first: options.first ?? false,
         dependencies,
-        chooseTrack,
-        chooseAlbum,
-        chooseArtist,
-        choosePlaylist,
+        choosers,
         runTask,
       });
       if (!selection) return;
-      const startTrack = options.track;
-      if (
-        startTrack !== undefined &&
-        selection.totalTracks !== undefined &&
-        startTrack > selection.totalTracks
-      ) {
-        throw new ConfigurationError(
-          selection.totalTracks === 0
-            ? `"${selection.label}" has no tracks to play.`
-            : `"${selection.label}" has ${selection.totalTracks} tracks. Choose a track from 1 to ${selection.totalTracks}.`,
-        );
-      }
+      const started = await startPlayback(selection, options.track);
 
       const config = await dependencies.config.read();
       const shouldWatch = options.watch ?? config.watchAfterPlay;
-      if (selection.type === 'track') await playTrack(selection);
-      else if (startTrack === undefined) await dependencies.player.playContext(selection.uri);
-      else await dependencies.player.playContext(selection.uri, undefined, startTrack - 1);
-      dependencies.output.log(
-        `▶ Playing ${safe(selection.label)}${startTrack === undefined ? '' : `, from track ${startTrack}`}`,
-      );
+      dependencies.output.log(started);
       if (shouldWatch) {
         await startWatching({
           player: dependencies.player,
@@ -1549,7 +1654,7 @@ export function createProgram(dependencies: AppDependencies): Command {
 function describeCurrentItemChange(nowPlaying: NowPlaying, saved: boolean): string {
   const { name, byline } = describeNowPlaying(nowPlaying);
   const kind = savableItem(nowPlaying)?.kind ?? nowPlaying.kind;
-  const words = LIBRARY_ITEM_WORDS[kind === 'audiobook' ? 'show' : kind];
+  const words = LIBRARY_ITEM_WORDS[kind];
   const verb = saved ? words.saved : words.removed;
   if (kind === 'audiobook') return `${verb} audiobook ${byline}`;
   return `${verb}${kind === 'episode' ? ' episode' : ''} ${name} — ${byline}`;
@@ -1575,95 +1680,106 @@ function formatCollectionPage<Item>(
 }
 
 
-interface PlaybackSelection {
-  type: 'track' | SpotifyContextType;
-  uri: string;
-  label: string;
-  albumUri?: string;
-  totalTracks?: number;
+/** The library kinds that `save`, `unsave`, `follow`, and `unfollow` search for. */
+type SearchableLibraryKind = Extract<LibraryItemKind, 'album' | 'podcast' | 'artist' | 'playlist'>;
+
+/** The episode name, with its show when Spotify reported it. */
+function episodeLabel(episode: Episode): string {
+  const name = sanitizeOneLineText(episode.name);
+  return episode.show ? `${name} — ${sanitizeOneLineText(episode.show)}` : name;
+}
+
+/** What `play <type> <query>` and the library commands can search for. */
+type PlayableType = 'track' | 'episode' | SpotifyContextType | 'show';
+
+type PlaybackSelection =
+  | { type: 'track'; uri: string; label: string; albumUri?: string }
+  | { type: SpotifyContextType; uri: string; label: string; totalTracks?: number }
+  | { type: 'show'; uri: string; label: string; show: Show }
+  | { type: 'episode'; uri: string; label: string; episode: Episode };
+
+interface Choosers {
+  track: typeof selectTrack;
+  album: typeof selectAlbum;
+  artist: typeof selectArtist;
+  playlist: typeof selectPlaylist;
+  show: typeof selectShow;
+  episode: typeof selectEpisode;
 }
 
 interface SelectPlaybackItemOptions {
-  type: 'track' | SpotifyContextType;
+  type: PlayableType;
   query: string;
   first: boolean;
   dependencies: AppDependencies;
-  chooseTrack: typeof selectTrack;
-  chooseAlbum: typeof selectAlbum;
-  chooseArtist: typeof selectArtist;
-  choosePlaylist: typeof selectPlaylist;
+  choosers: Choosers;
   runTask: <Result>(label: string, task: () => Promise<Result>) => Promise<Result>;
 }
 
 async function selectPlaybackItem(
   options: SelectPlaybackItemOptions,
 ): Promise<PlaybackSelection | null> {
-  const { dependencies, first, query } = options;
-  let selected: TrackSelection | null | undefined;
+  const { choosers, dependencies, first, query } = options;
+  const { search } = dependencies;
+  const find = async <Item>(
+    noun: SearchNoun,
+    searchItems: () => Promise<Item[]>,
+    choose: (items: Item[]) => Promise<Item | null>,
+  ): Promise<Item | null> => {
+    const items = await options.runTask(`Searching ${noun}…`, searchItems);
+    if (items.length === 0) return reportNoResults(dependencies.output, noun, query);
+    const selected = first ? items[0] ?? null : await choose(items);
+    if (!selected) dependencies.output.log('Selection cancelled.');
+    return selected;
+  };
+  const context = (type: SpotifyContextType, item: Album | Artist | Playlist): PlaybackSelection => ({
+    type,
+    uri: item.uri,
+    label: sanitizeOneLineText(item.name),
+    ...('totalTracks' in item ? { totalTracks: item.totalTracks } : {}),
+  });
 
-  if (options.type === 'track') {
-    const items = await options.runTask('Searching tracks…', () =>
-      dependencies.search.searchTracks(query),
-    );
-    if (items.length === 0) {
-      return reportNoResults(dependencies.output, 'tracks', query);
+  switch (options.type) {
+    case 'track': {
+      const track = await find('tracks', () => search.searchTracks(query), choosers.track);
+      return track && {
+        type: 'track',
+        uri: track.uri,
+        label: `${sanitizeOneLineText(track.name)} — ${track.artists.map(sanitizeOneLineText).join(', ')}`,
+        ...(track.albumUri ? { albumUri: track.albumUri } : {}),
+      };
     }
-    selected = first ? items[0] : await options.chooseTrack(items);
-  } else if (options.type === 'album') {
-    const items = await options.runTask('Searching albums…', () =>
-      dependencies.search.searchAlbums(query),
-    );
-    if (items.length === 0) {
-      return reportNoResults(dependencies.output, 'albums', query);
+    case 'album': {
+      const album = await find('albums', () => search.searchAlbums(query), choosers.album);
+      return album && context('album', album);
     }
-    selected = first ? items[0] : await options.chooseAlbum(items);
-  } else if (options.type === 'artist') {
-    const items = await options.runTask('Searching artists…', () =>
-      dependencies.search.searchArtists(query),
-    );
-    if (items.length === 0) {
-      return reportNoResults(dependencies.output, 'artists', query);
+    case 'artist': {
+      const artist = await find('artists', () => search.searchArtists(query), choosers.artist);
+      return artist && context('artist', artist);
     }
-    selected = first ? items[0] : await options.chooseArtist(items);
-  } else {
-    if (/^\d+$/.test(query)) {
-      selected = await options.runTask('Loading playlist…', () =>
+    case 'playlist': {
+      if (!/^\d+$/.test(query)) {
+        const playlist = await find('playlists', () => search.searchPlaylists(query), choosers.playlist);
+        return playlist && context('playlist', playlist);
+      }
+      const playlist = await options.runTask('Loading playlist…', () =>
         dependencies.playlist.getPlaylistByNumber(Number(query)),
       );
-      if (!selected) throw playlistNumberOutOfRange(query);
-    } else {
-      const items = await options.runTask('Searching playlists…', () =>
-        dependencies.search.searchPlaylists(query),
-      );
-      if (items.length === 0) {
-        return reportNoResults(dependencies.output, 'playlists', query);
-      }
-      selected = first ? items[0] : await options.choosePlaylist(items);
+      if (!playlist) throw playlistNumberOutOfRange(query);
+      return context('playlist', playlist);
+    }
+    case 'show': {
+      const show = await find('podcasts', () => search.searchShows(query), choosers.show);
+      return show && { type: 'show', uri: show.uri, label: sanitizeOneLineText(show.name), show };
+    }
+    case 'episode': {
+      const episode = await find('episodes', () => search.searchEpisodes(query), choosers.episode);
+      return episode && { type: 'episode', uri: episode.uri, label: sanitizeOneLineText(episode.name), episode };
     }
   }
-
-  if (!selected) {
-    dependencies.output.log('Selection cancelled.');
-    return null;
-  }
-  if (options.type === 'track') {
-    const track = selected as Track;
-    return {
-      type: 'track',
-      uri: track.uri,
-      label: `${sanitizeOneLineText(track.name)} — ${track.artists.map(sanitizeOneLineText).join(', ')}`,
-      ...(track.albumUri ? { albumUri: track.albumUri } : {}),
-    };
-  }
-  return {
-    type: options.type,
-    uri: selected.uri,
-    label: sanitizeOneLineText(selected.name),
-    ...('totalTracks' in selected ? { totalTracks: selected.totalTracks } : {}),
-  };
 }
 
-type TrackSelection = Track | Album | Artist | Playlist;
+type SearchNoun = 'tracks' | 'albums' | 'artists' | 'playlists' | 'podcasts' | 'episodes';
 
 function playlistNumberOutOfRange(number: string): ConfigurationError {
   return new ConfigurationError(
@@ -1673,17 +1789,28 @@ function playlistNumberOutOfRange(number: string): ConfigurationError {
 
 function reportNoResults(
   output: Output,
-  type: 'tracks' | 'albums' | 'artists' | 'playlists',
+  type: SearchNoun,
   query: string,
 ): null {
   output.log(`No ${type} found for "${sanitizeOneLineText(query)}".`);
   return null;
 }
 
-function isSpotifyPlayableType(
-  value: string | undefined,
-): value is 'track' | SpotifyContextType {
-  return value === 'track' || value === 'album' || value === 'artist' || value === 'playlist';
+/** The type word of `play <type> <query>`. `podcast` is another word for `show`. */
+function parsePlayableType(value: string | undefined): PlayableType | null {
+  switch (value) {
+    case 'track':
+    case 'episode':
+    case 'album':
+    case 'artist':
+    case 'playlist':
+    case 'show':
+      return value;
+    case 'podcast':
+      return 'show';
+    default:
+      return null;
+  }
 }
 
 async function applyVolumeInput(

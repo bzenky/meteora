@@ -808,7 +808,7 @@ const SAVED_WORDS = {
 const SAVED_LIBRARY_KINDS = {
   track: 'track',
   episode: 'episode',
-  audiobook: 'show',
+  audiobook: 'audiobook',
 } as const satisfies Record<SavableKind, LibraryItemKind>;
 
 function episodeLyricsProps(playback: CurrentPlayback): { notice: string; heading: string } {

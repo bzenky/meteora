@@ -1,12 +1,13 @@
 import type { SpotifyApi } from '../spotify/client.js';
 import type {
   SpotifyAlbum,
+  SpotifyEpisode,
   SpotifyFullArtist,
   SpotifyPaging,
   SpotifySimplifiedAlbum,
 } from '../spotify/types.js';
-import { mapAlbum, mapAlbumDetail, mapArtist, normalizeLimit } from './mappers.js';
-import type { Album, AlbumDetail, Artist } from './models.js';
+import { mapAlbum, mapAlbumDetail, mapArtist, mapEpisode, normalizeLimit } from './mappers.js';
+import type { Album, AlbumDetail, Artist, Episode, Show } from './models.js';
 import { nextOffsetToken, type OffsetToken, type Page } from './pagination.js';
 
 export class CatalogService {
@@ -22,6 +23,38 @@ export class CatalogService {
       `/artists/${encodeURIComponent(id)}`,
     );
     return mapArtist(artist);
+  }
+
+  /** Newest first. Spotify lists unavailable episodes as null, and they are left out. */
+  async getShowEpisodesPage(
+    show: Pick<Show, 'id' | 'name' | 'uri'>,
+    token?: OffsetToken,
+    limit = 10,
+  ): Promise<Page<Episode, OffsetToken>> {
+    const response = await this.spotify.get<SpotifyPaging<SpotifyEpisode | null>>(
+      `/shows/${encodeURIComponent(show.id)}/episodes`,
+      { query: { limit: normalizeLimit(limit, 10), offset: normalizeOffset(token?.offset) } },
+    );
+    return {
+      items: response.items
+        .map((episode) => mapEpisode(episode, show))
+        .filter((episode): episode is Episode => episode !== null),
+      nextToken: nextOffsetToken(response),
+      total: response.total,
+    };
+  }
+
+  /** The episode at a one-based number, counted as getShowEpisodesPage lists them. */
+  async getShowEpisode(show: Pick<Show, 'id' | 'name' | 'uri'>, number: number): Promise<Episode | null> {
+    let token: OffsetToken | undefined;
+    let remaining = number;
+    do {
+      const page = await this.getShowEpisodesPage(show, token, 50);
+      if (remaining <= page.items.length) return page.items[remaining - 1] ?? null;
+      remaining -= page.items.length;
+      token = page.nextToken ?? undefined;
+    } while (token);
+    return null;
   }
 
   async getArtistAlbumsPage(

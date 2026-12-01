@@ -1,7 +1,15 @@
 import type { SpotifyApi } from '../spotify/client.js';
 import type { SpotifySearchResponse } from '../spotify/types.js';
-import { mapAlbum, mapArtist, mapPlaylist, mapTrack, normalizeLimit } from './mappers.js';
-import type { Album, Artist, Playlist, Track } from './models.js';
+import {
+  mapAlbum,
+  mapArtist,
+  mapEpisode,
+  mapPlaylist,
+  mapShow,
+  mapTrack,
+  normalizeLimit,
+} from './mappers.js';
+import type { Album, Artist, Episode, Playlist, Show, Track } from './models.js';
 
 const DEFAULT_SEARCH_LIMIT = 10;
 
@@ -50,9 +58,30 @@ export class SearchService {
       .map(mapPlaylist);
   }
 
+  async searchShows(
+    query: string,
+    limit = DEFAULT_SEARCH_LIMIT,
+    signal?: AbortSignal,
+  ): Promise<Show[]> {
+    const response = await this.search(query, 'show', limit, signal);
+    return (response?.shows?.items ?? []).map(mapShow).filter((show): show is Show => show !== null);
+  }
+
+  /** Search results leave out each episode's show. */
+  async searchEpisodes(
+    query: string,
+    limit = DEFAULT_SEARCH_LIMIT,
+    signal?: AbortSignal,
+  ): Promise<Episode[]> {
+    const response = await this.search(query, 'episode', limit, signal);
+    return (response?.episodes?.items ?? [])
+      .map((episode) => mapEpisode(episode))
+      .filter((episode): episode is Episode => episode !== null);
+  }
+
   private async search(
     query: string,
-    type: 'track' | 'album' | 'artist' | 'playlist',
+    type: 'track' | 'album' | 'artist' | 'playlist' | 'show' | 'episode',
     limit: number,
     signal?: AbortSignal,
   ): Promise<SpotifySearchResponse | null> {

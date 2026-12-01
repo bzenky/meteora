@@ -110,22 +110,35 @@ export interface SpotifyUpdatePlaylistItemsRequest {
   snapshot_id: string;
 }
 
+export interface SpotifyResumePoint {
+  fully_played: boolean;
+  resume_position_ms: number;
+}
+
+/** A simplified show, as listed by search and /me/shows. */
+export interface SpotifyShow {
+  id?: string | null;
+  uri?: string;
+  name?: string;
+  images?: SpotifyImage[];
+  external_urls?: SpotifyExternalUrls;
+  /** null when the show is an audiobook and the item one of its chapters. */
+  total_episodes?: number | null;
+}
+
 export interface SpotifyEpisode {
   type: 'episode';
   id?: string | null;
   uri?: string;
   name?: string;
   duration_ms?: number;
+  release_date?: string;
+  is_playable?: boolean;
+  resume_point?: SpotifyResumePoint;
   images?: SpotifyImage[];
   external_urls?: SpotifyExternalUrls;
-  /** Audiobook chapters arrive here too, with their audiobook as the show. */
-  show?: {
-    name?: string;
-    uri?: string;
-    images?: SpotifyImage[];
-    /** null when the show is an audiobook and the item one of its chapters. */
-    total_episodes?: number | null;
-  } | null;
+  /** Absent from search results and show episode lists. Audiobook chapters arrive with their audiobook here. */
+  show?: SpotifyShow | null;
 }
 
 export type SpotifyPlaybackItem = SpotifyTrack | SpotifyEpisode | Record<string, unknown>;
@@ -178,6 +191,18 @@ export interface SpotifySearchResponse {
   albums?: SpotifyPaging<SpotifySimplifiedAlbum>;
   artists?: SpotifyPaging<SpotifyFullArtist>;
   playlists?: SpotifyPaging<SpotifySimplifiedPlaylist | null>;
+  shows?: SpotifyPaging<SpotifyShow | null>;
+  episodes?: SpotifyPaging<SpotifyEpisode | null>;
+}
+
+export interface SpotifySavedShow {
+  added_at: string;
+  show: SpotifyShow;
+}
+
+export interface SpotifySavedEpisode {
+  added_at: string;
+  episode: SpotifyEpisode;
 }
 
 export interface SpotifySavedTrack {

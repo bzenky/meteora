@@ -6,11 +6,13 @@ import type {
   AlbumDetail,
   Artist,
   CurrentPlayback,
+  Episode,
   NowPlaying,
   Playlist,
   PlaylistDetail,
   RecentlyPlayedTrack,
   SavedTrack,
+  Show,
   Track,
 } from '../services/models.js';
 import { createProgressBar, formatDuration } from '../utils/time.js';
@@ -173,6 +175,37 @@ export function formatTrack(
   const prefix = index === undefined ? '' : `${index + 1}. `;
   const artists = track.artists.map(sanitizeOneLineText).join(', ');
   return `${prefix}${styles.name(sanitizeOneLineText(track.name))} — ${styles.metadata(artists)} · ${styles.metadata(sanitizeOneLineText(track.album))}`;
+}
+
+export function formatShow(
+  show: Show,
+  index?: number,
+  styles: OutputStyles = plainOutputStyles,
+): string {
+  const prefix = index === undefined ? '' : `${index + 1}. `;
+  const episodes = show.totalEpisodes === 1 ? '1 episode' : `${show.totalEpisodes} episodes`;
+  return `${prefix}${styles.name(sanitizeOneLineText(show.name))} · ${styles.metadata(episodes)}`;
+}
+
+/** Name, show when known, release date, length, and how far the listener got. */
+export function formatEpisode(
+  episode: Episode,
+  index?: number,
+  styles: OutputStyles = plainOutputStyles,
+  options: { withShow?: boolean } = {},
+): string {
+  const prefix = index === undefined ? '' : `${index + 1}. `;
+  const show = episode.show && options.withShow !== false
+    ? ` — ${styles.metadata(sanitizeOneLineText(episode.show))}` : '';
+  const details = [
+    episode.releaseDate ? sanitizeOneLineText(episode.releaseDate) : null,
+    formatDuration(episode.durationMs),
+    episode.resumePoint?.fullyPlayed ? 'played'
+      : episode.resumePoint && episode.resumePoint.positionMs > 0
+        ? `stopped at ${formatDuration(episode.resumePoint.positionMs)}`
+        : null,
+  ].filter((detail): detail is string => detail !== null);
+  return `${prefix}${styles.name(sanitizeOneLineText(episode.name))}${show} · ${styles.metadata(details.join(' · '))}`;
 }
 
 export function formatAlbum(

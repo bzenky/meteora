@@ -5,14 +5,26 @@ import type {
   SpotifyFollowedArtistsResponse,
   SpotifyPaging,
   SpotifySavedAlbum,
+  SpotifySavedEpisode,
+  SpotifySavedShow,
   SpotifySavedTrack,
   SpotifyFullArtist,
   SpotifyTrack,
 } from '../spotify/types.js';
-import { mapAlbum, mapArtist, mapNowPlaying, mapTrack, normalizeLimit } from './mappers.js';
+import {
+  mapAlbum,
+  mapArtist,
+  mapEpisode,
+  mapNowPlaying,
+  mapShow,
+  mapTrack,
+  normalizeLimit,
+} from './mappers.js';
 import {
   savableItem,
   type Artist,
+  type Episode,
+  type Show,
   type NowPlaying,
   type SavedAlbum,
   type SavedTrack,
@@ -30,23 +42,27 @@ import {
 
 const DEFAULT_LIBRARY_LIMIT = 20;
 
-export type LibraryItemKind = 'track' | 'episode' | 'show' | 'album' | 'artist' | 'playlist';
+/** What the listener saves or follows. A podcast and an audiobook share the spotify:show: URI type. */
+export type LibraryItemKind =
+  | 'track'
+  | 'episode'
+  | 'podcast'
+  | 'audiobook'
+  | 'album'
+  | 'artist'
+  | 'playlist';
 
 export const LIBRARY_ITEM_WORDS: Record<LibraryItemKind, { saved: string; removed: string }> = {
   track: { saved: 'Liked', removed: 'Unliked' },
   episode: { saved: 'Saved', removed: 'Removed' },
-  show: { saved: 'Saved', removed: 'Removed' },
+  podcast: { saved: 'Saved', removed: 'Removed' },
+  audiobook: { saved: 'Saved', removed: 'Removed' },
   album: { saved: 'Saved', removed: 'Removed' },
   artist: { saved: 'Followed', removed: 'Unfollowed' },
   playlist: { saved: 'Followed', removed: 'Unfollowed' },
 };
 
 const LIBRARY_ITEM_URI = /^spotify:(track|episode|show|album|artist|playlist):[^:\s]+$/;
-
-export function libraryItemKind(uri: string): LibraryItemKind | null {
-  const match = LIBRARY_ITEM_URI.exec(uri.trim());
-  return match ? (match[1] as LibraryItemKind) : null;
-}
 
 export function ownPlaylistUnfollowRefusal(playlistName: string): string {
   return `You own ${sanitizeOneLineText(playlistName)}. spoti does not unfollow playlists you own, because Spotify treats that as deleting the playlist.`;
@@ -139,6 +155,39 @@ export class LibraryService {
     };
   }
 
+  async getSavedShowsPage(
+    token?: OffsetToken,
+    limit = DEFAULT_LIBRARY_LIMIT,
+  ): Promise<Page<Show, OffsetToken>> {
+    const response = await this.spotify.get<SpotifyPaging<SpotifySavedShow>>('/me/shows', {
+      query: { limit: normalizeLimit(limit), offset: normalizeOffset(token?.offset) },
+    });
+    return {
+      items: response.items
+        .map(({ show }) => mapShow(show))
+        .filter((show): show is Show => show !== null),
+      nextToken: nextOffsetToken(response),
+      total: response.total,
+    };
+  }
+
+  /** The episodes saved to Your Episodes, newest first. */
+  async getSavedEpisodesPage(
+    token?: OffsetToken,
+    limit = DEFAULT_LIBRARY_LIMIT,
+  ): Promise<Page<Episode, OffsetToken>> {
+    const response = await this.spotify.get<SpotifyPaging<SpotifySavedEpisode>>('/me/episodes', {
+      query: { limit: normalizeLimit(limit), offset: normalizeOffset(token?.offset) },
+    });
+    return {
+      items: response.items
+        .map(({ episode }) => mapEpisode(episode))
+        .filter((episode): episode is Episode => episode !== null),
+      nextToken: nextOffsetToken(response),
+      total: response.total,
+    };
+  }
+
   async getFollowedArtistsPage(
     token?: ArtistCursorToken,
     limit = DEFAULT_LIBRARY_LIMIT,
@@ -208,7 +257,7 @@ export class LibraryService {
 }
 
 function requireLibraryUri(uri: string): string {
-  if (libraryItemKind(uri) === null) {
+  if (!LIBRARY_ITEM_URI.test(uri.trim())) {
     throw new AppError(
       `Cannot save or follow "${sanitizeOneLineText(uri)}". Only tracks, episodes, podcasts, audiobooks, albums, artists, and playlists can be added to your library.`,
     );

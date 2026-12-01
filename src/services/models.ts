@@ -21,13 +21,32 @@ export interface Episode {
   id: string;
   uri: string;
   name: string;
-  /** The podcast or audiobook the episode belongs to. */
+  /** The podcast or audiobook the episode belongs to. Empty when Spotify leaves it out, as search does. */
   show: string;
   showUri?: string;
   isAudiobookChapter: boolean;
   imageUrl?: string;
   durationMs: number;
   externalUrl?: string;
+  releaseDate?: string;
+  /** Where the listener stopped. Absent before the first listen. */
+  resumePoint?: { positionMs: number; fullyPlayed: boolean };
+}
+
+/** A podcast. */
+export interface Show {
+  id: string;
+  uri: string;
+  name: string;
+  totalEpisodes: number;
+  imageUrl?: string;
+  externalUrl?: string;
+}
+
+/** Where playing an episode starts: its saved position, unless the listener finished it. */
+export function resumePositionMs(episode: Pick<Episode, 'resumePoint'>): number {
+  const point = episode.resumePoint;
+  return point && !point.fullyPlayed ? point.positionMs : 0;
 }
 
 export type NowPlaying =

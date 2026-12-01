@@ -132,6 +132,25 @@ describe('PlayerService', () => {
     });
   });
 
+  it.each([
+    [
+      'inside its show, where the listener stopped',
+      { uri: 'spotify:episode:ep-1', showUri: 'spotify:show:show-1', resumePoint: { positionMs: 600_000, fullyPlayed: false } },
+      { context_uri: 'spotify:show:show-1', offset: { uri: 'spotify:episode:ep-1' }, position_ms: 600_000 },
+    ],
+    [
+      'alone and from the start once finished',
+      { uri: 'spotify:episode:ep-1', resumePoint: { positionMs: 600_000, fullyPlayed: true } },
+      { uris: ['spotify:episode:ep-1'] },
+    ],
+  ])('plays an episode %s', async (_case, episode, body) => {
+    const api = createApi();
+
+    await new PlayerService(api).playEpisode(episode);
+
+    expect(api.put).toHaveBeenCalledExactlyOnceWith('/me/player/play', { body });
+  });
+
   it('passes cancellation to the current playback request', async () => {
     const api = createApi();
     const signal = new AbortController().signal;

@@ -158,6 +158,96 @@ describe('catalog services', () => {
     ]);
     expect(api.get).toHaveBeenCalledOnce();
   });
+});
 
+/** Shaped like /shows/{id}/episodes: no show on each episode, and null for unavailable ones. */
+function episodeItem(number: number, overrides: Record<string, unknown> = {}) {
+  return {
+    type: 'episode',
+    id: `ep-${number}`,
+    uri: `spotify:episode:ep-${number}`,
+    name: `Episode ${number}`,
+    duration_ms: 60_000,
+    release_date: '2026-11-30',
+    is_playable: true,
+    resume_point: { fully_played: false, resume_position_ms: 0 },
+    ...overrides,
+  };
+}
 
+const show = { id: 'show-1', name: 'The Rest Is History', uri: 'spotify:show:show-1' };
+
+describe('podcasts', () => {
+  it('searches podcasts and episodes, dropping null and unplayable results', async () => {
+    const api = createApi();
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({
+        shows: {
+          items: [null, { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', total_episodes: 746, images: [] }],
+        },
+      })
+      .mockResolvedValueOnce({
+        episodes: { items: [episodeItem(1), null, episodeItem(2, { is_playable: false })] },
+      });
+    const search = new SearchService(api);
+
+    await expect(search.searchShows('history')).resolves.toEqual([
+      { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', totalEpisodes: 746 },
+    ]);
+    await expect(search.searchEpisodes('history')).resolves.toEqual([
+      {
+        id: 'ep-1',
+        uri: 'spotify:episode:ep-1',
+        name: 'Episode 1',
+        show: '',
+        isAudiobookChapter: false,
+        durationMs: 60_000,
+        releaseDate: '2026-11-30',
+        resumePoint: { positionMs: 0, fullyPlayed: false },
+      },
+    ]);
+    expect(api.get).toHaveBeenLastCalledWith('/search', { query: { q: 'history', type: 'episode', limit: 10 } });
+  });
+
+  it('lists a show\'s episodes with the show filled in and null entries left out', async () => {
+    const api = createApi();
+    vi.mocked(api.get).mockResolvedValue({
+      items: [null, episodeItem(727)],
+      limit: 10,
+      offset: 0,
+      total: 746,
+      next: 'https://api.spotify.com/v1/shows/show-1/episodes?offset=10',
+    });
+
+    const page = await new CatalogService(api).getShowEpisodesPage(show, undefined, 10);
+
+    expect(api.get).toHaveBeenCalledWith('/shows/show-1/episodes', { query: { limit: 10, offset: 0 } });
+    expect(page.items.map((episode) => [episode.name, episode.show, episode.showUri])).toEqual([
+      ['Episode 727', 'The Rest Is History', 'spotify:show:show-1'],
+    ]);
+    expect(page.nextToken).toEqual({ offset: 10 });
+    expect(page.total).toBe(746);
+  });
+
+  it('finds an episode by number across pages, counting as the list shows them', async () => {
+    const api = createApi();
+    const firstPage = [null, ...Array.from({ length: 49 }, (_, index) => episodeItem(index + 1))];
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({ items: firstPage, limit: 50, offset: 0, total: 60, next: 'next' })
+      .mockResolvedValueOnce({
+        items: Array.from({ length: 10 }, (_, index) => episodeItem(index + 50)),
+        limit: 50,
+        offset: 50,
+        total: 60,
+        next: null,
+      });
+    const catalog = new CatalogService(api);
+
+    await expect(catalog.getShowEpisode(show, 50)).resolves.toMatchObject({ name: 'Episode 50' });
+    expect(api.get).toHaveBeenLastCalledWith('/shows/show-1/episodes', { query: { limit: 50, offset: 50 } });
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({ items: firstPage, limit: 50, offset: 0, total: 60, next: 'next' })
+      .mockResolvedValueOnce({ items: [], limit: 50, offset: 50, total: 60, next: null });
+    await expect(catalog.getShowEpisode(show, 60)).resolves.toBeNull();
+  });
 });

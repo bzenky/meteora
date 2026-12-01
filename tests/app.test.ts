@@ -6,7 +6,7 @@ import type { CatalogService } from '../src/services/catalog.service.js';
 import type { DeviceService } from '../src/services/device.service.js';
 import type { LibraryService } from '../src/services/library.service.js';
 import type { LyricsService } from '../src/services/lyrics.service.js';
-import type { Album, Artist, CurrentPlayback, Playlist, Track } from '../src/services/models.js';
+import type { Album, Artist, CurrentPlayback, Episode, Playlist, Show, Track } from '../src/services/models.js';
 import type { PlayerService } from '../src/services/player.service.js';
 import type { PlaylistService } from '../src/services/playlist.service.js';
 import type { QueueService } from '../src/services/queue.service.js';
@@ -71,10 +71,13 @@ function dependencies() {
       getArtist: vi.fn(),
       getArtistAlbums: vi.fn(),
       getArtistAlbumsPage: vi.fn(),
+      getShowEpisodesPage: vi.fn(),
+      getShowEpisode: vi.fn(),
     } as unknown as CatalogService,
     player: {
       playTrack: vi.fn(),
       playContext: vi.fn(),
+      playEpisode: vi.fn(),
       getShuffleState: vi.fn(),
       setShuffle: vi.fn(),
       getRepeatState: vi.fn(),
@@ -95,6 +98,8 @@ function dependencies() {
       searchAlbums: vi.fn(),
       searchArtists: vi.fn(),
       searchPlaylists: vi.fn(),
+      searchShows: vi.fn(),
+      searchEpisodes: vi.fn(),
     } as unknown as SearchService,
     playlist: {
       listPlaylists: vi.fn(),
@@ -114,6 +119,8 @@ function dependencies() {
       getLikedTracksPage: vi.fn(),
       getSavedAlbumsPage: vi.fn(),
       getFollowedArtistsPage: vi.fn(),
+      getSavedShowsPage: vi.fn(),
+      getSavedEpisodesPage: vi.fn(),
       saveItem: vi.fn(),
       removeItem: vi.fn(),
       saveCurrentItem: vi.fn(),
@@ -152,6 +159,8 @@ function dependencies() {
     chooseAlbum: vi.fn(),
     chooseArtist: vi.fn(),
     choosePlaylist: vi.fn(),
+    chooseShow: vi.fn(),
+    chooseEpisode: vi.fn(),
     choosePageAction: vi.fn().mockResolvedValue({ type: 'cancel' }),
     chooseAlbumAction: vi.fn(),
     chooseArtistAction: vi.fn(),
@@ -1194,10 +1203,10 @@ describe('CLI application', () => {
     const deps = dependencies();
 
     await expect(run(['play', 'Numb', '--track', '2'], deps)).rejects.toThrow(
-      '--track works only with an album or playlist',
+      '--track works only with an album, playlist, or podcast',
     );
     await expect(run(['play', 'artist', 'Linkin Park', '--track', '2'], deps)).rejects.toThrow(
-      '--track works only with an album or playlist',
+      '--track works only with an album, playlist, or podcast',
     );
     expect(deps.search.searchTracks).not.toHaveBeenCalled();
     expect(deps.search.searchArtists).not.toHaveBeenCalled();
@@ -1542,6 +1551,117 @@ describe('CLI application', () => {
     expect(deps.messages.join('\n')).toContain('Liked tracks — page 2 · 2-2 of 2');
   });
 
+  describe('podcasts', () => {
+    const show: Show = { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', totalEpisodes: 746 };
+    const latest: Episode = {
+      id: 'ep-727',
+      uri: 'spotify:episode:ep-727',
+      name: '727. Age of Extinction',
+      show: show.name,
+      showUri: show.uri,
+      isAudiobookChapter: false,
+      durationMs: 4_580_117,
+      releaseDate: '2026-11-30',
+      resumePoint: { positionMs: 600_000, fullyPlayed: false },
+    };
+
+    it('plays the latest episode of a searched podcast, or the --track numbered one', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.search.searchShows).mockResolvedValue([show]);
+      vi.mocked(deps.catalog.getShowEpisode).mockResolvedValue(latest);
+
+      await run(['play', 'show', 'rest', 'is', 'history', '--first', '--no-watch'], deps);
+      await run(['play', 'podcast', 'rest', '--first', '--track', '3', '--no-watch'], deps);
+
+      expect(deps.search.searchShows).toHaveBeenCalledWith('rest is history');
+      expect(deps.catalog.getShowEpisode).toHaveBeenNthCalledWith(1, show, 1);
+      expect(deps.catalog.getShowEpisode).toHaveBeenNthCalledWith(2, show, 3);
+      expect(deps.player.playEpisode).toHaveBeenCalledWith(latest);
+      expect(deps.messages).toEqual([
+        '▶ Playing 727. Age of Extinction — The Rest Is History',
+        '▶ Playing 727. Age of Extinction — The Rest Is History, episode 3',
+      ]);
+    });
+
+    it('explains a missing episode number without starting playback', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.search.searchShows).mockResolvedValue([show]);
+      vi.mocked(deps.catalog.getShowEpisode).mockResolvedValue(null);
+
+      await expect(run(['play', 'show', 'rest', '--first', '--track', '900'], deps)).rejects.toThrow(
+        '"The Rest Is History" has no episode 900. To list its episodes, run: spoti podcast The Rest Is History',
+      );
+      expect(deps.player.playEpisode).not.toHaveBeenCalled();
+    });
+
+    it('plays a searched episode', async () => {
+      const deps = dependencies();
+      const found: Episode = { ...latest, show: '' };
+      delete found.showUri;
+      vi.mocked(deps.search.searchEpisodes).mockResolvedValue([found]);
+      vi.mocked(deps.chooseEpisode).mockResolvedValue(found);
+
+      await run(['play', 'episode', 'age', 'of', 'extinction', '--no-watch'], deps);
+
+      expect(deps.chooseEpisode).toHaveBeenCalledWith([found]);
+      expect(deps.player.playEpisode).toHaveBeenCalledWith(found);
+      expect(deps.messages).toEqual(['▶ Playing 727. Age of Extinction']);
+    });
+
+    it('lists the episodes of a searched podcast and plays the selected one', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.search.searchShows).mockResolvedValue([show]);
+      vi.mocked(deps.chooseShow).mockResolvedValue(show);
+      vi.mocked(deps.catalog.getShowEpisodesPage).mockResolvedValue({ items: [latest], nextToken: null, total: 746 });
+      deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
+
+      await run(['podcast', 'rest'], deps);
+
+      expect(deps.catalog.getShowEpisodesPage).toHaveBeenCalledWith(show, undefined, 10);
+      expect(deps.messages[0]).toContain('The Rest Is History episodes — page 1 · 1-1 of 746');
+      expect(deps.messages[0]).toContain('1. 727. Age of Extinction · 2026-11-30 · 1:16:20 · stopped at 10:00');
+      expect(deps.player.playEpisode).toHaveBeenCalledWith(latest);
+    });
+
+    it('browses saved podcasts into their episodes, and saved episodes', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.library.getSavedShowsPage).mockResolvedValue({ items: [show], nextToken: null, total: 1 });
+      vi.mocked(deps.catalog.getShowEpisodesPage).mockResolvedValue({ items: [latest], nextToken: null });
+      vi.mocked(deps.library.getSavedEpisodesPage).mockResolvedValue({
+        items: [{ ...latest, resumePoint: { positionMs: 0, fullyPlayed: true } }],
+        nextToken: null,
+        total: 1,
+      });
+      deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
+
+      await run(['podcasts', '--limit', '5'], deps);
+      await run(['episodes'], deps);
+
+      expect(deps.library.getSavedShowsPage).toHaveBeenCalledWith(undefined, 5);
+      expect(deps.messages[0]).toContain('1. The Rest Is History · 746 episodes');
+      expect(deps.library.getSavedEpisodesPage).toHaveBeenCalledWith(undefined, 20);
+      expect(deps.messages.join('\n')).toContain(
+        '1. 727. Age of Extinction — The Rest Is History · 2026-11-30 · 1:16:20 · played',
+      );
+      expect(deps.player.playEpisode).toHaveBeenCalledTimes(2);
+    });
+
+    it('saves and removes a searched podcast', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.search.searchShows).mockResolvedValue([show]);
+
+      await run(['save', 'podcast', 'rest', '--first'], deps);
+      await run(['unsave', 'podcast', 'rest', '--first'], deps);
+
+      expect(deps.library.saveItem).toHaveBeenCalledWith(show.uri);
+      expect(deps.library.removeItem).toHaveBeenCalledWith(show.uri);
+      expect(deps.messages).toEqual([
+        '✓ Saved podcast The Rest Is History',
+        '✓ Removed podcast The Rest Is History',
+      ]);
+    });
+  });
+
   it('lists saved albums and plays the selected one', async () => {
     const deps = dependencies();
     vi.mocked(deps.library.getSavedAlbumsPage).mockResolvedValue({
@@ -1657,8 +1777,8 @@ describe('CLI application', () => {
   });
 
   it.each([
-    [['save', 'artist', 'x'], 'Choose what to save: album.'],
-    [['unsave', 'playlist', 'x'], 'Choose what to unsave: album.'],
+    [['save', 'artist', 'x'], 'Choose what to save: album or podcast.'],
+    [['unsave', 'playlist', 'x'], 'Choose what to unsave: album or podcast.'],
     [['follow', 'album', 'x'], 'Choose what to follow: artist or playlist.'],
     [['unfollow', 'track', 'x'], 'Choose what to unfollow: artist or playlist.'],
   ])('rejects the unsupported library target in %j before searching', async (args, message) => {

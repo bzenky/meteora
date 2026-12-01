@@ -41,6 +41,9 @@ const commands = [
   'unlike',
   'albums',
   'following',
+  'podcast',
+  'podcasts',
+  'episodes',
   'save',
   'unsave',
   'follow',
@@ -76,6 +79,7 @@ const aliases = [
   'rst',
   'alb',
   'art',
+  'pod',
   'tt',
   'ta',
 ] as const;
@@ -156,7 +160,7 @@ describe('generateCompletionScript', () => {
   });
 
   it('offers the library commands where each shell lists commands', () => {
-    const words = 'albums following save unsave follow unfollow';
+    const words = 'albums following podcast podcasts episodes save unsave follow unfollow';
     expect(generateCompletionScript('bash')).toContain(`unlike ${words} recent`);
     expect(generateCompletionScript('fish')).toContain(`unlike ${words} recent`);
     for (const word of words.split(' ')) {
