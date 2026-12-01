@@ -106,6 +106,9 @@ function createTuiProps(player: TuiPlayer, search: TuiSearch) {
       getPlaylistItemsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
       updatePlaylistDetails: vi.fn().mockResolvedValue(undefined),
       addItems: vi.fn().mockResolvedValue(undefined),
+      removeItem: vi.fn().mockResolvedValue(undefined),
+      moveItem: vi.fn().mockResolvedValue(undefined),
+      getItemAt: vi.fn().mockResolvedValue(null),
     },
     auth: {
       getCurrentUser: vi.fn().mockResolvedValue({ id: 'user-1', displayName: 'Zenky' }),

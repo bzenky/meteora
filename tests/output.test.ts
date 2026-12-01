@@ -63,6 +63,7 @@ const playlist: PlaylistDetail = {
   uri: 'spotify:playlist:1',
   name: 'Night Drive',
   description: 'Songs for late roads',
+  ownerId: 'alex',
   ownerName: 'Alex',
   isPublic: true,
   totalTracks: 1,

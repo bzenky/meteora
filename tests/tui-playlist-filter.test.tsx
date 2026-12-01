@@ -97,7 +97,7 @@ describe('playlist filtering', () => {
       await vi.waitFor(() => expect(props.player.playTrack).toHaveBeenCalledTimes(2));
       expect(props.player.playTrack).toHaveBeenLastCalledWith(track.uri, expect.any(AbortSignal));
       for (let i = 0; i < 5; i += 1) view.stdin.write('\u007f');
-      for (const [letter, query] of [['n', 'n'], ['p', 'np'], ['e', 'npe']]) {
+      for (const [letter, query] of [['n', 'n'], ['p', 'np'], ['e', 'npe']] as const) {
         view.stdin.write(letter);
         await vi.waitFor(() => expect(frame(view)).toContain(`Filter: ${query}`));
       }
@@ -277,7 +277,7 @@ describe('playlist filtering', () => {
       await vi.waitFor(() => expect(frame(view)).toContain('› Original row'));
       view.stdin.write('/');
       await vi.waitFor(() => expect(frame(view)).toContain('4 tracks loaded'));
-      for (const [letter, query] of [['n', 'n'], ['p', 'np'], ['e', 'npe'], ['m', 'npem']]) {
+      for (const [letter, query] of [['n', 'n'], ['p', 'np'], ['e', 'npe'], ['m', 'npem']] as const) {
         view.stdin.write(letter);
         await vi.waitFor(() => expect(frame(view)).toContain(`Filter: ${query}`));
       }

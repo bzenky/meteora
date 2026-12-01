@@ -23,6 +23,7 @@ const playlist: Playlist = {
   uri: 'spotify:playlist:playlist-1',
   name: 'Workout',
   description: '',
+  ownerId: 'user-1',
   ownerName: 'Zenky',
   isPublic: false,
   totalTracks: 2,
@@ -53,8 +54,8 @@ function renderPicker(
     <PlaylistPickerScreen
       playlists={deps.playlists}
       track={track}
-      sessionCache={options.sessionCache}
-      availableRows={options.availableRows}
+      {...(options.sessionCache ? { sessionCache: options.sessionCache } : {})}
+      {...(options.availableRows === undefined ? {} : { availableRows: options.availableRows })}
       onAdded={deps.onAdded}
       onBack={deps.onBack}
     />,
