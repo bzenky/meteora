@@ -117,12 +117,13 @@ const CATEGORIES: readonly LibraryCategory[] = [
   'albums',
   'artists',
   'liked',
-  'podcasts',
-  'episodes',
-  'audiobooks',
   'recent',
   'top-tracks',
   'top-artists',
+  // Last, so every older category keeps its place; ← from Playlists reaches them first.
+  'podcasts',
+  'episodes',
+  'audiobooks',
 ];
 const LABELS: Record<LibraryCategory, string> = {
   playlists: 'Playlists',
@@ -138,6 +139,12 @@ const LABELS: Record<LibraryCategory, string> = {
 };
 const TOP_RANGES: readonly TopItemsRange[] = ['short_term', 'medium_term', 'long_term'];
 const LIBRARY_PAGE_SIZE = 20;
+/**
+ * A category switch that follows another within this long waits this long
+ * before loading, so holding Tab sends no request for the categories it passes.
+ * A switch after a pause loads at once.
+ */
+export const CATEGORY_SETTLE_MS = 250;
 const PLAYLIST_TRACK_PAGE_SIZE = 50;
 
 export function LibraryScreen({
@@ -153,6 +160,9 @@ export function LibraryScreen({
   onExit,
 }: LibraryScreenProps) {
   const [location, setLocation] = useState<Location>({ kind: 'category', category: 'playlists' });
+  // Keys can arrive before React re-renders, so category switches read and move this, not `location`.
+  const locationRef = useRef(location);
+  locationRef.current = location;
   const [pageIndex, setPageIndex] = useState(0);
   const [topRange, setTopRange] = useState<TopItemsRange>('medium_term');
   const [page, setPage] = useState<CachedPage | null>(null);
@@ -183,6 +193,9 @@ export function LibraryScreen({
   const request = useRef<AbortController | null>(null);
   const requestVersion = useRef(0);
   const restoreSelection = useRef<number | null>(null);
+  /** Set by a category switch in a burst of switches, so the next load waits for the burst to end. */
+  const settleNextLoad = useRef(false);
+  const lastCategorySwitchAt = useRef(Number.NEGATIVE_INFINITY);
 
   const locationKey = getLocationKey(location, topRange);
 
@@ -196,6 +209,8 @@ export function LibraryScreen({
 
   useEffect(() => {
     const version = ++requestVersion.current;
+    const settle = settleNextLoad.current;
+    settleNextLoad.current = false;
     request.current?.abort();
     request.current = null;
     setSelectedIndex(0);
@@ -253,8 +268,10 @@ export function LibraryScreen({
       }
     };
 
-    void load();
+    const timer = settle ? setTimeout(() => void load(), CATEGORY_SETTLE_MS) : undefined;
+    if (!settle) void load();
     return () => {
+      clearTimeout(timer);
       active = false;
       requestVersion.current += 1;
       request.current?.abort();
@@ -320,16 +337,22 @@ export function LibraryScreen({
 
   const changeCategory = useCallback(
     (direction: -1 | 1) => {
-      if (location.kind !== 'category' || loading || playing) return;
-      const current = CATEGORIES.indexOf(location.category);
+      // A category still loading does not hold Tab: leaving it cancels its load before it is sent.
+      const from = locationRef.current;
+      if (from.kind !== 'category' || playing) return;
+      const current = CATEGORIES.indexOf(from.category);
       const category = CATEGORIES[(current + direction + CATEGORIES.length) % CATEGORIES.length];
       if (!category) return;
       const nextLocation: Location = { kind: 'category', category };
+      const now = Date.now();
+      settleNextLoad.current = now - lastCategorySwitchAt.current < CATEGORY_SETTLE_MS;
+      lastCategorySwitchAt.current = now;
+      locationRef.current = nextLocation;
       setWarning(null);
       setLocation(nextLocation);
       setPageIndex(getSession(sessions, getLocationKey(nextLocation, topRange)).index);
     },
-    [loading, location, playing, sessions, topRange],
+    [playing, sessions, topRange],
   );
 
   const goBack = useCallback(() => {
@@ -710,6 +733,11 @@ export function LibraryScreen({
       }
       return;
     }
+    // Switching category works while a page loads, so passing a category never waits for Spotify.
+    if (location.kind === 'category' && (key.tab || key.rightArrow || key.leftArrow)) {
+      if (!saving && !togglingSaved) changeCategory(key.leftArrow ? -1 : 1);
+      return;
+    }
     if (loading || playing || saving || togglingSaved) return;
     if (input === 'h' && !error) {
       void toggleSelectedSaved();
@@ -735,14 +763,6 @@ export function LibraryScreen({
     }
     if (error && (input === 'r' || key.return)) {
       setRetryVersion((current) => current + 1);
-      return;
-    }
-    if (location.kind === 'category' && (key.tab || key.rightArrow)) {
-      changeCategory(1);
-      return;
-    }
-    if (location.kind === 'category' && key.leftArrow) {
-      changeCategory(-1);
       return;
     }
     if (

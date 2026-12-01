@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Podcasts. `spoti play show <query>` plays a podcast's newest episode, and `--track <number>` plays that episode, newest first; `podcast` works as another word for `show`. `spoti play episode <query>` plays a searched episode. `spoti podcast <query>` lists a podcast's episodes with their date, length, and how far you listened, and plays the one you select. `spoti podcasts` opens your saved podcasts the same way, `spoti episodes` lists the episodes saved to Your Episodes, and `spoti save|unsave podcast <query>` saves and removes podcasts.
 - Audiobooks. `spoti play audiobook <query>` continues an audiobook where you stopped, and `--track <number>` plays that chapter. `spoti audiobook <query>` lists an audiobook's chapters with how far you listened, `spoti audiobooks` opens your saved audiobooks the same way, and `spoti save|unsave audiobook <query>` saves and removes them. Audiobooks are available only where Spotify sells them.
 - Episodes and chapters start where you stopped listening, unless you finished them.
-- The interactive Library has Podcasts, Episodes, and Audiobooks categories. Enter opens a podcast's episodes or an audiobook's chapters and plays the one you select. Search has Podcasts, Episodes, and Audiobooks categories: Enter plays a podcast's newest episode or continues an audiobook. `h` saves and removes podcasts, episodes, and audiobooks in both.
+- The interactive Library has Podcasts, Episodes, and Audiobooks categories, after Top artists, so ← from Playlists reaches them. Enter opens a podcast's episodes or an audiobook's chapters and plays the one you select. Search has Podcasts, Episodes, and Audiobooks categories: Enter plays a podcast's newest episode or continues an audiobook. `h` saves and removes podcasts, episodes, and audiobooks in both.
 - `spoti now`, `--watch`, and the interactive Player and Lyrics screens show a playing podcast episode or audiobook chapter, with its show or audiobook. Before, spoti reported that nothing was playing.
 - `spoti like` and `spoti unlike`, and `h` on Player and Lyrics, save or remove the playing podcast episode. For an audiobook chapter they save or remove the audiobook, because Spotify cannot save a single chapter.
 - Durations of an hour or more show hours, such as `1:16:20` instead of `76:20`.
@@ -28,6 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - When Spotify blocks repeat or previous for a podcast or audiobook, spoti says why instead of "Restriction violated".
 - `spoti lyrics`, `spoti add`, and `a` on Player say that podcasts and audiobooks have no lyrics and cannot be added to playlists, instead of saying that nothing is playing.
 - On Search, switching category while a result was starting no longer leaves "Starting playback…" on screen and Enter ignored.
+- Library switches category while one is still loading, instead of ignoring Tab and the arrows until Spotify answers. A category you pass within a quarter second is not loaded, so holding Tab sends at most two requests.
+- Library and Search no longer lose a category switch when Tab or the arrows are pressed faster than the screen redraws.
 - After `n` or `p` on the Lyrics screen, the previous song's lyrics no longer come back before the new ones load. Spotify can report the old song for a moment after a skip, so spoti keeps "Loading the next song…" up and asks again every 2 seconds until the new song arrives, for at most 10 seconds.
 
 ## [1.17.0] - 2026-12-01

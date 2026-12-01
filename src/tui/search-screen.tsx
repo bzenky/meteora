@@ -94,6 +94,8 @@ export function SearchScreen({
   // Keys can arrive before React re-renders, so input handlers read and extend this, not `query`.
   const queryRef = useRef('');
   const [category, setCategory] = useState<SearchCategory>('track');
+  // Keys can arrive before React re-renders, so category switches read and move this, not `category`.
+  const categoryRef = useRef<SearchCategory>('track');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -185,9 +187,10 @@ export function SearchScreen({
 
   const changeCategory = useCallback(
     (direction: -1 | 1) => {
-      const currentIndex = CATEGORIES.indexOf(category);
+      const currentIndex = CATEGORIES.indexOf(categoryRef.current);
       const nextCategory = CATEGORIES[(currentIndex + direction + CATEGORIES.length) % CATEGORIES.length];
       if (!nextCategory) return;
+      categoryRef.current = nextCategory;
       setCategory(nextCategory);
       setResults(null);
       setSelectedIndex(0);
@@ -195,7 +198,7 @@ export function SearchScreen({
       setConfirmation(null);
       if (queryRef.current.trim()) void runSearch(nextCategory, queryRef.current);
     },
-    [category, runSearch],
+    [runSearch],
   );
 
   const playSelected = useCallback(async () => {

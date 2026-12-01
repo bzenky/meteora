@@ -349,5 +349,27 @@ describe('SearchScreen', () => {
     expect(deps.player.playTrack).toHaveBeenCalledTimes(2);
     view.unmount();
   });
+
+  it('counts every Tab pressed faster than the screen redraws', async () => {
+    const deps = dependencies();
+    const view = render(
+      <SearchScreen
+        search={deps.search}
+        player={deps.player}
+        catalog={deps.catalog}
+        library={deps.library}
+        auth={deps.auth}
+        onBack={vi.fn()}
+        onExit={vi.fn()}
+      />,
+    );
+    view.stdin.write('n');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Search: n▌'));
+
+    for (let press = 0; press < 4; press += 1) view.stdin.write('\t');
+    await vi.waitFor(() => expect(deps.search.searchShows).toHaveBeenCalledWith('n', 10, expect.any(AbortSignal)));
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('No podcasts found.'));
+    view.unmount();
+  });
 });
 

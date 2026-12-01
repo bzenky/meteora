@@ -13,6 +13,7 @@ import type {
 } from '../src/services/models.js';
 import type { Page, OffsetToken, RecentCursorToken } from '../src/services/pagination.js';
 import {
+  CATEGORY_SETTLE_MS,
   LibraryScreen,
   type LibrarySessionCache,
   type LibraryPlayer,
@@ -119,13 +120,9 @@ async function openLiked(view: ReturnType<typeof renderLibrary>): Promise<void> 
   view.stdin.write('\t');
 }
 
-/** From Liked, tabs past the empty Podcasts, Episodes, and Audiobooks categories to Recent. */
-async function tabFromLikedToRecent(view: ReturnType<typeof renderLibrary>): Promise<void> {
-  for (const empty of ['No podcasts found.', 'No episodes found.', 'No audiobooks found.']) {
-    view.stdin.write('\t');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain(empty));
-  }
-  view.stdin.write('\t');
+/** From Playlists, goes left (wrapping) to the category `steps` places before it. */
+async function leftFromPlaylists(view: ReturnType<typeof renderLibrary>, steps: number): Promise<void> {
+  for (let step = 0; step < steps; step += 1) view.stdin.write('\u001B[D');
 }
 
 describe('LibraryScreen', () => {
@@ -155,7 +152,7 @@ describe('LibraryScreen', () => {
     );
     await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ Playing Numb'));
 
-    await tabFromLikedToRecent(view);
+    view.stdin.write('\t');
     await vi.waitFor(() => expect(view.lastFrame()).toContain('played 2026-09-04T00:00:00Z'));
     expect(deps.recent.getRecentlyPlayedPage).toHaveBeenCalledWith(
       undefined,
@@ -224,7 +221,7 @@ describe('LibraryScreen', () => {
     );
 
     view.stdin.write('\u001B');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Playlists  Albums  Artists  Liked  Podcasts  Episodes  Audiobooks  Recent'));
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Playlists  Albums  Artists  Liked  Recent  Top tracks  Top artists  Podcasts  Episodes  Audiobooks'));
     expect(deps.onBack).not.toHaveBeenCalled();
     view.stdin.write('\u001B');
     await vi.waitFor(() => expect(deps.onBack).toHaveBeenCalledOnce());
@@ -544,7 +541,7 @@ describe('LibraryScreen', () => {
     await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
     await openLiked(view);
     await vi.waitFor(() => expect(view.lastFrame()).toContain('liked 2026'));
-    await tabFromLikedToRecent(view);
+    view.stdin.write('\t');
     await vi.waitFor(() => expect(view.lastFrame()).toContain('played first'));
     view.stdin.write('n');
 
@@ -648,8 +645,7 @@ describe('LibraryScreen', () => {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
       vi.mocked(deps.library.getTopTracksPage).mockResolvedValue({ items: [], nextToken: null });
       await tabThrough(view, [
-        'No albums found.', 'No artists found.', 'liked 2026', 'No podcasts found.', 'No episodes found.',
-        'No audiobooks found.', 'played 2026', 'No top tracks found.', '› Linkin Park',
+        'No albums found.', 'No artists found.', 'liked 2026', 'played 2026', 'No top tracks found.', '› Linkin Park',
       ]);
 
       view.stdin.write('h');
@@ -789,6 +785,53 @@ describe('LibraryScreen', () => {
     });
   });
 
+  it('loads a category at once when the listener switches after a pause', async () => {
+    const deps = dependencies();
+    const view = renderLibrary(deps);
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+    await new Promise((resolve) => setTimeout(resolve, CATEGORY_SETTLE_MS));
+
+    const switchedAt = Date.now();
+    view.stdin.write('\t');
+    await vi.waitFor(() => expect(deps.library.getSavedAlbumsPage).toHaveBeenCalledOnce());
+    expect(Date.now() - switchedAt).toBeLessThan(CATEGORY_SETTLE_MS);
+    view.unmount();
+  });
+
+  it('sends no request for the categories a burst of Tabs passes, and loads where it stops', async () => {
+    const deps = dependencies();
+    const view = renderLibrary(deps);
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+    await new Promise((resolve) => setTimeout(resolve, CATEGORY_SETTLE_MS));
+
+    for (let press = 0; press < 4; press += 1) view.stdin.write('\t');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('played 2026'));
+
+    expect(deps.library.getSavedAlbumsPage).not.toHaveBeenCalled();
+    expect(deps.library.getFollowedArtistsPage).not.toHaveBeenCalled();
+    expect(deps.library.getLikedTracksPage).not.toHaveBeenCalled();
+    expect(deps.recent.getRecentlyPlayedPage).toHaveBeenCalledOnce();
+    view.unmount();
+  });
+
+  it('moves on from a category whose request is in flight and cancels that request', async () => {
+    const deps = dependencies();
+    let albumsSignal: AbortSignal | undefined;
+    vi.mocked(deps.library.getSavedAlbumsPage).mockImplementation((_token, _limit, signal) => {
+      albumsSignal = signal;
+      return new Promise(() => undefined);
+    });
+    const view = renderLibrary(deps);
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+
+    view.stdin.write('\t');
+    await vi.waitFor(() => expect(deps.library.getSavedAlbumsPage).toHaveBeenCalledOnce());
+    view.stdin.write('\t');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('No artists found.'));
+    expect(albumsSignal?.aborted).toBe(true);
+    view.unmount();
+  });
+
   describe('podcasts and audiobooks', () => {
     const show: Show = { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', totalEpisodes: 746 };
     const episode: Episode = {
@@ -815,11 +858,6 @@ describe('LibraryScreen', () => {
       durationMs: 2_620_000,
     };
 
-    async function tabToPodcasts(view: ReturnType<typeof renderLibrary>): Promise<void> {
-      await openLiked(view);
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('liked 2026'));
-      view.stdin.write('\t');
-    }
 
     it('opens a saved podcast, plays an episode where the listener stopped, and backs out to Podcasts', async () => {
       const deps = dependencies();
@@ -828,7 +866,7 @@ describe('LibraryScreen', () => {
       const view = renderLibrary(deps);
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
 
-      await tabToPodcasts(view);
+      await leftFromPlaylists(view, 3);
       await vi.waitFor(() => expect(view.lastFrame()).toContain('› The Rest Is History · 746 episodes'));
       expect(view.lastFrame()).toContain('Enter open/play');
       view.stdin.write('\r');
@@ -852,9 +890,7 @@ describe('LibraryScreen', () => {
       const view = renderLibrary(deps);
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
 
-      await tabToPodcasts(view);
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('No podcasts found.'));
-      view.stdin.write('\t');
+      await leftFromPlaylists(view, 2);
       await vi.waitFor(() => expect(view.lastFrame()).toContain('› 727. Age of Extinction — The Rest Is History'));
       view.stdin.write('\r');
       await vi.waitFor(() => expect(deps.player.playEpisode).toHaveBeenCalledWith(episode, expect.any(AbortSignal)));
@@ -869,11 +905,7 @@ describe('LibraryScreen', () => {
       const view = renderLibrary(deps);
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
 
-      await tabToPodcasts(view);
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('No podcasts found.'));
-      view.stdin.write('\t');
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('No episodes found.'));
-      view.stdin.write('\t');
+      await leftFromPlaylists(view, 1);
       await vi.waitFor(() => expect(view.lastFrame()).toContain('› The Alaskans — Steven Rinella · 14 chapters'));
       view.stdin.write('\r');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Audiobook chapters'));

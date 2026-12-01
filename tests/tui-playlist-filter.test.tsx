@@ -165,7 +165,7 @@ describe('playlist filtering', () => {
       view.stdin.write('\r');
       await vi.waitFor(() => expect(props.player.playTrack).toHaveBeenCalledWith(track.uri, expect.any(AbortSignal)));
       view.stdin.write('\u001b');
-      await vi.waitFor(() => expect(frame(view)).toContain('Playlists  Albums  Artists  Liked  Podcasts  Episodes  Audiobooks  Recent'));
+      await vi.waitFor(() => expect(frame(view)).toContain('Playlists  Albums  Artists  Liked  Recent  Top tracks  Top artists  Podcasts  Episodes  Audiobooks'));
       expect(props.onBack).not.toHaveBeenCalled();
     } finally { view.unmount(); }
   });
