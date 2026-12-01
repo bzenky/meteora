@@ -775,6 +775,66 @@ describe('TuiApp', () => {
     view.unmount();
   });
 
+  it('shows a loading state instead of the old lyrics when a song ends, and fetches the next one right away', async () => {
+    const player = createPlayer();
+    const endingPlayback: CurrentPlayback = { ...playback, progressMs: playback.track.durationMs - 200 };
+    const nextPlayback: CurrentPlayback = {
+      ...playback,
+      progressMs: 0,
+      track: { ...playback.track, id: 'track-2', uri: 'spotify:track:track-2', name: 'Faint' },
+    };
+    let releaseNext: (() => void) | undefined;
+    vi.mocked(player.getCurrentPlayback)
+      .mockResolvedValueOnce(endingPlayback)
+      .mockImplementation(async () => {
+        await new Promise<void>((resolve) => { releaseNext = resolve; });
+        return nextPlayback;
+      });
+    const props = createTuiProps(player, createSearch());
+    vi.mocked(props.lyrics.getLyrics).mockImplementation(async (track) => ({
+      id: 1, trackName: track.name, artistName: 'Linkin Park', albumName: 'Meteora',
+      durationSeconds: 196, instrumental: false, syncedLyrics: null,
+      plainLyrics: track.id === playback.track.id ? 'First track lyrics' : 'Next track lyrics',
+    }));
+    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
+    view.stdin.write('y');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
+
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Loading the next song…'), { timeout: 3_000 });
+    expect(view.lastFrame()).not.toContain('First track lyrics');
+    expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2);
+
+    releaseNext?.();
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Next track lyrics'));
+    expect(view.lastFrame()).toContain('Faint');
+    view.unmount();
+  });
+
+  it('shows a loading state instead of the old lyrics while n skips the track', async () => {
+    const player = createPlayer();
+    let finishSkip: (() => void) | undefined;
+    vi.mocked(player.next).mockImplementation(
+      async () => new Promise<void>((resolve) => { finishSkip = resolve; }),
+    );
+    const props = createTuiProps(player, createSearch());
+    vi.mocked(props.lyrics.getLyrics).mockResolvedValue({
+      id: 1, trackName: playback.track.name, artistName: 'Linkin Park', albumName: 'Meteora',
+      durationSeconds: 196, instrumental: false, syncedLyrics: null, plainLyrics: 'First track lyrics',
+    });
+    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
+    view.stdin.write('y');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
+
+    view.stdin.write('n');
+
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Loading the next song…'));
+    expect(view.lastFrame()).not.toContain('First track lyrics');
+    finishSkip?.();
+    view.unmount();
+  });
+
   it('shows playback action errors on Lyrics and keeps r available during a lyrics error', async () => {
     const player = createPlayer();
     vi.mocked(player.pause).mockRejectedValue(new Error('Playback failed'));

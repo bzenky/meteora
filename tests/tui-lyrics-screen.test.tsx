@@ -69,6 +69,29 @@ describe('LyricsScreen', () => {
     view.unmount();
   });
 
+  it('never shows the previous track\'s lyrics under a new track', async () => {
+    const service = createService(createLyrics({ plainLyrics: 'First track lyrics' }));
+    const view = renderScreen(service);
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
+    vi.mocked(service.getLyrics).mockImplementation(async () => new Promise<Lyrics>(() => undefined));
+
+    view.rerender(
+      <LyricsScreen
+        lyrics={service}
+        track={{ ...track, id: 'track-2', uri: 'spotify:track:track-2', name: 'Faint' }}
+        progressMs={0}
+        availableRows={14}
+        onBack={vi.fn()}
+        onExit={vi.fn()}
+      />,
+    );
+
+    expect(view.lastFrame()).toContain('Faint');
+    expect(view.lastFrame()).not.toContain('First track lyrics');
+    expect(view.lastFrame()).toContain('Loading lyrics from LRCLIB…');
+    view.unmount();
+  });
+
   it('parses, sorts, sanitizes, and highlights synced lyrics at the current progress', async () => {
     const service = createService(createLyrics({
       plainLyrics: 'Plain fallback should not render',

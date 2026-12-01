@@ -15,6 +15,8 @@ export interface LyricsScreenProps {
   playbackStatus?: string;
   playbackAction?: string | null;
   playbackError?: string | null;
+  /** The song ended or a skip is in flight, so `track` is about to be replaced. */
+  trackChanging?: boolean;
   availableRows: number;
   onBack(): void;
   onExit(): void;
@@ -26,9 +28,11 @@ interface SyncedLine {
 }
 
 type LyricsState =
-  | { status: 'idle' | 'loading' }
-  | { status: 'loaded'; lyrics: Lyrics | null }
-  | { status: 'error'; message: string };
+  | { status: 'idle' }
+  | { status: 'changing' }
+  | { status: 'loading'; uri: string }
+  | { status: 'loaded'; uri: string; lyrics: Lyrics | null }
+  | { status: 'error'; uri: string; message: string };
 
 const LRCLIB_ATTRIBUTION = 'Lyrics from LRCLIB: https://lrclib.net';
 const TIMESTAMP = /^\[(\d{1,6}):(\d{1,2})(?:[.:](\d{1,3}))?\]/;
@@ -40,11 +44,12 @@ export function LyricsScreen({
   playbackStatus,
   playbackAction,
   playbackError,
+  trackChanging = false,
   availableRows,
   onBack,
   onExit,
 }: LyricsScreenProps) {
-  const [state, setState] = useState<LyricsState>({ status: track ? 'loading' : 'idle' });
+  const [loadedState, setState] = useState<LyricsState>({ status: 'idle' });
   const [scrollIndex, setScrollIndex] = useState(0);
   const [following, setFollowing] = useState(true);
   const request = useRef<AbortController | null>(null);
@@ -63,17 +68,17 @@ export function LyricsScreen({
     const controller = new AbortController();
     const version = requestVersion.current;
     request.current = controller;
-    setState({ status: 'loading' });
+    setState({ status: 'loading', uri: track.uri });
     setScrollIndex(0);
     setFollowing(true);
 
     try {
       const loaded = await lyrics.getLyrics(track, controller.signal);
       if (controller.signal.aborted || version !== requestVersion.current) return;
-      setState({ status: 'loaded', lyrics: loaded });
+      setState({ status: 'loaded', uri: track.uri, lyrics: loaded });
     } catch (caught) {
       if (controller.signal.aborted || version !== requestVersion.current) return;
-      setState({ status: 'error', message: formatLyricsError(caught) });
+      setState({ status: 'error', uri: track.uri, message: formatLyricsError(caught) });
     } finally {
       if (version === requestVersion.current) request.current = null;
     }
@@ -81,9 +86,14 @@ export function LyricsScreen({
 
   useEffect(() => {
     if (track) void loadLyrics();
-    else setState({ status: 'idle' });
     return cancelRequest;
   }, [cancelRequest, loadLyrics, track]);
+
+  // Lyrics are drawn only for the track they were loaded for, so a new track never shows the old ones.
+  const state: LyricsState = !track ? { status: 'idle' }
+    : trackChanging ? { status: 'changing' }
+      : 'uri' in loadedState && loadedState.uri === track.uri ? loadedState
+        : { status: 'loading', uri: track.uri };
 
   const syncedLines = useMemo(
     () => state.status === 'loaded' ? parseSyncedLyrics(state.lyrics?.syncedLyrics ?? null) : [],
@@ -153,6 +163,8 @@ export function LyricsScreen({
           <Text dimColor>
             Nothing is currently playing. Start playback in Spotify, then press Ctrl+R to refresh.
           </Text>
+        ) : state.status === 'changing' ? (
+          <Text color="yellow">Loading the next song…</Text>
         ) : state.status === 'loading' ? (
           <Text color="yellow">Loading lyrics from LRCLIB…</Text>
         ) : state.status === 'error' ? (

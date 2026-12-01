@@ -35,6 +35,9 @@ import {
 } from './search-screen.js';
 
 export const TUI_PLAYBACK_REFRESH_MS = 10_000;
+/** How often to ask Spotify for the next song once the current one has played to its end. */
+const TRACK_END_REFRESH_MS = 2_000;
+const SKIP_LABELS = { next: 'Skipping…', previous: 'Going back…' } as const;
 
 export type TuiPlayer = Pick<
   PlayerService,
@@ -336,8 +339,8 @@ export function TuiApp({
       );
       return;
     }
-    if (input === 'n') void runPlayerAction('Skipping…', () => player.next(), undefined, true);
-    if (input === 'p') void runPlayerAction('Going back…', () => player.previous(), undefined, true);
+    if (input === 'n') void runPlayerAction(SKIP_LABELS.next, () => player.next(), undefined, true);
+    if (input === 'p') void runPlayerAction(SKIP_LABELS.previous, () => player.previous(), undefined, true);
     if (key.leftArrow) {
       const target = Math.max(0, progressMs - 10_000);
       void runPlayerAction(
@@ -406,6 +409,18 @@ export function TuiApp({
   }, { isActive: terminalTooSmall || playbackPollingActive || activeScreen === 'help' });
 
   const progressMs = getDisplayedProgress(playback, observedAt, clock);
+  const trackEnded = Boolean(
+    playback?.isPlaying && playback.track.durationMs > 0 && progressMs >= playback.track.durationMs,
+  );
+  const trackChanging = trackEnded || action === SKIP_LABELS.next || action === SKIP_LABELS.previous;
+
+  // Spotify moves on by itself when a song ends; ask for the next one instead of waiting for the poll.
+  useEffect(() => {
+    if (!trackEnded || !playbackPollingActive) return;
+    requestImmediatePlaybackRefresh.current?.();
+    const retry = setInterval(() => requestImmediatePlaybackRefresh.current?.(), TRACK_END_REFRESH_MS);
+    return () => clearInterval(retry);
+  }, [playbackPollingActive, trackEnded]);
 
   if (terminalTooSmall) {
     return (
@@ -492,6 +507,7 @@ export function TuiApp({
               : 'Playback unavailable. Press Ctrl+R to refresh.'}
             playbackAction={action}
             playbackError={playbackError}
+            trackChanging={trackChanging}
             availableRows={Math.max(1, rows - 8)}
             onBack={() => setActiveScreen('player')}
             onExit={exit}
