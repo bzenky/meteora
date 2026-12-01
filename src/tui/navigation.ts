@@ -46,7 +46,6 @@ export const LYRICS_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: 'f', description: 'Resume following synced lyrics' },
   { keys: 'Enter', description: 'Retry after an LRCLIB error' },
   { keys: 'Esc', description: 'Return to Player' },
-  { keys: 'Ctrl+X', description: 'Exit spoti from Lyrics' },
   ...PLAYER_SHORTCUTS.filter((shortcut) => shortcut.keys !== 'a'),
 ];
 
@@ -58,12 +57,11 @@ export const SEARCH_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: '↑ / ↓', description: 'Select a result' },
   { keys: 'Tab / ← / →', description: 'Change category' },
   { keys: 'Esc', description: 'Cancel and return to Player' },
-  { keys: 'Ctrl+X', description: 'Exit spoti from Search' },
 ];
 
 export const QUEUE_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: 'a', description: 'Search for a track to add' },
-  { keys: 'r', description: 'Refresh the queue' },
+  { keys: 'r / Ctrl+R', description: 'Refresh the queue' },
   { keys: '↑ / ↓', description: 'Select an add-search result' },
   { keys: 'Enter', description: 'Search or add the selected track' },
   { keys: 'Esc', description: 'Cancel add flow or return to Player' },
@@ -74,7 +72,7 @@ export const DEVICE_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: 'Enter', description: 'Transfer playback or retry' },
   { keys: 's', description: 'Set or clear the selected default device' },
   { keys: 'i', description: 'Show or hide device IDs' },
-  { keys: 'r', description: 'Refresh devices' },
+  { keys: 'r / Ctrl+R', description: 'Refresh devices' },
   { keys: 'o', description: 'Open Spotify locally and refresh devices' },
   { keys: 'Esc', description: 'Return to Player' },
 ];
@@ -87,14 +85,32 @@ export const LIBRARY_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: 'Enter', description: 'Open a playlist or play a track, album, or artist' },
   { keys: 'h', description: 'Like, save, or follow the selected item, or undo it (not your own playlists)' },
   { keys: 'e', description: 'Edit an owned playlist' },
+  { keys: 'n / d / v', description: 'In the edit menu: rename, change the description, or toggle visibility' },
+  { keys: 'm / r', description: 'In the edit menu: move or remove the selected track' },
+  { keys: 'y', description: 'Confirm a visibility change or track removal' },
   { keys: 't', description: 'Cycle Top items: ~4 weeks, ~6 months, ~1 year' },
   { keys: 'n / p', description: 'Load next page or reuse previous page' },
   { keys: 'Esc', description: 'Go back one level' },
 ];
 
+export const PLAYLIST_PICKER_SHORTCUTS: readonly ShortcutHelp[] = [
+  { keys: '↑ / ↓', description: 'Select a playlist' },
+  { keys: 'Enter', description: 'Add the track to the selected playlist' },
+  { keys: 'n / p', description: 'Load next page or reuse previous page' },
+  { keys: 'r', description: 'Retry after a loading error' },
+  { keys: 'Esc', description: 'Cancel and go back' },
+];
+
+export const HELP_SHORTCUTS: readonly ShortcutHelp[] = [
+  { keys: '↑ / ↓', description: 'Scroll this list' },
+  { keys: 'PgUp / PgDn', description: 'Scroll this list' },
+  { keys: 'Home / End', description: 'Jump to the top or bottom' },
+];
+
 export const GLOBAL_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: 'Esc', description: 'Back, or exit from Player' },
-  { keys: 'x', description: 'Exit spoti outside Search input' },
+  { keys: 'x', description: 'Exit spoti from Player or Help' },
+  { keys: 'Ctrl+X', description: 'Exit spoti from any other screen' },
   { keys: 'Ctrl+C', description: 'Exit spoti' },
 ];
 

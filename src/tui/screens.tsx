@@ -4,10 +4,12 @@ import { useMemo, useState } from 'react';
 import {
   DEVICE_SHORTCUTS,
   GLOBAL_SHORTCUTS,
+  HELP_SHORTCUTS,
   LIBRARY_SHORTCUTS,
   LYRICS_SHORTCUTS,
   NAVIGATION_ITEMS,
   PLAYER_SHORTCUTS,
+  PLAYLIST_PICKER_SHORTCUTS,
   QUEUE_SHORTCUTS,
   SEARCH_SHORTCUTS,
   type ShortcutHelp,
@@ -47,13 +49,15 @@ export function HelpScreen({ availableRows = 10 }: { availableRows?: number }) {
   const entries = useMemo(
     () =>
       [
-        helpSection('Navigation', NAVIGATION_ITEMS.map(toShortcutHelp)),
+        helpSection('Navigation (from Player or Help; press Esc first elsewhere)', NAVIGATION_ITEMS.map(toShortcutHelp)),
         helpSection('Player', PLAYER_SHORTCUTS),
         helpSection('Lyrics', LYRICS_SHORTCUTS),
         helpSection('Search', SEARCH_SHORTCUTS),
         helpSection('Queue', QUEUE_SHORTCUTS),
         helpSection('Devices', DEVICE_SHORTCUTS),
         helpSection('Library', LIBRARY_SHORTCUTS),
+        helpSection('Add to playlist', PLAYLIST_PICKER_SHORTCUTS),
+        helpSection('Help', HELP_SHORTCUTS),
         helpSection('Global', GLOBAL_SHORTCUTS),
       ].flat(),
     [],
