@@ -2,12 +2,24 @@ import { Box, Text, useInput } from 'ink';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AuthService } from '../services/auth.service.js';
+import type { CatalogService } from '../services/catalog.service.js';
 import type { LibraryService } from '../services/library.service.js';
-import type { Album, Artist, Playlist, PlaylistDetailsChanges, TopItemsRange, Track } from '../services/models.js';
+import type {
+  Album,
+  Artist,
+  Audiobook,
+  Episode,
+  Playlist,
+  PlaylistDetailsChanges,
+  Show,
+  TopItemsRange,
+  Track,
+} from '../services/models.js';
 import type { ArtistCursorToken, OffsetToken, RecentCursorToken } from '../services/pagination.js';
 import type { PlayerService } from '../services/player.service.js';
 import type { PlaylistService } from '../services/playlist.service.js';
 import type { RecentService } from '../services/recent.service.js';
+import { formatEpisode, plainOutputStyles } from '../ui/output.js';
 import { blankControlCharacters, sanitizeOneLineText } from '../utils/text.js';
 import { createListWindow } from './viewport.js';
 import { removeLastGrapheme } from './input.js';
@@ -15,7 +27,10 @@ import {
   LIBRARY_CACHE_KEYS,
   albumTarget,
   artistTarget,
+  audiobookTarget,
+  episodeTarget,
   playlistTarget,
+  podcastTarget,
   toggleLibraryItem,
   trackTarget,
   type LibraryToggleTarget,
@@ -27,6 +42,9 @@ export type LibraryCategory =
   | 'albums'
   | 'artists'
   | 'liked'
+  | 'podcasts'
+  | 'episodes'
+  | 'audiobooks'
   | 'recent'
   | 'top-tracks'
   | 'top-artists';
@@ -43,16 +61,21 @@ export type TuiLikedLibrary = Pick<
   | 'getTopArtistsPage'
   | 'getSavedAlbumsPage'
   | 'getFollowedArtistsPage'
+  | 'getSavedShowsPage'
+  | 'getSavedEpisodesPage'
+  | 'getSavedAudiobooksPage'
   | 'toggleSaved'
 >;
+export type TuiSpokenCatalog = Pick<CatalogService, 'getShowEpisodesPage' | 'getAudiobookChaptersPage'>;
 export type TuiRecentLibrary = Pick<RecentService, 'getRecentlyPlayedPage'>;
-export type LibraryPlayer = Pick<PlayerService, 'playContext' | 'playTrack'>;
+export type LibraryPlayer = Pick<PlayerService, 'playContext' | 'playTrack' | 'playEpisode'>;
 
 export interface LibraryScreenProps {
   playlists: TuiPlaylistLibrary;
   auth: TuiLibraryAuth;
   library: TuiLikedLibrary;
   recent: TuiRecentLibrary;
+  catalog: TuiSpokenCatalog;
   player: LibraryPlayer;
   sessionCache?: LibrarySessionCache;
   availableRows?: number;
@@ -62,14 +85,20 @@ export interface LibraryScreenProps {
 
 type Location =
   | { kind: 'category'; category: LibraryCategory }
-  | { kind: 'playlist'; playlist: Playlist };
+  | { kind: 'playlist'; playlist: Playlist }
+  | { kind: 'show'; show: Show }
+  | { kind: 'audiobook'; audiobook: Audiobook };
 
 type PageToken = OffsetToken | RecentCursorToken | ArtistCursorToken;
 type DisplayRow =
   | { kind: 'playlist'; playlist: Playlist }
   | { kind: 'album'; album: Album; detail?: string }
   | { kind: 'artist'; artist: Artist }
-  | { kind: 'track'; track: Track; detail?: string };
+  | { kind: 'track'; track: Track; detail?: string }
+  | { kind: 'show'; show: Show }
+  | { kind: 'audiobook'; audiobook: Audiobook }
+  /** `withShow` is false inside the episode's own podcast or audiobook. */
+  | { kind: 'episode'; episode: Episode; withShow: boolean };
 
 interface CachedPage {
   rows: DisplayRow[];
@@ -88,6 +117,9 @@ const CATEGORIES: readonly LibraryCategory[] = [
   'albums',
   'artists',
   'liked',
+  'podcasts',
+  'episodes',
+  'audiobooks',
   'recent',
   'top-tracks',
   'top-artists',
@@ -97,6 +129,9 @@ const LABELS: Record<LibraryCategory, string> = {
   albums: 'Albums',
   artists: 'Artists',
   liked: 'Liked',
+  podcasts: 'Podcasts',
+  episodes: 'Episodes',
+  audiobooks: 'Audiobooks',
   recent: 'Recent',
   'top-tracks': 'Top tracks',
   'top-artists': 'Top artists',
@@ -110,6 +145,7 @@ export function LibraryScreen({
   auth,
   library,
   recent,
+  catalog,
   player,
   sessionCache,
   availableRows = 10,
@@ -198,6 +234,7 @@ export function LibraryScreen({
           playlists,
           library,
           recent,
+          catalog,
           topRange,
           controller.signal,
         );
@@ -223,7 +260,7 @@ export function LibraryScreen({
       request.current?.abort();
       request.current = null;
     };
-  }, [library, location, locationKey, pageIndex, playlists, recent, retryVersion, sessions, topRange]);
+  }, [catalog, library, location, locationKey, pageIndex, playlists, recent, retryVersion, sessions, topRange]);
 
   useEffect(() => {
     if (!page || restoreSelection.current === null) return;
@@ -304,8 +341,8 @@ export function LibraryScreen({
     setEditMode(null);
     draftRef.current = '';
     setDraft('');
-    if (location.kind === 'playlist') {
-      const nextLocation: Location = { kind: 'category', category: 'playlists' };
+    if (location.kind !== 'category') {
+      const nextLocation: Location = { kind: 'category', category: PARENT_CATEGORIES[location.kind] };
       setLocation(nextLocation);
       setPageIndex(getSession(sessions, getLocationKey(nextLocation, topRange)).index);
       return;
@@ -499,7 +536,7 @@ export function LibraryScreen({
 
   const playSelected = useCallback(async (selection?: DisplayRow) => {
     const selected = selection ?? displayRows[selectedIndex];
-    if (!selected || selected.kind === 'playlist' || playing) return;
+    if (!selected || OPENABLE_ROWS.has(selected.kind) || playing) return;
 
     cancelRequest();
     const controller = new AbortController();
@@ -514,19 +551,17 @@ export function LibraryScreen({
         await player.playContext(selected.artist.uri, controller.signal);
       } else if (selected.kind === 'album') {
         await player.playContext(selected.album.uri, controller.signal);
+      } else if (selected.kind === 'episode') {
+        await player.playEpisode(selected.episode, controller.signal);
+      } else if (selected.kind !== 'track') {
+        return;
       } else if (selected.track.albumUri) {
         await player.playTrack(selected.track.uri, controller.signal, selected.track.albumUri);
       } else {
         await player.playTrack(selected.track.uri, controller.signal);
       }
       if (controller.signal.aborted || version !== requestVersion.current) return;
-      setConfirmation(
-        selected.kind === 'artist'
-          ? `▶ Playing ${sanitizeOneLineText(selected.artist.name)}`
-          : selected.kind === 'album'
-            ? `▶ Playing ${sanitizeOneLineText(selected.album.name)}`
-            : `▶ Playing ${formatTrack(selected.track)}`,
-      );
+      setConfirmation(`▶ Playing ${formatRowName(selected)}`);
     } catch (caught) {
       if (controller.signal.aborted || version !== requestVersion.current) return;
       setError(`Unable to start playback: ${formatError(caught)}`);
@@ -741,8 +776,9 @@ export function LibraryScreen({
     }
     if (key.return) {
       const selected = page?.rows[selectedIndex];
-      if (selected?.kind === 'playlist') {
-        const nextLocation: Location = { kind: 'playlist', playlist: selected.playlist };
+      const opened = selected ? openedLocation(selected) : null;
+      if (opened) {
+        const nextLocation = opened;
         setWarning(null);
         setLocation(nextLocation);
         setPageIndex(getSession(sessions, getLocationKey(nextLocation, topRange)).index);
@@ -760,7 +796,7 @@ export function LibraryScreen({
 
   return (
     <Box flexDirection="column" height="100%" overflow="hidden">
-      <Text bold wrap={filterActive ? 'truncate-end' : 'wrap'}>{location.kind === 'playlist' ? sanitizeOneLineText(location.playlist.name) : 'Library'}</Text>
+      <Text bold wrap={filterActive ? 'truncate-end' : 'wrap'}>{getLocationTitle(location)}</Text>
       {location.kind === 'category' ? (
         <Box marginTop={1} flexWrap="wrap" columnGap={2}>
           {CATEGORIES.map((category) => (
@@ -775,7 +811,7 @@ export function LibraryScreen({
           ))}
         </Box>
       ) : (
-        <Text dimColor>Playlist tracks</Text>
+        <Text dimColor>{getLocationLabel(location)}</Text>
       )}
       {filterActive ? (
         <>
@@ -881,7 +917,7 @@ export function LibraryScreen({
             ? 'Type to filter · ↑/↓ select · Enter play · Esc clear · Ctrl+R retry'
             : editMode
             ? 'Type to edit · Enter save · Esc cancel'
-          : <>Enter {location.kind === 'playlist' ? 'play' : location.category === 'playlists' ? 'open/play' : 'play'} · ↑/↓ select · n/p page · h like/save/follow{location.kind === 'category' ? ` · Tab/←/→ category${location.category.startsWith('top-') ? ' · t time range' : ''}` : ' · / filter · e edit, then m move or r remove track'} · Esc back</>}
+          : <>Enter {location.kind === 'category' && OPENING_CATEGORIES.has(location.category) ? 'open/play' : 'play'} · ↑/↓ select · n/p page · h like/save/follow{location.kind === 'category' ? ` · Tab/←/→ category${location.category.startsWith('top-') ? ' · t time range' : ''}` : location.kind === 'playlist' ? ' · / filter · e edit, then m move or r remove track' : ''} · Esc back</>}
         </Text>
       </Box>
     </Box>
@@ -896,8 +932,35 @@ function getSession(sessions: Map<string, PageSession>, key: string): PageSessio
   return session;
 }
 
+/** Rows that Enter opens instead of playing. */
+const OPENABLE_ROWS: ReadonlySet<DisplayRow['kind']> = new Set(['playlist', 'show', 'audiobook']);
+/** Categories whose rows Enter opens. */
+const OPENING_CATEGORIES: ReadonlySet<LibraryCategory> = new Set(['playlists', 'podcasts', 'audiobooks']);
+/** Where Esc returns to from an opened row. */
+const PARENT_CATEGORIES = {
+  playlist: 'playlists',
+  show: 'podcasts',
+  audiobook: 'audiobooks',
+} as const satisfies Record<Exclude<Location['kind'], 'category'>, LibraryCategory>;
+
+function openedLocation(row: DisplayRow): Location | null {
+  if (row.kind === 'playlist') return { kind: 'playlist', playlist: row.playlist };
+  if (row.kind === 'show') return { kind: 'show', show: row.show };
+  if (row.kind === 'audiobook') return { kind: 'audiobook', audiobook: row.audiobook };
+  return null;
+}
+
+function getLocationTitle(location: Location): string {
+  if (location.kind === 'playlist') return sanitizeOneLineText(location.playlist.name);
+  if (location.kind === 'show') return sanitizeOneLineText(location.show.name);
+  if (location.kind === 'audiobook') return sanitizeOneLineText(location.audiobook.name);
+  return 'Library';
+}
+
 function getLocationKey(location: Location, topRange: TopItemsRange): string {
   if (location.kind === 'playlist') return `playlist:${location.playlist.id}`;
+  if (location.kind === 'show') return `show:${location.show.id}`;
+  if (location.kind === 'audiobook') return `audiobook:${location.audiobook.id}`;
   if (location.category === 'top-tracks' || location.category === 'top-artists') {
     return `${location.category}:${topRange}`;
   }
@@ -905,7 +968,10 @@ function getLocationKey(location: Location, topRange: TopItemsRange): string {
 }
 
 function getLocationLabel(location: Location): string {
-  return location.kind === 'category' ? LABELS[location.category] : 'playlist tracks';
+  if (location.kind === 'category') return LABELS[location.category];
+  if (location.kind === 'show') return 'Podcast episodes';
+  if (location.kind === 'audiobook') return 'Audiobook chapters';
+  return 'Playlist tracks';
 }
 
 async function loadPage(
@@ -914,9 +980,24 @@ async function loadPage(
   playlists: TuiPlaylistLibrary,
   library: TuiLikedLibrary,
   recent: TuiRecentLibrary,
+  catalog: TuiSpokenCatalog,
   topRange: TopItemsRange,
   signal: AbortSignal,
 ): Promise<CachedPage> {
+  const episodeRows = (episodes: Episode[], withShow: boolean): DisplayRow[] =>
+    episodes.map((episode) => ({ kind: 'episode', episode, withShow }));
+  if (location.kind === 'show') {
+    const loaded = await catalog.getShowEpisodesPage(
+      location.show, token as OffsetToken | undefined, LIBRARY_PAGE_SIZE, signal,
+    );
+    return { rows: episodeRows(loaded.items, false), nextToken: loaded.nextToken };
+  }
+  if (location.kind === 'audiobook') {
+    const loaded = await catalog.getAudiobookChaptersPage(
+      location.audiobook, token as OffsetToken | undefined, LIBRARY_PAGE_SIZE, signal,
+    );
+    return { rows: episodeRows(loaded.items, false), nextToken: loaded.nextToken };
+  }
   if (location.kind === 'playlist') {
     const loaded = await playlists.getPlaylistItemsPage(
       location.playlist.id,
@@ -967,6 +1048,23 @@ async function loadPage(
       nextToken: loaded.nextToken,
     };
   }
+  if (location.category === 'podcasts') {
+    const loaded = await library.getSavedShowsPage(token as OffsetToken | undefined, LIBRARY_PAGE_SIZE, signal);
+    return { rows: loaded.items.map((show) => ({ kind: 'show', show })), nextToken: loaded.nextToken };
+  }
+  if (location.category === 'episodes') {
+    const loaded = await library.getSavedEpisodesPage(token as OffsetToken | undefined, LIBRARY_PAGE_SIZE, signal);
+    return { rows: episodeRows(loaded.items, true), nextToken: loaded.nextToken };
+  }
+  if (location.category === 'audiobooks') {
+    const loaded = await library.getSavedAudiobooksPage(
+      token as OffsetToken | undefined, LIBRARY_PAGE_SIZE, signal,
+    );
+    return {
+      rows: loaded.items.map((audiobook) => ({ kind: 'audiobook', audiobook })),
+      nextToken: loaded.nextToken,
+    };
+  }
   if (location.category === 'top-tracks') {
     const loaded = await library.getTopTracksPage(
       token as OffsetToken | undefined,
@@ -996,21 +1094,59 @@ async function loadPage(
   };
 }
 
-function getToggleTarget(row: DisplayRow): LibraryToggleTarget {
-  if (row.kind === 'playlist') return playlistTarget(row.playlist);
-  if (row.kind === 'album') return albumTarget(row.album);
-  if (row.kind === 'artist') return artistTarget(row.artist);
-  return trackTarget(row.track);
+function getToggleTarget(row: DisplayRow): LibraryToggleTarget | null {
+  switch (row.kind) {
+    case 'playlist': return playlistTarget(row.playlist);
+    case 'album': return albumTarget(row.album);
+    case 'artist': return artistTarget(row.artist);
+    case 'track': return trackTarget(row.track);
+    case 'show': return podcastTarget(row.show);
+    case 'audiobook': return audiobookTarget(row.audiobook);
+    case 'episode': return episodeTarget(row.episode);
+  }
 }
 
 function getRowKey(row: DisplayRow): string {
-  if (row.kind === 'playlist') return `playlist:${row.playlist.id}`;
-  if (row.kind === 'album') return `album:${row.album.id}`;
-  if (row.kind === 'artist') return `artist:${row.artist.id}`;
-  return `track:${row.track.id}`;
+  switch (row.kind) {
+    case 'playlist': return `playlist:${row.playlist.id}`;
+    case 'album': return `album:${row.album.id}`;
+    case 'artist': return `artist:${row.artist.id}`;
+    case 'track': return `track:${row.track.id}`;
+    case 'show': return `show:${row.show.id}`;
+    case 'audiobook': return `audiobook:${row.audiobook.id}`;
+    case 'episode': return `episode:${row.episode.id}`;
+  }
+}
+
+/** The name a confirmation such as "Playing …" uses for a row. */
+function formatRowName(row: DisplayRow): string {
+  switch (row.kind) {
+    case 'playlist': return sanitizeOneLineText(row.playlist.name);
+    case 'album': return sanitizeOneLineText(row.album.name);
+    case 'artist': return sanitizeOneLineText(row.artist.name);
+    case 'track': return formatTrack(row.track);
+    case 'show': return sanitizeOneLineText(row.show.name);
+    case 'audiobook': return sanitizeOneLineText(row.audiobook.name);
+    case 'episode': {
+      const name = sanitizeOneLineText(row.episode.name);
+      return row.episode.show ? `${name} — ${sanitizeOneLineText(row.episode.show)}` : name;
+    }
+  }
 }
 
 function formatRow(row: DisplayRow): string {
+  if (row.kind === 'show') {
+    const count = `${row.show.totalEpisodes} ${row.show.totalEpisodes === 1 ? 'episode' : 'episodes'}`;
+    return `${sanitizeOneLineText(row.show.name)} · ${count}`;
+  }
+  if (row.kind === 'audiobook') {
+    const authors = row.audiobook.authors.map(sanitizeOneLineText).join(', ');
+    const count = `${row.audiobook.totalChapters} ${row.audiobook.totalChapters === 1 ? 'chapter' : 'chapters'}`;
+    return `${sanitizeOneLineText(row.audiobook.name)}${authors ? ` — ${authors}` : ''} · ${count}`;
+  }
+  if (row.kind === 'episode') {
+    return formatEpisode(row.episode, undefined, plainOutputStyles, { withShow: row.withShow });
+  }
   if (row.kind === 'playlist') {
     const count = `${row.playlist.totalTracks} ${row.playlist.totalTracks === 1 ? 'track' : 'tracks'}`;
     return `${sanitizeOneLineText(row.playlist.name)} — ${sanitizeOneLineText(row.playlist.ownerName)} · ${count}`;

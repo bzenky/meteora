@@ -25,6 +25,7 @@ import {
   type TuiLikedLibrary,
   type TuiPlaylistLibrary,
   type TuiRecentLibrary,
+  type TuiSpokenCatalog,
 } from './library-screen.js';
 import { LyricsScreen, type TuiLyrics } from './lyrics-screen.js';
 import { LIBRARY_CACHE_KEYS } from './library-toggle.js';
@@ -38,6 +39,7 @@ import { QueueScreen, type TuiQueue } from './queue-screen.js';
 import { HelpScreen, NavigationBar } from './screens.js';
 import {
   SearchScreen,
+  type SearchCatalog,
   type SearchSessionCache,
   type TuiSearch,
 } from './search-screen.js';
@@ -65,6 +67,7 @@ export type TuiPlayer = Pick<
   | 'pause'
   | 'playContext'
   | 'playTrack'
+  | 'playEpisode'
   | 'previous'
   | 'resume'
   | 'setRepeat'
@@ -82,6 +85,7 @@ export interface TuiAppProps {
   auth: TuiLibraryAuth;
   library: TuiLikedLibrary & Pick<LibraryService, 'isSaved' | 'saveItem' | 'removeItem'>;
   recent: TuiRecentLibrary;
+  catalog: TuiSpokenCatalog & SearchCatalog;
   lyrics: TuiLyrics;
   refreshIntervalMs?: number;
   terminalSize?: { columns: number; rows: number };
@@ -100,6 +104,7 @@ export function TuiApp({
   auth,
   library,
   recent,
+  catalog,
   lyrics,
   refreshIntervalMs = TUI_PLAYBACK_REFRESH_MS,
   terminalSize,
@@ -579,6 +584,7 @@ export function TuiApp({
           <SearchScreen
             search={search}
             player={player}
+            catalog={catalog}
             library={library}
             auth={auth}
             sessionCache={searchCache.current}
@@ -615,6 +621,7 @@ export function TuiApp({
             auth={auth}
             library={library}
             recent={recent}
+            catalog={catalog}
             player={player}
             sessionCache={libraryCache.current}
             availableRows={Math.max(1, rows - 8)}

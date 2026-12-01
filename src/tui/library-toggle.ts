@@ -5,14 +5,14 @@ import {
   type LibraryItemKind,
   type LibraryService,
 } from '../services/library.service.js';
-import type { Album, Artist, Playlist, Track } from '../services/models.js';
+import type { Album, Artist, Audiobook, Episode, Playlist, Show, Track } from '../services/models.js';
 import { sanitizeOneLineText } from '../utils/text.js';
 
 export type TuiSavedToggle = Pick<LibraryService, 'toggleSaved'>;
 export type TuiToggleAuth = Pick<AuthService, 'getCurrentUser'>;
 
 export type LibraryToggleTarget =
-  | { kind: 'track' | 'album' | 'artist'; uri: string; label: string }
+  | { kind: Exclude<LibraryItemKind, 'playlist'>; uri: string; label: string }
   | { kind: 'playlist'; uri: string; label: string; ownerId: string };
 
 export type LibraryToggleOutcome =
@@ -40,6 +40,23 @@ export function albumTarget(album: Album): LibraryToggleTarget {
 
 export function artistTarget(artist: Artist): LibraryToggleTarget {
   return { kind: 'artist', uri: artist.uri, label: sanitizeOneLineText(artist.name) };
+}
+
+export function podcastTarget(show: Show): LibraryToggleTarget {
+  return { kind: 'podcast', uri: show.uri, label: sanitizeOneLineText(show.name) };
+}
+
+export function audiobookTarget(audiobook: Pick<Audiobook, 'uri' | 'name'>): LibraryToggleTarget {
+  return { kind: 'audiobook', uri: audiobook.uri, label: sanitizeOneLineText(audiobook.name) };
+}
+
+/** Spotify cannot save one audiobook chapter, so a chapter targets its audiobook. */
+export function episodeTarget(episode: Episode): LibraryToggleTarget | null {
+  if (episode.isAudiobookChapter) {
+    return episode.showUri ? audiobookTarget({ uri: episode.showUri, name: episode.show }) : null;
+  }
+  const show = episode.show ? ` — ${sanitizeOneLineText(episode.show)}` : '';
+  return { kind: 'episode', uri: episode.uri, label: `${sanitizeOneLineText(episode.name)}${show}` };
 }
 
 export function playlistTarget(playlist: Playlist): LibraryToggleTarget {

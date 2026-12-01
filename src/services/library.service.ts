@@ -161,9 +161,11 @@ export class LibraryService {
   async getSavedShowsPage(
     token?: OffsetToken,
     limit = DEFAULT_LIBRARY_LIMIT,
+    signal?: AbortSignal,
   ): Promise<Page<Show, OffsetToken>> {
     const response = await this.spotify.get<SpotifyPaging<SpotifySavedShow>>('/me/shows', {
       query: { limit: normalizeLimit(limit), offset: normalizeOffset(token?.offset) },
+      ...(signal === undefined ? {} : { signal }),
     });
     return {
       items: response.items
@@ -177,10 +179,12 @@ export class LibraryService {
   async getSavedAudiobooksPage(
     token?: OffsetToken,
     limit = DEFAULT_LIBRARY_LIMIT,
+    signal?: AbortSignal,
   ): Promise<Page<Audiobook, OffsetToken>> {
     // Unlike /me/shows, Spotify lists the audiobooks themselves, without an added_at wrapper.
     const response = await this.spotify.get<SpotifyPaging<SpotifyAudiobook | null>>('/me/audiobooks', {
       query: { limit: normalizeLimit(limit), offset: normalizeOffset(token?.offset) },
+      ...(signal === undefined ? {} : { signal }),
     });
     return {
       items: response.items
@@ -195,9 +199,11 @@ export class LibraryService {
   async getSavedEpisodesPage(
     token?: OffsetToken,
     limit = DEFAULT_LIBRARY_LIMIT,
+    signal?: AbortSignal,
   ): Promise<Page<Episode, OffsetToken>> {
     const response = await this.spotify.get<SpotifyPaging<SpotifySavedEpisode>>('/me/episodes', {
       query: { limit: normalizeLimit(limit), offset: normalizeOffset(token?.offset) },
+      ...(signal === undefined ? {} : { signal }),
     });
     return {
       items: response.items

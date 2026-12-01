@@ -39,10 +39,14 @@ export class CatalogService {
     show: Pick<Show, 'id' | 'name' | 'uri'>,
     token?: OffsetToken,
     limit = 10,
+    signal?: AbortSignal,
   ): Promise<Page<Episode, OffsetToken>> {
     const response = await this.spotify.get<SpotifyPaging<SpotifyEpisode | null>>(
       `/shows/${encodeURIComponent(show.id)}/episodes`,
-      { query: { limit: normalizeLimit(limit, 10), offset: normalizeOffset(token?.offset) } },
+      {
+        query: { limit: normalizeLimit(limit, 10), offset: normalizeOffset(token?.offset) },
+        ...(signal === undefined ? {} : { signal }),
+      },
     );
     return {
       items: response.items
@@ -54,8 +58,12 @@ export class CatalogService {
   }
 
   /** The episode at a one-based number, counted as getShowEpisodesPage lists them. */
-  async getShowEpisode(show: Pick<Show, 'id' | 'name' | 'uri'>, number: number): Promise<Episode | null> {
-    return findNumbered((token) => this.getShowEpisodesPage(show, token, 50), number);
+  async getShowEpisode(
+    show: Pick<Show, 'id' | 'name' | 'uri'>,
+    number: number,
+    signal?: AbortSignal,
+  ): Promise<Episode | null> {
+    return findNumbered((token) => this.getShowEpisodesPage(show, token, 50, signal), number);
   }
 
   /** In book order. Unavailable chapters are left out. */
@@ -63,10 +71,14 @@ export class CatalogService {
     audiobook: Pick<Audiobook, 'id' | 'name' | 'uri'>,
     token?: OffsetToken,
     limit = 10,
+    signal?: AbortSignal,
   ): Promise<Page<Episode, OffsetToken>> {
     const response = await this.spotify.get<SpotifyPaging<SpotifyChapter | null>>(
       `/audiobooks/${encodeURIComponent(audiobook.id)}/chapters`,
-      { query: { limit: normalizeLimit(limit, 10), offset: normalizeOffset(token?.offset) } },
+      {
+        query: { limit: normalizeLimit(limit, 10), offset: normalizeOffset(token?.offset) },
+        ...(signal === undefined ? {} : { signal }),
+      },
     );
     return {
       items: response.items
@@ -81,18 +93,20 @@ export class CatalogService {
   async getAudiobookChapter(
     audiobook: Pick<Audiobook, 'id' | 'name' | 'uri'>,
     number: number,
+    signal?: AbortSignal,
   ): Promise<Episode | null> {
-    return findNumbered((token) => this.getAudiobookChaptersPage(audiobook, token, 50), number);
+    return findNumbered((token) => this.getAudiobookChaptersPage(audiobook, token, 50, signal), number);
   }
 
   /** The chapter to continue listening from, with its one-based number. Reads every chapter page. */
   async getAudiobookChapterToResume(
     audiobook: Pick<Audiobook, 'id' | 'name' | 'uri'>,
+    signal?: AbortSignal,
   ): Promise<{ chapter: Episode; number: number } | null> {
     const chapters: Episode[] = [];
     let token: OffsetToken | undefined;
     do {
-      const page = await this.getAudiobookChaptersPage(audiobook, token, 50);
+      const page = await this.getAudiobookChaptersPage(audiobook, token, 50, signal);
       chapters.push(...page.items);
       token = page.nextToken ?? undefined;
     } while (token);

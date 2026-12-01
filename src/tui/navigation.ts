@@ -82,7 +82,7 @@ export const LIBRARY_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: 'Ctrl+R', description: 'Retry playlist filter loading' },
   { keys: 'Tab / ← / →', description: 'Switch Library categories' },
   { keys: '↑ / ↓', description: 'Select an item' },
-  { keys: 'Enter', description: 'Open a playlist or play a track, album, or artist' },
+  { keys: 'Enter', description: 'Open a playlist, podcast, or audiobook, or play a track, album, artist, or episode' },
   { keys: 'h', description: 'Like, save, or follow the selected item, or undo it (not your own playlists)' },
   { keys: 'e', description: 'Edit an owned playlist' },
   { keys: 'n / d / v', description: 'In the edit menu: rename, change the description, or toggle visibility' },

@@ -36,6 +36,7 @@ const config = new FileConfigStore();
 const device = new DeviceService(spotify);
 const player = new PlayerService(spotify, device, config);
 const search = new SearchService(spotify);
+const catalog = new CatalogService(spotify);
 const playlist = new PlaylistService(spotify);
 const library = new LibraryService(spotify);
 const queue = new QueueService(spotify);
@@ -46,7 +47,7 @@ const versionHistory = new FileVersionHistoryStore();
 const update = new UpdateService(VERSION, { cache: updateCache });
 const dependencies: AppDependencies = {
   auth,
-  catalog: new CatalogService(spotify),
+  catalog,
   device,
   library,
   lyrics,
@@ -77,7 +78,7 @@ const dependencies: AppDependencies = {
     await startTui({
       player: reuseFirstPlayback(player, firstPlayback),
       library: reuseFirstSavedStatus(library, firstSaved),
-      search, queue, device, config, playlists: playlist, auth, recent, lyrics, openExternal,
+      search, queue, device, config, playlists: playlist, auth, recent, catalog, lyrics, openExternal,
     });
   },
 };

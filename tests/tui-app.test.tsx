@@ -55,6 +55,7 @@ function createPlayer(): TuiPlayer {
     pause: vi.fn().mockResolvedValue(undefined),
     playContext: vi.fn().mockResolvedValue(undefined),
     playTrack: vi.fn().mockResolvedValue(undefined),
+    playEpisode: vi.fn().mockResolvedValue(undefined),
     resume: vi.fn().mockResolvedValue(undefined),
     next: vi.fn().mockResolvedValue(undefined),
     previous: vi.fn().mockResolvedValue(undefined),
@@ -71,6 +72,9 @@ function createSearch(): TuiSearch {
     searchArtists: vi.fn().mockResolvedValue([]),
     searchPlaylists: vi.fn().mockResolvedValue([]),
     searchTracks: vi.fn().mockResolvedValue([]),
+    searchShows: vi.fn().mockResolvedValue([]),
+    searchEpisodes: vi.fn().mockResolvedValue([]),
+    searchAudiobooks: vi.fn().mockResolvedValue([]),
   };
 }
 
@@ -125,10 +129,19 @@ function createTuiProps(player: TuiPlayer, search: TuiSearch) {
       getTopArtistsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
       getSavedAlbumsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
       getFollowedArtistsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getSavedShowsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getSavedEpisodesPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getSavedAudiobooksPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
       toggleSaved: vi.fn().mockResolvedValue(true),
     },
     recent: {
       getRecentlyPlayedPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+    },
+    catalog: {
+      getShowEpisodesPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getAudiobookChaptersPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getShowEpisode: vi.fn().mockResolvedValue(null),
+      getAudiobookChapterToResume: vi.fn().mockResolvedValue(null),
     },
     lyrics: {
       getLyrics: vi.fn().mockResolvedValue(null),

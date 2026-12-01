@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `spoti play audiobook <query>` continues an audiobook where you stopped, and `--track <number>` plays that chapter. `spoti audiobook <query>` lists an audiobook's chapters with how far you listened, `spoti audiobooks` opens your saved audiobooks the same way, and `spoti save|unsave audiobook <query>` saves and removes them. Audiobooks are available only where Spotify sells them.
 - Durations of an hour or more show hours, such as `1:16:20` instead of `76:20`.
 
+- The interactive Library has Podcasts, Episodes, and Audiobooks categories. Enter opens a podcast's episodes or an audiobook's chapters, with how far you listened, and plays the one you select. Search has Podcasts, Episodes, and Audiobooks categories: Enter plays a podcast's newest episode or continues an audiobook. `h` saves and removes podcasts, episodes, and audiobooks in both.
+
 ### Changed
 
 - spoti needs the Spotify permission to read playback positions. Run `spoti login` again when spoti asks.
@@ -23,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - `spoti seek +30` and `-10` work while a podcast or audiobook plays.
+- On Search, switching category while a result was starting no longer leaves "Starting playback…" on screen and Enter ignored.
 - When Spotify blocks repeat or previous for a podcast or audiobook, spoti says why instead of "Restriction violated".
 - `spoti lyrics`, `spoti add`, and `a` on Player say that podcasts and audiobooks have no lyrics and cannot be added to playlists, instead of saying that nothing is playing.
 - After `n` or `p` on the Lyrics screen, the previous song's lyrics no longer come back before the new ones load. Spotify can report the old song for a moment after a skip, so spoti keeps "Loading the next song…" up and asks again every 2 seconds until the new song arrives, for at most 10 seconds.

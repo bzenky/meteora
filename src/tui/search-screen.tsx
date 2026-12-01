@@ -1,7 +1,8 @@
 import { Box, Text, useInput } from 'ink';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { Album, Artist, Playlist, Track } from '../services/models.js';
+import type { CatalogService } from '../services/catalog.service.js';
+import type { Album, Artist, Audiobook, Episode, Playlist, Show, Track } from '../services/models.js';
 import type { PlayerService } from '../services/player.service.js';
 import type { SearchService } from '../services/search.service.js';
 import type { LibraryItemKind } from '../services/library.service.js';
@@ -10,7 +11,10 @@ import { isUnmodifiedKey, removeLastGrapheme } from './input.js';
 import {
   albumTarget,
   artistTarget,
+  audiobookTarget,
+  episodeTarget,
   playlistTarget,
+  podcastTarget,
   toggleLibraryItem,
   trackTarget,
   type LibraryToggleTarget,
@@ -19,18 +23,27 @@ import {
 } from './library-toggle.js';
 import { createListWindow } from './viewport.js';
 
-export type SearchCategory = 'track' | 'album' | 'artist' | 'playlist';
+export type SearchCategory = 'track' | 'album' | 'artist' | 'playlist' | 'show' | 'episode' | 'audiobook';
 
 export type TuiSearch = Pick<
   SearchService,
-  'searchAlbums' | 'searchArtists' | 'searchPlaylists' | 'searchTracks'
+  | 'searchAlbums'
+  | 'searchArtists'
+  | 'searchPlaylists'
+  | 'searchTracks'
+  | 'searchShows'
+  | 'searchEpisodes'
+  | 'searchAudiobooks'
 >;
 
-export type SearchPlayer = Pick<PlayerService, 'playContext' | 'playTrack'>;
+export type SearchPlayer = Pick<PlayerService, 'playContext' | 'playTrack' | 'playEpisode'>;
+/** Finds which episode or chapter to start a searched podcast or audiobook from. */
+export type SearchCatalog = Pick<CatalogService, 'getShowEpisode' | 'getAudiobookChapterToResume'>;
 
 export interface SearchScreenProps {
   search: TuiSearch;
   player: SearchPlayer;
+  catalog: SearchCatalog;
   library: TuiSavedToggle;
   auth: TuiToggleAuth;
   sessionCache?: SearchSessionCache;
@@ -45,22 +58,29 @@ type SearchResult =
   | { category: 'track'; item: Track }
   | { category: 'album'; item: Album }
   | { category: 'artist'; item: Artist }
-  | { category: 'playlist'; item: Playlist };
+  | { category: 'playlist'; item: Playlist }
+  | { category: 'show'; item: Show }
+  | { category: 'episode'; item: Episode }
+  | { category: 'audiobook'; item: Audiobook };
 
 export type SearchSessionCache = Map<string, SearchResult[]>;
 
-const CATEGORIES: readonly SearchCategory[] = ['track', 'album', 'artist', 'playlist'];
+const CATEGORIES: readonly SearchCategory[] = ['track', 'album', 'artist', 'playlist', 'show', 'episode', 'audiobook'];
 const CATEGORY_LABELS: Record<SearchCategory, string> = {
   track: 'Tracks',
   album: 'Albums',
   artist: 'Artists',
   playlist: 'Playlists',
+  show: 'Podcasts',
+  episode: 'Episodes',
+  audiobook: 'Audiobooks',
 };
 const SEARCH_CHROME_ROWS = 7;
 
 export function SearchScreen({
   search,
   player,
+  catalog,
   library,
   auth,
   sessionCache,
@@ -87,11 +107,14 @@ export function SearchScreen({
   const request = useRef<AbortController | null>(null);
   const requestVersion = useRef(0);
 
+  // Clears every flag of the cancelled request, whose finally block no longer does once the version moves on.
   const cancelRequest = useCallback(() => {
     requestVersion.current += 1;
     request.current?.abort();
     request.current = null;
     setLoading(false);
+    setPlaying(false);
+    setTogglingSaved(false);
   }, []);
 
   useEffect(
@@ -187,17 +210,9 @@ export function SearchScreen({
     setError(null);
     setConfirmation(null);
     try {
-      if (selected.category === 'track') {
-        if (selected.item.albumUri) {
-          await player.playTrack(selected.item.uri, controller.signal, selected.item.albumUri);
-        } else {
-          await player.playTrack(selected.item.uri, controller.signal);
-        }
-      } else {
-        await player.playContext(selected.item.uri, controller.signal);
-      }
+      const started = await playResult(selected, player, catalog, controller.signal);
       if (controller.signal.aborted || version !== requestVersion.current) return;
-      setConfirmation(`▶ Playing ${formatResult(selected)}`);
+      setConfirmation(`▶ Playing ${started}`);
     } catch (caught) {
       if (controller.signal.aborted || version !== requestVersion.current) return;
       setError(formatSearchError(caught));
@@ -207,12 +222,13 @@ export function SearchScreen({
         setPlaying(false);
       }
     }
-  }, [cancelRequest, player, playing, results, selectedIndex]);
+  }, [cancelRequest, catalog, player, playing, results, selectedIndex]);
 
   const toggleSelectedSaved = useCallback(async () => {
     const selected = results?.[selectedIndex];
     if (!selected || togglingSaved) return;
     const target = getToggleTarget(selected);
+    if (!target) return;
 
     cancelRequest();
     const controller = new AbortController();
@@ -356,32 +372,91 @@ async function loadResults(
   query: string,
   signal: AbortSignal,
 ): Promise<SearchResult[]> {
-  if (category === 'track') {
-    return (await search.searchTracks(query, 10, signal)).map((item) => ({ category, item }));
+  switch (category) {
+    case 'track':
+      return (await search.searchTracks(query, 10, signal)).map((item) => ({ category, item }));
+    case 'album':
+      return (await search.searchAlbums(query, 10, signal)).map((item) => ({ category, item }));
+    case 'artist':
+      return (await search.searchArtists(query, 10, signal)).map((item) => ({ category, item }));
+    case 'playlist':
+      return (await search.searchPlaylists(query, 10, signal)).map((item) => ({ category, item }));
+    case 'show':
+      return (await search.searchShows(query, 10, signal)).map((item) => ({ category, item }));
+    case 'episode':
+      return (await search.searchEpisodes(query, 10, signal)).map((item) => ({ category, item }));
+    case 'audiobook':
+      return (await search.searchAudiobooks(query, 10, signal)).map((item) => ({ category, item }));
   }
-  if (category === 'album') {
-    return (await search.searchAlbums(query, 10, signal)).map((item) => ({ category, item }));
-  }
-  if (category === 'artist') {
-    return (await search.searchArtists(query, 10, signal)).map((item) => ({ category, item }));
-  }
-  return (await search.searchPlaylists(query, 10, signal)).map((item) => ({ category, item }));
 }
 
-function getToggleTarget(result: SearchResult): LibraryToggleTarget {
-  if (result.category === 'track') return trackTarget(result.item);
-  if (result.category === 'album') return albumTarget(result.item);
-  if (result.category === 'artist') return artistTarget(result.item);
-  return playlistTarget(result.item);
+/**
+ * Starts a result and returns what plays: a podcast's newest episode, or the
+ * chapter an audiobook continues from, as `spoti play` does.
+ */
+async function playResult(
+  result: SearchResult,
+  player: SearchPlayer,
+  catalog: SearchCatalog,
+  signal: AbortSignal,
+): Promise<string> {
+  switch (result.category) {
+    case 'track':
+      await (result.item.albumUri
+        ? player.playTrack(result.item.uri, signal, result.item.albumUri)
+        : player.playTrack(result.item.uri, signal));
+      return formatResult(result);
+    case 'episode':
+      await player.playEpisode(result.item, signal);
+      return formatResult(result);
+    case 'show': {
+      const episode = await catalog.getShowEpisode(result.item, 1, signal);
+      if (!episode) throw new Error(`${sanitizeOneLineText(result.item.name)} has no episodes to play.`);
+      await player.playEpisode(episode, signal);
+      return `${sanitizeOneLineText(episode.name)} — ${sanitizeOneLineText(result.item.name)}`;
+    }
+    case 'audiobook': {
+      const found = await catalog.getAudiobookChapterToResume(result.item, signal);
+      if (!found) throw new Error(`${sanitizeOneLineText(result.item.name)} has no chapters to play.`);
+      await player.playEpisode(found.chapter, signal);
+      return `${sanitizeOneLineText(found.chapter.name)} — ${sanitizeOneLineText(result.item.name)}, chapter ${found.number}`;
+    }
+    default:
+      await player.playContext(result.item.uri, signal);
+      return formatResult(result);
+  }
+}
+
+function getToggleTarget(result: SearchResult): LibraryToggleTarget | null {
+  switch (result.category) {
+    case 'track': return trackTarget(result.item);
+    case 'album': return albumTarget(result.item);
+    case 'artist': return artistTarget(result.item);
+    case 'playlist': return playlistTarget(result.item);
+    case 'show': return podcastTarget(result.item);
+    case 'episode': return episodeTarget(result.item);
+    case 'audiobook': return audiobookTarget(result.item);
+  }
 }
 
 function formatResult(result: SearchResult): string {
   const name = sanitizeOneLineText(result.item.name);
-  if (result.category === 'artist') return name;
-  if (result.category === 'playlist') {
-    return `${name} — ${sanitizeOneLineText(result.item.ownerName)}`;
+  switch (result.category) {
+    case 'artist':
+      return name;
+    case 'playlist':
+      return `${name} — ${sanitizeOneLineText(result.item.ownerName)}`;
+    case 'show':
+      return `${name} · ${result.item.totalEpisodes} episodes`;
+    case 'episode':
+      return result.item.releaseDate ? `${name} · ${sanitizeOneLineText(result.item.releaseDate)}` : name;
+    case 'audiobook':
+      return result.item.authors.length > 0
+        ? `${name} — ${result.item.authors.map(sanitizeOneLineText).join(', ')}`
+        : name;
+    default:
+      return `${name} — ${result.item.artists.map(sanitizeOneLineText).join(', ')}`;
   }
-  return `${name} — ${result.item.artists.map(sanitizeOneLineText).join(', ')}`;
 }
 
 function formatSearchError(error: unknown): string {

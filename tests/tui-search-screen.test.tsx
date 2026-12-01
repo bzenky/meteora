@@ -1,9 +1,9 @@
 import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Album, Playlist, Track } from '../src/services/models.js';
+import type { Album, Audiobook, Episode, Playlist, Show, Track } from '../src/services/models.js';
 import type { TuiSavedToggle, TuiToggleAuth } from '../src/tui/library-toggle.js';
-import { SearchScreen, type SearchPlayer, type TuiSearch } from '../src/tui/search-screen.js';
+import { SearchScreen, type SearchCatalog, type SearchPlayer, type TuiSearch } from '../src/tui/search-screen.js';
 
 const tracks: Track[] = Array.from({ length: 10 }, (_, index) => ({
   id: `track-${index + 1}`,
@@ -36,6 +36,7 @@ const playlist: Playlist = {
 function dependencies(): {
   search: TuiSearch;
   player: SearchPlayer;
+  catalog: SearchCatalog;
   library: TuiSavedToggle;
   auth: TuiToggleAuth;
 } {
@@ -47,10 +48,18 @@ function dependencies(): {
       searchAlbums: vi.fn().mockResolvedValue([]),
       searchArtists: vi.fn().mockResolvedValue([]),
       searchPlaylists: vi.fn().mockResolvedValue([]),
+      searchShows: vi.fn().mockResolvedValue([]),
+      searchEpisodes: vi.fn().mockResolvedValue([]),
+      searchAudiobooks: vi.fn().mockResolvedValue([]),
     },
     player: {
       playTrack: vi.fn().mockResolvedValue(undefined),
       playContext: vi.fn().mockResolvedValue(undefined),
+      playEpisode: vi.fn().mockResolvedValue(undefined),
+    },
+    catalog: {
+      getShowEpisode: vi.fn().mockResolvedValue(null),
+      getAudiobookChapterToResume: vi.fn().mockResolvedValue(null),
     },
   };
 }
@@ -62,6 +71,7 @@ describe('SearchScreen', () => {
       <SearchScreen
         search={deps.search}
         player={deps.player}
+        catalog={deps.catalog}
         library={deps.library}
         auth={deps.auth}
         availableRows={10}
@@ -90,6 +100,7 @@ describe('SearchScreen', () => {
       <SearchScreen
         search={deps.search}
         player={deps.player}
+        catalog={deps.catalog}
         library={deps.library}
         auth={deps.auth}
         availableRows={20}
@@ -184,6 +195,7 @@ describe('SearchScreen', () => {
       <SearchScreen
         search={deps.search}
         player={deps.player}
+        catalog={deps.catalog}
         library={deps.library}
         auth={deps.auth}
         onBack={vi.fn()}
@@ -204,6 +216,7 @@ describe('SearchScreen', () => {
       <SearchScreen
         search={deps.search}
         player={deps.player}
+        catalog={deps.catalog}
         library={deps.library}
         auth={deps.auth}
         onBack={vi.fn()}
@@ -223,6 +236,7 @@ describe('SearchScreen', () => {
       <SearchScreen
         search={deps.search}
         player={deps.player}
+        catalog={deps.catalog}
         library={deps.library}
         auth={deps.auth}
         onBack={vi.fn()}
@@ -240,4 +254,100 @@ describe('SearchScreen', () => {
     });
     view.unmount();
   });
+
+  it('plays a podcast\'s newest episode, continues an audiobook, and plays an episode', async () => {
+    const deps = dependencies();
+    const show: Show = { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', totalEpisodes: 746 };
+    const book: Audiobook = {
+      id: 'book-1', uri: 'spotify:show:book-1', name: 'The Alaskans', authors: ['Steven Rinella'], totalChapters: 14,
+    };
+    const latest: Episode = {
+      id: 'ep-727', uri: 'spotify:episode:ep-727', name: '727. Age of Extinction', show: show.name,
+      showUri: show.uri, isAudiobookChapter: false, durationMs: 4_580_117, releaseDate: '2026-11-30',
+    };
+    const chapter: Episode = {
+      id: 'ch-2', uri: 'spotify:episode:ch-2', name: 'Chapter 1: Sourdoughs', show: book.name,
+      showUri: book.uri, isAudiobookChapter: true, durationMs: 2_620_000,
+    };
+    vi.mocked(deps.search.searchShows).mockResolvedValue([show]);
+    vi.mocked(deps.search.searchEpisodes).mockResolvedValue([{ ...latest, show: '' }]);
+    vi.mocked(deps.search.searchAudiobooks).mockResolvedValue([book]);
+    vi.mocked(deps.catalog.getShowEpisode).mockResolvedValue(latest);
+    vi.mocked(deps.catalog.getAudiobookChapterToResume).mockResolvedValue({ chapter, number: 3 });
+    const view = render(
+      <SearchScreen
+        search={deps.search}
+        player={deps.player}
+        catalog={deps.catalog}
+        library={deps.library}
+        auth={deps.auth}
+        onBack={vi.fn()}
+        onExit={vi.fn()}
+      />,
+    );
+
+    view.stdin.write('h');
+    view.stdin.write('i');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Search: hi▌'));
+    for (const empty of ['No albums found.', 'No artists found.', 'No playlists found.']) {
+      view.stdin.write('\t');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain(empty));
+    }
+    view.stdin.write('\t');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('› The Rest Is History · 746 episodes'));
+    view.stdin.write('\r');
+    await vi.waitFor(() =>
+      expect(view.lastFrame()).toContain('▶ Playing 727. Age of Extinction — The Rest Is History'),
+    );
+    expect(deps.catalog.getShowEpisode).toHaveBeenCalledWith(show, 1, expect.any(AbortSignal));
+    expect(deps.player.playEpisode).toHaveBeenLastCalledWith(latest, expect.any(AbortSignal));
+
+    view.stdin.write('\t');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('› 727. Age of Extinction · 2026-11-30'));
+    view.stdin.write('\r');
+    await vi.waitFor(() => expect(deps.player.playEpisode).toHaveBeenCalledTimes(2));
+
+    view.stdin.write('\t');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('› The Alaskans — Steven Rinella'));
+    view.stdin.write('\r');
+    await vi.waitFor(() =>
+      expect(view.lastFrame()).toContain('▶ Playing Chapter 1: Sourdoughs — The Alaskans, chapter 3'),
+    );
+    expect(deps.player.playEpisode).toHaveBeenLastCalledWith(chapter, expect.any(AbortSignal));
+    view.unmount();
+  });
+
+  it('accepts Enter again after switching category while playback was starting', async () => {
+    const deps = dependencies();
+    vi.mocked(deps.player.playTrack).mockReturnValueOnce(new Promise(() => undefined));
+    const view = render(
+      <SearchScreen
+        search={deps.search}
+        player={deps.player}
+        catalog={deps.catalog}
+        library={deps.library}
+        auth={deps.auth}
+        onBack={vi.fn()}
+        onExit={vi.fn()}
+      />,
+    );
+
+    view.stdin.write('n');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Search: n▌'));
+    view.stdin.write('\r');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Result 1'));
+    view.stdin.write('\r');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Starting playback…'));
+    view.stdin.write('\t');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('No albums found.'));
+    expect(view.lastFrame()).not.toContain('Starting playback…');
+
+    view.stdin.write('\u001B[D');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Result 1'));
+    view.stdin.write('\r');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ Playing'));
+    expect(deps.player.playTrack).toHaveBeenCalledTimes(2);
+    view.unmount();
+  });
 });
+

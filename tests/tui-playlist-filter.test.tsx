@@ -11,9 +11,10 @@ function deps() {
   return {
     playlists: { listPlaylistsPage: vi.fn().mockResolvedValue({ items: [playlist], nextToken: null }), getPlaylistItemsPage: vi.fn().mockResolvedValue(page([track])), updatePlaylistDetails: vi.fn(), moveItem: vi.fn(), getItemAt: vi.fn(), removeItem: vi.fn() },
     auth: { getCurrentUser: vi.fn().mockResolvedValue({ id: 'me' }) },
-    library: { getLikedTracksPage: vi.fn(), getTopTracksPage: vi.fn(), getTopArtistsPage: vi.fn(), getSavedAlbumsPage: vi.fn(), getFollowedArtistsPage: vi.fn(), toggleSaved: vi.fn() },
+    library: { getLikedTracksPage: vi.fn(), getTopTracksPage: vi.fn(), getTopArtistsPage: vi.fn(), getSavedAlbumsPage: vi.fn(), getFollowedArtistsPage: vi.fn(), getSavedShowsPage: vi.fn(), getSavedEpisodesPage: vi.fn(), getSavedAudiobooksPage: vi.fn(), toggleSaved: vi.fn() },
     recent: { getRecentlyPlayedPage: vi.fn() },
-    player: { playTrack: vi.fn().mockResolvedValue(undefined), playContext: vi.fn() },
+    catalog: { getShowEpisodesPage: vi.fn(), getAudiobookChaptersPage: vi.fn() },
+    player: { playTrack: vi.fn().mockResolvedValue(undefined), playContext: vi.fn(), playEpisode: vi.fn() },
     onBack: vi.fn(), onExit: vi.fn(), sessionCache: new Map(), availableRows: 20,
   } satisfies LibraryScreenProps;
 }
@@ -164,7 +165,7 @@ describe('playlist filtering', () => {
       view.stdin.write('\r');
       await vi.waitFor(() => expect(props.player.playTrack).toHaveBeenCalledWith(track.uri, expect.any(AbortSignal)));
       view.stdin.write('\u001b');
-      await vi.waitFor(() => expect(frame(view)).toContain('Playlists  Albums  Artists  Liked  Recent'));
+      await vi.waitFor(() => expect(frame(view)).toContain('Playlists  Albums  Artists  Liked  Podcasts  Episodes  Audiobooks  Recent'));
       expect(props.onBack).not.toHaveBeenCalled();
     } finally { view.unmount(); }
   });

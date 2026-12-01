@@ -1,7 +1,16 @@
 import { render } from 'ink-testing-library';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
-import type { Album, Artist, Playlist, RecentlyPlayedTrack, Track } from '../src/services/models.js';
+import type {
+  Album,
+  Artist,
+  Audiobook,
+  Episode,
+  Playlist,
+  RecentlyPlayedTrack,
+  Show,
+  Track,
+} from '../src/services/models.js';
 import type { Page, OffsetToken, RecentCursorToken } from '../src/services/pagination.js';
 import {
   LibraryScreen,
@@ -11,6 +20,7 @@ import {
   type TuiLikedLibrary,
   type TuiPlaylistLibrary,
   type TuiRecentLibrary,
+  type TuiSpokenCatalog,
 } from '../src/tui/library-screen.js';
 
 const track: Track = {
@@ -38,6 +48,7 @@ interface Dependencies {
   auth: TuiLibraryAuth;
   library: TuiLikedLibrary;
   recent: TuiRecentLibrary;
+  catalog: TuiSpokenCatalog;
   player: LibraryPlayer;
   onBack: Mock<() => void>;
 }
@@ -62,6 +73,9 @@ function dependencies(): Dependencies {
       getTopArtistsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
       getSavedAlbumsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
       getFollowedArtistsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getSavedShowsPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getSavedEpisodesPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getSavedAudiobooksPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
       toggleSaved: vi.fn().mockResolvedValue(true),
     },
     recent: {
@@ -70,9 +84,14 @@ function dependencies(): Dependencies {
         nextToken: null,
       }),
     },
+    catalog: {
+      getShowEpisodesPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+      getAudiobookChaptersPage: vi.fn().mockResolvedValue({ items: [], nextToken: null }),
+    },
     player: {
       playContext: vi.fn().mockResolvedValue(undefined),
       playTrack: vi.fn().mockResolvedValue(undefined),
+      playEpisode: vi.fn().mockResolvedValue(undefined),
     },
     onBack: vi.fn(),
   };
@@ -85,6 +104,7 @@ function renderLibrary(deps: Dependencies) {
       auth={deps.auth}
       library={deps.library}
       recent={deps.recent}
+      catalog={deps.catalog}
       player={deps.player}
       onBack={deps.onBack}
     />,
@@ -96,6 +116,15 @@ async function openLiked(view: ReturnType<typeof renderLibrary>): Promise<void> 
   await vi.waitFor(() => expect(view.lastFrame()).toContain('No albums found.'));
   view.stdin.write('\t');
   await vi.waitFor(() => expect(view.lastFrame()).toContain('No artists found.'));
+  view.stdin.write('\t');
+}
+
+/** From Liked, tabs past the empty Podcasts, Episodes, and Audiobooks categories to Recent. */
+async function tabFromLikedToRecent(view: ReturnType<typeof renderLibrary>): Promise<void> {
+  for (const empty of ['No podcasts found.', 'No episodes found.', 'No audiobooks found.']) {
+    view.stdin.write('\t');
+    await vi.waitFor(() => expect(view.lastFrame()).toContain(empty));
+  }
   view.stdin.write('\t');
 }
 
@@ -126,7 +155,7 @@ describe('LibraryScreen', () => {
     );
     await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ Playing Numb'));
 
-    view.stdin.write('\t');
+    await tabFromLikedToRecent(view);
     await vi.waitFor(() => expect(view.lastFrame()).toContain('played 2026-09-04T00:00:00Z'));
     expect(deps.recent.getRecentlyPlayedPage).toHaveBeenCalledWith(
       undefined,
@@ -195,7 +224,7 @@ describe('LibraryScreen', () => {
     );
 
     view.stdin.write('\u001B');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Playlists  Albums  Artists  Liked  Recent'));
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Playlists  Albums  Artists  Liked  Podcasts  Episodes  Audiobooks  Recent'));
     expect(deps.onBack).not.toHaveBeenCalled();
     view.stdin.write('\u001B');
     await vi.waitFor(() => expect(deps.onBack).toHaveBeenCalledOnce());
@@ -515,7 +544,7 @@ describe('LibraryScreen', () => {
     await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
     await openLiked(view);
     await vi.waitFor(() => expect(view.lastFrame()).toContain('liked 2026'));
-    view.stdin.write('\t');
+    await tabFromLikedToRecent(view);
     await vi.waitFor(() => expect(view.lastFrame()).toContain('played first'));
     view.stdin.write('n');
 
@@ -619,7 +648,8 @@ describe('LibraryScreen', () => {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
       vi.mocked(deps.library.getTopTracksPage).mockResolvedValue({ items: [], nextToken: null });
       await tabThrough(view, [
-        'No albums found.', 'No artists found.', 'liked 2026', 'played 2026', 'No top tracks found.', '› Linkin Park',
+        'No albums found.', 'No artists found.', 'liked 2026', 'No podcasts found.', 'No episodes found.',
+        'No audiobooks found.', 'played 2026', 'No top tracks found.', '› Linkin Park',
       ]);
 
       view.stdin.write('h');
@@ -758,4 +788,102 @@ describe('LibraryScreen', () => {
       view.unmount();
     });
   });
+
+  describe('podcasts and audiobooks', () => {
+    const show: Show = { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', totalEpisodes: 746 };
+    const episode: Episode = {
+      id: 'ep-727',
+      uri: 'spotify:episode:ep-727',
+      name: '727. Age of Extinction',
+      show: show.name,
+      showUri: show.uri,
+      isAudiobookChapter: false,
+      durationMs: 4_580_117,
+      releaseDate: '2026-11-30',
+      resumePoint: { positionMs: 600_000, fullyPlayed: false },
+    };
+    const book: Audiobook = {
+      id: 'book-1', uri: 'spotify:show:book-1', name: 'The Alaskans', authors: ['Steven Rinella'], totalChapters: 14,
+    };
+    const chapter: Episode = {
+      id: 'ch-2',
+      uri: 'spotify:episode:ch-2',
+      name: 'Chapter 1: Sourdoughs',
+      show: book.name,
+      showUri: book.uri,
+      isAudiobookChapter: true,
+      durationMs: 2_620_000,
+    };
+
+    async function tabToPodcasts(view: ReturnType<typeof renderLibrary>): Promise<void> {
+      await openLiked(view);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('liked 2026'));
+      view.stdin.write('\t');
+    }
+
+    it('opens a saved podcast, plays an episode where the listener stopped, and backs out to Podcasts', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.library.getSavedShowsPage).mockResolvedValue({ items: [show], nextToken: null });
+      vi.mocked(deps.catalog.getShowEpisodesPage).mockResolvedValue({ items: [episode], nextToken: null });
+      const view = renderLibrary(deps);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+
+      await tabToPodcasts(view);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('› The Rest Is History · 746 episodes'));
+      expect(view.lastFrame()).toContain('Enter open/play');
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Podcast episodes'));
+      expect(deps.catalog.getShowEpisodesPage).toHaveBeenCalledWith(show, undefined, 20, expect.any(AbortSignal));
+      expect(view.lastFrame()).toContain('› 727. Age of Extinction · 2026-11-30 · 1:16:20 · stopped at 10:00');
+
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ Playing 727. Age of Extinction — The Rest Is History'));
+      expect(deps.player.playEpisode).toHaveBeenCalledWith(episode, expect.any(AbortSignal));
+
+      view.stdin.write('\u001B');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('› The Rest Is History · 746 episodes'));
+      expect(deps.onBack).not.toHaveBeenCalled();
+      view.unmount();
+    });
+
+    it('lists saved episodes with their show and plays the selected one', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.library.getSavedEpisodesPage).mockResolvedValue({ items: [episode], nextToken: null });
+      const view = renderLibrary(deps);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+
+      await tabToPodcasts(view);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('No podcasts found.'));
+      view.stdin.write('\t');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('› 727. Age of Extinction — The Rest Is History'));
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(deps.player.playEpisode).toHaveBeenCalledWith(episode, expect.any(AbortSignal)));
+      view.unmount();
+    });
+
+    it('opens a saved audiobook, and h on a chapter saves the audiobook', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.library.getSavedAudiobooksPage).mockResolvedValue({ items: [book], nextToken: null });
+      vi.mocked(deps.catalog.getAudiobookChaptersPage).mockResolvedValue({ items: [chapter], nextToken: null });
+      vi.mocked(deps.library.toggleSaved).mockResolvedValue(false);
+      const view = renderLibrary(deps);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+
+      await tabToPodcasts(view);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('No podcasts found.'));
+      view.stdin.write('\t');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('No episodes found.'));
+      view.stdin.write('\t');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('› The Alaskans — Steven Rinella · 14 chapters'));
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Audiobook chapters'));
+      expect(view.lastFrame()).toContain('› Chapter 1: Sourdoughs · 43:40');
+
+      view.stdin.write('h');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('✓ Removed audiobook The Alaskans'));
+      expect(deps.library.toggleSaved).toHaveBeenCalledWith(book.uri, expect.any(AbortSignal));
+      view.unmount();
+    });
+  });
 });
+
