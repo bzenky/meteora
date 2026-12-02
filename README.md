@@ -659,7 +659,7 @@ GitHub Releases are created automatically when a version tag is pushed. Maintain
 6. Verify the GitHub Release workflow and attached checksums.
 ```
 
-The tag must exactly match the package version. Never push a release tag before npm publication succeeds: the release workflow fails when the tagged version is not on npm, and you can re-run it after publishing. The release workflow independently verifies the project, installs the packed artifact, attaches the npm tarball and a `SHA256SUMS` file, and generates release notes from Git history.
+The tag must exactly match the package version. Never push a release tag before npm publication succeeds: the release workflow fails when the tagged version is not on npm, and you can re-run it after publishing. The release workflow independently verifies the project, installs the packed artifact, and attaches the npm tarball and a `SHA256SUMS` file. The release notes are the version's section of `CHANGELOG.md`, followed by a link that compares the tag with the previous version. The release fails when that section is missing or empty. Run `node scripts/release-notes.mjs vX.Y.Z` to preview the notes before you push the tag.
 
 ## Current scope
 
