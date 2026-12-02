@@ -337,6 +337,44 @@ describe('PlaylistService', () => {
     });
   });
 
+  describe('restoreItem', () => {
+    const removal = {
+      version: 1 as const,
+      playlistId: 'playlist/id',
+      playlistName: 'Workout',
+      position: 2,
+      track: { uri: 'spotify:track:track-id', name: 'Numb', artists: ['Linkin Park'] },
+      removedAt: 1_000,
+    };
+
+    it('inserts one copy at its old position without a snapshot', async () => {
+      const api = createApi();
+      vi.mocked(api.get).mockResolvedValue(playlist);
+      const signal = new AbortController().signal;
+
+      await expect(new PlaylistService(api).restoreItem(removal, signal)).resolves.toBe(2);
+
+      expect(api.get).toHaveBeenCalledWith('/playlists/playlist%2Fid', { signal });
+      expect(api.post).toHaveBeenCalledWith('/playlists/playlist%2Fid/items', {
+        body: { uris: ['spotify:track:track-id'], position: 1 },
+        signal,
+      });
+    });
+
+    it('appends when the playlist shrank below the old position', async () => {
+      const api = createApi();
+      vi.mocked(api.get).mockResolvedValue({ ...playlist, items: { total: 1 } });
+
+      await expect(
+        new PlaylistService(api).restoreItem({ ...removal, position: 9 }),
+      ).resolves.toBe(2);
+
+      expect(api.post).toHaveBeenCalledWith('/playlists/playlist%2Fid/items', {
+        body: { uris: ['spotify:track:track-id'], position: 1 },
+      });
+    });
+  });
+
   it('moves a playlist item using the current snapshot and one-based positions', async () => {
     const api = createApi();
     vi.mocked(api.get).mockResolvedValue(playlist);

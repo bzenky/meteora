@@ -14,6 +14,7 @@ import type { RecentService } from '../src/services/recent.service.js';
 import type { SearchService } from '../src/services/search.service.js';
 import type { UpdateService } from '../src/services/update.service.js';
 import { DEFAULT_CONFIG, type ConfigStore } from '../src/storage/config.js';
+import type { PlaylistRemoval } from '../src/storage/last-removal.js';
 import type { ProgressRunner } from '../src/ui/progress.js';
 import type { PlaybackWatcher } from '../src/ui/watch.js';
 import { AuthenticationRequiredError, ClientIdRequiredError } from '../src/utils/errors.js';
@@ -114,6 +115,7 @@ function dependencies() {
       createPlaylist: vi.fn(),
       updatePlaylistDetails: vi.fn(),
       moveItem: vi.fn(),
+      restoreItem: vi.fn(),
       getItemAt: vi.fn(),
       removeItem: vi.fn(),
       addItems: vi.fn(),
@@ -181,6 +183,20 @@ function dependencies() {
     openExternal: vi.fn().mockResolvedValue(undefined),
     isInteractive: false,
   };
+}
+
+function fakeLastRemoval(initial: PlaylistRemoval | null = null) {
+  const fake = {
+    stored: initial,
+    read: vi.fn(async () => fake.stored),
+    write: vi.fn(async (removal: PlaylistRemoval) => {
+      fake.stored = removal;
+    }),
+    clear: vi.fn(async () => {
+      fake.stored = null;
+    }),
+  };
+  return fake;
 }
 
 async function run(args: string[], deps: ReturnType<typeof dependencies>): Promise<void> {
@@ -865,6 +881,64 @@ describe('CLI application', () => {
     expect(deps.playlist.moveItem).not.toHaveBeenCalled();
   });
 
+  describe('undo', () => {
+    const removal = {
+      version: 1 as const,
+      playlistId: playlist.id,
+      playlistName: 'Road trip',
+      position: 12,
+      track: { uri: 'spotify:track:numb', name: 'Numb', artists: ['Linkin Park'] },
+      removedAt: 1_000,
+    };
+
+    it('says there is nothing to undo without a record', async () => {
+      const deps = dependencies();
+      Object.assign(deps, { lastRemoval: fakeLastRemoval() });
+
+      await run(['undo'], deps);
+
+      expect(deps.messages).toContain('Nothing to undo.');
+      expect(deps.playlist.restoreItem).not.toHaveBeenCalled();
+    });
+
+    it('puts the track back once, then has nothing left to undo', async () => {
+      const deps = dependencies();
+      Object.assign(deps, { lastRemoval: fakeLastRemoval(removal) });
+      vi.mocked(deps.playlist.restoreItem).mockResolvedValue(12);
+
+      await run(['undo'], deps);
+
+      expect(deps.playlist.restoreItem).toHaveBeenCalledWith(removal);
+      expect(deps.messages).toContain('✓ Put back Numb — Linkin Park at position 12 in Road trip');
+
+      await run(['undo'], deps);
+
+      expect(deps.playlist.restoreItem).toHaveBeenCalledTimes(1);
+      expect(deps.messages.at(-1)).toBe('Nothing to undo.');
+    });
+
+    it('reports the position the track landed at when the playlist shrank', async () => {
+      const deps = dependencies();
+      Object.assign(deps, { lastRemoval: fakeLastRemoval(removal) });
+      vi.mocked(deps.playlist.restoreItem).mockResolvedValue(3);
+
+      await run(['undo'], deps);
+
+      expect(deps.messages).toContain('✓ Put back Numb — Linkin Park at position 3 in Road trip');
+    });
+
+    it('keeps the record when restoring fails, so undo can be retried', async () => {
+      const deps = dependencies();
+      const lastRemoval = fakeLastRemoval(removal);
+      Object.assign(deps, { lastRemoval });
+      vi.mocked(deps.playlist.restoreItem).mockRejectedValue(new Error('Spotify is down'));
+
+      await expect(run(['undo'], deps)).rejects.toThrow('Spotify is down');
+
+      expect(lastRemoval.stored).toEqual(removal);
+    });
+  });
+
   describe('playlist-remove', () => {
     const target = {
       playlistId: playlist.id,
@@ -890,7 +964,32 @@ describe('CLI application', () => {
       expect(deps.playlist.getItemAt).toHaveBeenCalledWith(playlist.id, 4);
       expect(deps.confirmPlaylistRemoval).toHaveBeenCalledWith('Numb — Linkin Park', 'Workout');
       expect(deps.playlist.removeItem).toHaveBeenCalledWith(target);
-      expect(deps.messages).toContain('✓ Removed Numb — Linkin Park from Workout');
+      expect(deps.messages).toContain(
+        '✓ Removed Numb — Linkin Park from Workout. Run spoti undo to put it back.',
+      );
+    });
+
+    it('records the removal so undo can reverse it, and still succeeds if recording fails', async () => {
+      const deps = ownedPlaylistDeps();
+      const lastRemoval = fakeLastRemoval();
+      Object.assign(deps, { lastRemoval });
+      vi.spyOn(Date, 'now').mockReturnValue(5_000);
+
+      await run(['playlist-remove', '1', '4', '--yes'], deps);
+
+      expect(lastRemoval.stored).toEqual({
+        version: 1,
+        playlistId: playlist.id,
+        playlistName: 'Workout',
+        position: 4,
+        track: { uri: 'spotify:track:numb', name: 'Numb', artists: ['Linkin Park'] },
+        removedAt: 5_000,
+      });
+
+      lastRemoval.write.mockRejectedValueOnce(new Error('disk full'));
+      await run(['playlist-remove', '1', '4', '--yes'], deps);
+      expect(deps.messages.at(-1)).toContain('✓ Removed Numb');
+      vi.restoreAllMocks();
     });
 
     it('skips the confirmation with --yes, even without a TTY', async () => {

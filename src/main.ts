@@ -17,6 +17,7 @@ import {
 } from './services/update.service.js';
 import { savableItem } from './services/models.js';
 import { FileConfigStore } from './storage/config.js';
+import { FileLastRemovalStore } from './storage/last-removal.js';
 import { FileUpdateCacheStore, type UpdateCache } from './storage/update-cache.js';
 import {
   FileVersionHistoryStore,
@@ -44,6 +45,7 @@ const recent = new RecentService(spotify);
 const lyrics = new LyricsService();
 const updateCache = new FileUpdateCacheStore();
 const versionHistory = new FileVersionHistoryStore();
+const lastRemoval = new FileLastRemovalStore();
 const update = new UpdateService(VERSION, { cache: updateCache });
 const dependencies: AppDependencies = {
   auth,
@@ -59,6 +61,7 @@ const dependencies: AppDependencies = {
   update,
   config,
   versionHistory,
+  lastRemoval,
   countSuccessfulSpotifyRequests: () => spotify.successfulRequests,
   output: consoleOutput,
   openExternal,
@@ -78,7 +81,7 @@ const dependencies: AppDependencies = {
     await startTui({
       player: reuseFirstPlayback(player, firstPlayback),
       library: reuseFirstSavedStatus(library, firstSaved),
-      search, queue, device, config, playlists: playlist, auth, recent, catalog, lyrics, openExternal,
+      search, queue, device, config, playlists: playlist, lastRemoval, auth, recent, catalog, lyrics, openExternal,
     });
   },
 };

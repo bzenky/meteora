@@ -6,7 +6,7 @@ _spoti_completion() {
   cur="\${COMP_WORDS[COMP_CWORD]}"
   command="\${COMP_WORDS[1]}"
 
-  local commands="setup login logout status config interactive now open launch lyrics pause resume next previous device seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove add playlist liked like unlike albums following podcast podcasts episodes audiobook audiobooks save unsave follow unfollow recent top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol devices dev devs pl pls rep rec n prev sk rst app alb art pod"
+  local commands="setup login logout status config interactive now open launch lyrics pause resume next previous device seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove undo add playlist liked like unlike albums following podcast podcasts episodes audiobook audiobooks save unsave follow unfollow recent top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol devices dev devs pl pls rep rec n prev sk rst app alb art pod"
   local global_options="-h --help -V --version"
 
   if (( COMP_CWORD == 1 )); then
@@ -126,6 +126,7 @@ _spoti() {
     'playlist-edit:edit the details of a playlist you own'
     'playlist-move:move a track within a playlist you own'
     'playlist-remove:remove a track from a playlist you own'
+    'undo:put back the last track you removed from a playlist'
     'add:add the current or a searched track to a playlist'
     'playlist:show one of your Spotify playlists'
     'liked:browse and optionally play your liked tracks'
@@ -273,7 +274,7 @@ complete -c spoti -s h -l help -d 'Display help'
 complete -c spoti -s V -l version -d 'Display version'
 
 function __spoti_needs_command
-  not __fish_seen_subcommand_from setup login logout status config interactive now open launch lyrics pause resume next previous device devices seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove add playlist liked like unlike albums following podcast podcasts episodes audiobook audiobooks save unsave follow unfollow recent top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol dev devs pl pls rep rec n prev sk rst app alb art pod
+  not __fish_seen_subcommand_from setup login logout status config interactive now open launch lyrics pause resume next previous device devices seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove undo add playlist liked like unlike albums following podcast podcasts episodes audiobook audiobooks save unsave follow unfollow recent top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol dev devs pl pls rep rec n prev sk rst app alb art pod
 end
 complete -c spoti -n __spoti_needs_command -a setup -d 'Save your Spotify application client ID'
 complete -c spoti -n __spoti_needs_command -a login -d 'Log in to Spotify'
@@ -303,6 +304,7 @@ complete -c spoti -n __spoti_needs_command -a playlist-create -d 'Create a Spoti
 complete -c spoti -n __spoti_needs_command -a playlist-edit -d 'Edit the details of a playlist you own'
 complete -c spoti -n __spoti_needs_command -a playlist-move -d 'Move a track within a playlist you own'
 complete -c spoti -n __spoti_needs_command -a playlist-remove -d 'Remove a track from a playlist you own'
+complete -c spoti -n __spoti_needs_command -a undo -d 'Put back the last track you removed from a playlist'
 complete -c spoti -n __spoti_needs_command -a add -d 'Add the current or a searched track to a playlist'
 complete -c spoti -n __spoti_needs_command -a playlist -d 'Show a playlist'
 complete -c spoti -n __spoti_needs_command -a liked -d 'Browse and optionally play liked tracks'

@@ -12,6 +12,7 @@ import type {
   Track,
 } from '../src/services/models.js';
 import type { Page, OffsetToken, RecentCursorToken } from '../src/services/pagination.js';
+import type { LastRemovalStore } from '../src/storage/last-removal.js';
 import {
   CATEGORY_SETTLE_MS,
   LibraryScreen,
@@ -48,6 +49,7 @@ const playlist: Playlist = {
 
 interface Dependencies {
   playlists: TuiPlaylistLibrary;
+  lastRemoval: LastRemovalStore;
   auth: TuiLibraryAuth;
   library: TuiLikedLibrary;
   recent: TuiRecentLibrary;
@@ -66,6 +68,7 @@ function dependencies(): Dependencies {
       moveItem: vi.fn().mockResolvedValue(undefined),
       getItemAt: vi.fn(),
       removeItem: vi.fn().mockResolvedValue(undefined),
+      restoreItem: vi.fn().mockResolvedValue(1),
     },
     auth: { getCurrentUser: vi.fn().mockResolvedValue({ id: 'user-1', displayName: 'Zenky' }) },
     library: {
@@ -97,6 +100,11 @@ function dependencies(): Dependencies {
       playTrack: vi.fn().mockResolvedValue(undefined),
       playEpisode: vi.fn().mockResolvedValue(undefined),
     },
+    lastRemoval: {
+      read: vi.fn().mockResolvedValue(null),
+      write: vi.fn().mockResolvedValue(undefined),
+      clear: vi.fn().mockResolvedValue(undefined),
+    },
     onBack: vi.fn(),
   };
 }
@@ -105,6 +113,7 @@ function renderLibrary(deps: Dependencies) {
   return render(
     <LibraryScreen
       playlists={deps.playlists}
+      lastRemoval={deps.lastRemoval}
       auth={deps.auth}
       library={deps.library}
       recent={deps.recent}
@@ -350,6 +359,85 @@ describe('LibraryScreen', () => {
         expect(view.lastFrame()).not.toContain('  Faint');
       });
       view.unmount();
+    });
+
+    it('records the removal and tells the user how to undo it', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.playlists.getItemAt).mockResolvedValue({ playlistId: 'playlist-1', position: 52, track: other });
+      const view = await openSecondPage(deps);
+
+      view.stdin.write('y');
+
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Press u to undo.'));
+      expect(deps.lastRemoval.write).toHaveBeenCalledWith(
+        expect.objectContaining({
+          playlistId: 'playlist-1',
+          playlistName: 'Workout',
+          position: 52,
+          track: { uri: 'spotify:track:track-2', name: 'Faint', artists: track.artists },
+        }),
+      );
+      view.unmount();
+    });
+
+    describe('undoing', () => {
+      const removal = {
+        version: 1 as const,
+        playlistId: 'playlist-1',
+        playlistName: 'Workout',
+        position: 2,
+        track: { uri: 'spotify:track:track-2', name: 'Faint', artists: ['Linkin Park'] },
+        removedAt: 1_000,
+      };
+
+      async function openPlaylist(deps: Dependencies) {
+        const view = renderLibrary(deps);
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+        view.stdin.write('\r');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Numb'));
+        return view;
+      }
+
+      it('puts the track back when it came from this playlist', async () => {
+        const deps = dependencies();
+        vi.mocked(deps.lastRemoval.read).mockResolvedValue(removal);
+        vi.mocked(deps.playlists.restoreItem).mockResolvedValue(2);
+        const view = await openPlaylist(deps);
+
+        view.stdin.write('u');
+
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('✓ Put back Faint — Linkin Park at position 2.'));
+        expect(deps.playlists.restoreItem).toHaveBeenCalledWith(removal, expect.any(AbortSignal));
+        expect(deps.lastRemoval.clear).toHaveBeenCalled();
+        view.unmount();
+      });
+
+      it('warns and changes nothing when the removal came from another playlist', async () => {
+        const deps = dependencies();
+        vi.mocked(deps.lastRemoval.read).mockResolvedValue({ ...removal, playlistId: 'playlist-9' });
+        const view = await openPlaylist(deps);
+
+        view.stdin.write('u');
+
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Nothing to undo in this playlist.'));
+        expect(deps.playlists.restoreItem).not.toHaveBeenCalled();
+        expect(deps.lastRemoval.clear).not.toHaveBeenCalled();
+        view.unmount();
+      });
+
+      it('treats u as filter text while filtering', async () => {
+        const deps = dependencies();
+        vi.mocked(deps.lastRemoval.read).mockResolvedValue(removal);
+        const view = await openPlaylist(deps);
+
+        view.stdin.write('/');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Filter'));
+        view.stdin.write('u');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('u'));
+
+        expect(deps.playlists.restoreItem).not.toHaveBeenCalled();
+        view.unmount();
+      });
     });
 
     it('cancels without calling Spotify', async () => {

@@ -117,6 +117,7 @@ function createTuiProps(player: TuiPlayer, search: TuiSearch) {
       removeItem: vi.fn().mockResolvedValue(undefined),
       moveItem: vi.fn().mockResolvedValue(undefined),
       getItemAt: vi.fn().mockResolvedValue(null),
+      restoreItem: vi.fn(),
     },
     auth: {
       getCurrentUser: vi.fn().mockResolvedValue({ id: 'user-1', displayName: 'Zenky' }),

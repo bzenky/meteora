@@ -14,6 +14,7 @@ import { describeNowPlaying } from '../ui/output.js';
 import type { LibraryItemKind, LibraryService } from '../services/library.service.js';
 import type { PlayerService } from '../services/player.service.js';
 import type { ConfigStore } from '../storage/config.js';
+import type { LastRemovalStore } from '../storage/last-removal.js';
 import { DevelopmentQuotaExceededError, needsActiveDevice } from '../utils/errors.js';
 import { sanitizeOneLineText } from '../utils/text.js';
 import { formatDuration } from '../utils/time.js';
@@ -83,6 +84,7 @@ export interface TuiAppProps {
   openExternal?: (url: string) => Promise<unknown>;
   config: Pick<ConfigStore, 'read' | 'set' | 'resetKey'>;
   playlists: TuiPlaylistLibrary & TuiPlaylistPicker;
+  lastRemoval?: LastRemovalStore;
   auth: TuiLibraryAuth;
   library: TuiLikedLibrary & Pick<LibraryService, 'isSaved' | 'saveItem' | 'removeItem'>;
   recent: TuiRecentLibrary;
@@ -102,6 +104,7 @@ export function TuiApp({
   openExternal,
   config,
   playlists,
+  lastRemoval,
   auth,
   library,
   recent,
@@ -653,6 +656,7 @@ export function TuiApp({
         ) : (
           <LibraryScreen
             playlists={playlists}
+            {...(lastRemoval ? { lastRemoval } : {})}
             auth={auth}
             library={library}
             recent={recent}

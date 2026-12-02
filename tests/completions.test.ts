@@ -34,6 +34,7 @@ const commands = [
   'playlist-edit',
   'playlist-move',
   'playlist-remove',
+  'undo',
   'add',
   'playlist',
   'liked',

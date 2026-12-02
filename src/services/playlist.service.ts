@@ -1,4 +1,5 @@
 import type { SpotifyApi } from '../spotify/client.js';
+import type { PlaylistRemoval } from '../storage/last-removal.js';
 import { AppError } from '../utils/errors.js';
 import type {
   SpotifyPaging,
@@ -152,6 +153,26 @@ export class PlaylistService {
       body,
       ...(signal === undefined ? {} : { signal }),
     });
+  }
+
+  /**
+   * Puts one copy of a removed track back at its old position, or at the end if the playlist shrank.
+   * Spotify removes every copy of a URI, but only one copy comes back.
+   * Resolves to the one-based position the track now has.
+   */
+  async restoreItem(removal: PlaylistRemoval, signal?: AbortSignal): Promise<number> {
+    const playlistId = encodeURIComponent(removal.playlistId);
+    const playlist = await this.spotify.get<SpotifyPlaylist>(
+      `/playlists/${playlistId}`,
+      signal === undefined ? undefined : { signal },
+    );
+    const position = Math.min(removal.position - 1, playlist.items.total);
+    // Like removal, adds must not send snapshot_id.
+    await this.spotify.post<void>(`/playlists/${playlistId}/items`, {
+      body: { uris: [removal.track.uri], position },
+      ...(signal === undefined ? {} : { signal }),
+    });
+    return position + 1;
   }
 
   async moveItem(id: string, from: number, to: number, signal?: AbortSignal): Promise<void> {

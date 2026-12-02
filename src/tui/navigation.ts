@@ -85,6 +85,7 @@ export const LIBRARY_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: 'Enter', description: 'Open a playlist, podcast, or audiobook, or play a track, album, artist, or episode' },
   { keys: 'h', description: 'Like, save, or follow the selected item, or undo it (not your own playlists)' },
   { keys: 'e', description: 'Edit an owned playlist' },
+  { keys: 'u', description: 'Put back the last removed track in its playlist (one copy, even if removal took several)' },
   { keys: 'n / d / v', description: 'In the edit menu: rename, change the description, or toggle visibility' },
   { keys: 'm / r', description: 'In the edit menu: move or remove the selected track' },
   { keys: 'y', description: 'Confirm a visibility change or track removal' },

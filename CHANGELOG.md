@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `spoti now`, `--watch`, and the interactive Player and Lyrics screens show a playing podcast episode or audiobook chapter, with its show or audiobook. Before, spoti reported that nothing was playing.
 - `spoti like` and `spoti unlike`, and `h` on Player and Lyrics, save or remove the playing podcast episode. For an audiobook chapter they save or remove the audiobook, because Spotify cannot save a single chapter.
 - Durations of an hour or more show hours, such as `1:16:20` instead of `76:20`.
+- `spoti undo` puts back the last track you removed from a playlist, at its old position. In the interactive Library, press `u` in the playlist it came from. Undo restores one copy, even if Spotify removed several.
 
 ### Changed
 

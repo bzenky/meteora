@@ -55,6 +55,7 @@ import {
   type ConfigKey,
   type ConfigStore,
 } from './storage/config.js';
+import type { LastRemovalStore } from './storage/last-removal.js';
 import { recordVersion, type VersionHistoryStore } from './storage/version-history.js';
 import {
   describeNowPlaying,
@@ -138,6 +139,7 @@ export interface AppDependencies {
   requestSpotifyClientId?: typeof promptSpotifyClientId;
   environment?: NodeJS.ProcessEnv;
   versionHistory?: VersionHistoryStore;
+  lastRemoval?: LastRemovalStore;
   readChangelog?: () => Promise<string>;
   confirmLogin?: typeof confirmLogin;
   isCallbackPortFree?: typeof isCallbackPortFree;
@@ -1016,7 +1018,42 @@ export function createProgram(dependencies: AppDependencies): Command {
         return;
       }
       await runTask('Removing playlist item…', () => dependencies.playlist.removeItem(target));
-      dependencies.output.log(`✓ Removed ${trackLabel} from ${safe(playlist.name)}`);
+      // The removal already happened, so a record that cannot be saved only costs the undo.
+      await dependencies.lastRemoval
+        ?.write({
+          version: 1,
+          playlistId: playlist.id,
+          playlistName: playlist.name,
+          position,
+          track: {
+            uri: target.track.uri,
+            name: target.track.name,
+            artists: target.track.artists,
+          },
+          removedAt: Date.now(),
+        })
+        .catch(() => undefined);
+      dependencies.output.log(
+        `✓ Removed ${trackLabel} from ${safe(playlist.name)}. Run spoti undo to put it back.`,
+      );
+    });
+
+  program
+    .command('undo')
+    .description('Put back the last track you removed from a playlist')
+    .action(async () => {
+      const removal = (await dependencies.lastRemoval?.read()) ?? null;
+      if (!removal) {
+        dependencies.output.log('Nothing to undo.');
+        return;
+      }
+      const position = await runTask('Putting the track back…', () =>
+        dependencies.playlist.restoreItem(removal),
+      );
+      await dependencies.lastRemoval?.clear().catch(() => undefined);
+      dependencies.output.log(
+        `✓ Put back ${safe(removal.track.name)} — ${safeArtists(removal.track.artists)} at position ${position} in ${safe(removal.playlistName)}`,
+      );
     });
 
   program

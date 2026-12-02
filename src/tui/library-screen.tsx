@@ -19,6 +19,7 @@ import type { ArtistCursorToken, OffsetToken, RecentCursorToken } from '../servi
 import type { PlayerService } from '../services/player.service.js';
 import type { PlaylistService } from '../services/playlist.service.js';
 import type { RecentService } from '../services/recent.service.js';
+import type { LastRemovalStore } from '../storage/last-removal.js';
 import { formatEpisode, plainOutputStyles } from '../ui/output.js';
 import { needsActiveDevice } from '../utils/errors.js';
 import { blankControlCharacters, sanitizeOneLineText } from '../utils/text.js';
@@ -53,7 +54,7 @@ export type LibraryCategory =
 
 export type TuiPlaylistLibrary = Pick<
   PlaylistService,
-  'getPlaylistItemsPage' | 'listPlaylistsPage' | 'updatePlaylistDetails' | 'moveItem' | 'getItemAt' | 'removeItem'
+  'getPlaylistItemsPage' | 'listPlaylistsPage' | 'updatePlaylistDetails' | 'moveItem' | 'getItemAt' | 'removeItem' | 'restoreItem'
 >;
 export type TuiLibraryAuth = Pick<AuthService, 'getCurrentUser'>;
 export type TuiLikedLibrary = Pick<
@@ -74,6 +75,7 @@ export type LibraryPlayer = Pick<PlayerService, 'playContext' | 'playTrack' | 'p
 
 export interface LibraryScreenProps {
   playlists: TuiPlaylistLibrary;
+  lastRemoval?: LastRemovalStore;
   auth: TuiLibraryAuth;
   library: TuiLikedLibrary;
   recent: TuiRecentLibrary;
@@ -153,6 +155,7 @@ const PLAYLIST_TRACK_PAGE_SIZE = 50;
 
 export function LibraryScreen({
   playlists,
+  lastRemoval,
   auth,
   library,
   recent,
@@ -505,6 +508,17 @@ export function LibraryScreen({
         return;
       }
       await playlists.removeItem(target, controller.signal);
+      // The removal already happened, so a record that cannot be saved only costs the undo.
+      await lastRemoval
+        ?.write({
+          version: 1,
+          playlistId: location.playlist.id,
+          playlistName: location.playlist.name,
+          position,
+          track: { uri: row.track.uri, name: row.track.name, artists: row.track.artists },
+          removedAt: Date.now(),
+        })
+        .catch(() => undefined);
       if (controller.signal.aborted) return;
       const lastOnPage = page.rows.length === 1 && pageIndex > 0;
       restoreSelection.current = lastOnPage ? Number.MAX_SAFE_INTEGER : selectedIndex;
@@ -513,7 +527,7 @@ export function LibraryScreen({
       if (lastOnPage) setPageIndex(pageIndex - 1);
       setEditMode(null);
       setRetryVersion((current) => current + 1);
-      setConfirmation(`✓ Removed ${formatTrack(row.track)}.`);
+      setConfirmation(`✓ Removed ${formatTrack(row.track)}. Press u to undo.`);
     } catch (caught) {
       if (controller.signal.aborted) return;
       setError(`Unable to remove playlist item: ${formatError(caught)}`);
@@ -523,7 +537,45 @@ export function LibraryScreen({
         setSaving(false);
       }
     }
-  }, [auth, location, locationKey, page, pageIndex, playlists, saving, selectedIndex, sessions]);
+  }, [auth, lastRemoval, location, locationKey, page, pageIndex, playlists, saving, selectedIndex, sessions]);
+
+  const restoreLastRemoval = useCallback(async () => {
+    if (location.kind !== 'playlist' || saving) return;
+    setWarning(null);
+    setConfirmation(null);
+    setError(null);
+    const controller = new AbortController();
+    request.current = controller;
+    setSaving(true);
+    try {
+      const removal = (await lastRemoval?.read().catch(() => null)) ?? null;
+      if (controller.signal.aborted) return;
+      if (!removal || removal.playlistId !== location.playlist.id) {
+        setWarning('Nothing to undo in this playlist.');
+        return;
+      }
+      const position = await playlists.restoreItem(removal, controller.signal);
+      await lastRemoval?.clear().catch(() => undefined);
+      if (controller.signal.aborted) return;
+      sessions.delete(locationKey);
+      setPage(null);
+      setPageIndex(0);
+      setEditMode(null);
+      setRetryVersion((current) => current + 1);
+      const artists = removal.track.artists.map(sanitizeOneLineText).join(', ');
+      setConfirmation(
+        `✓ Put back ${sanitizeOneLineText(removal.track.name)} — ${artists} at position ${position}.`,
+      );
+    } catch (caught) {
+      if (controller.signal.aborted) return;
+      setError(`Unable to put the track back: ${formatError(caught)}`);
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        setSaving(false);
+      }
+    }
+  }, [lastRemoval, location, locationKey, playlists, saving, sessions]);
 
   const toggleSelectedSaved = useCallback(async () => {
     if (togglingSaved) return;
@@ -762,6 +814,10 @@ export function LibraryScreen({
     }
     if (input === 'e' && location.kind === 'playlist') {
       void openEditMenu();
+      return;
+    }
+    if (input === 'u' && location.kind === 'playlist' && !error) {
+      void restoreLastRemoval();
       return;
     }
     if (error && (input === 'r' || key.return)) {
