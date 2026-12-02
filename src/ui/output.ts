@@ -185,7 +185,8 @@ export function formatShow(
 ): string {
   const prefix = index === undefined ? '' : `${index + 1}. `;
   const episodes = show.totalEpisodes === 1 ? '1 episode' : `${show.totalEpisodes} episodes`;
-  return `${prefix}${styles.name(sanitizeOneLineText(show.name))} · ${styles.metadata(episodes)}`;
+  const video = show.hasVideo ? 'video · ' : '';
+  return `${prefix}${styles.name(sanitizeOneLineText(show.name))} · ${styles.metadata(`${video}${episodes}`)}`;
 }
 
 export function formatAudiobook(

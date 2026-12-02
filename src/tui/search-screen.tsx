@@ -1,7 +1,6 @@
 import { Box, Text, useInput } from 'ink';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { CatalogService } from '../services/catalog.service.js';
 import type { Album, Artist, Audiobook, Episode, Playlist, Show, Track } from '../services/models.js';
 import type { PlayerService } from '../services/player.service.js';
 import type { SearchService } from '../services/search.service.js';
@@ -38,18 +37,29 @@ export type TuiSearch = Pick<
   | 'searchAudiobooks'
 >;
 
-export type SearchPlayer = Pick<PlayerService, 'playContext' | 'playTrack' | 'playEpisode'>;
-/** Finds which episode or chapter to start a searched podcast or audiobook from. */
-export type SearchCatalog = Pick<CatalogService, 'getShowEpisode' | 'getAudiobookChapterToResume'>;
+export type SearchPlayer = Pick<PlayerService, 'playContext' | 'playTrack' | 'playEpisode' | 'confirmEpisodeStarted'>;
+
+/** A searched podcast or audiobook that Enter opens to list its episodes or chapters. */
+export type OpenedSearchItem =
+  | { kind: 'show'; show: Show }
+  | { kind: 'audiobook'; audiobook: Audiobook };
+
+/** What Search keeps while a podcast or audiobook it opened is on screen, so Esc returns to the same results. */
+export interface SearchSessionState {
+  query: string;
+  category: SearchCategory;
+  selectedIndex: number;
+}
 
 export interface SearchScreenProps {
   search: TuiSearch;
   player: SearchPlayer;
-  catalog: SearchCatalog;
   library: TuiSavedToggle;
   auth: TuiToggleAuth;
   sessionCache?: SearchSessionCache;
+  sessionState?: SearchSessionState;
   availableRows?: number;
+  onOpen(item: OpenedSearchItem): void;
   onAddToPlaylist?(track: Track): void;
   onLibraryChange?(kind: LibraryItemKind): void;
   /** Called instead of showing an error when no device is active, with a way to repeat the playback. */
@@ -84,34 +94,47 @@ const SEARCH_CHROME_ROWS = 7;
 export function SearchScreen({
   search,
   player,
-  catalog,
   library,
   auth,
   sessionCache,
+  sessionState,
   availableRows = 10,
+  onOpen,
   onAddToPlaylist,
   onLibraryChange,
   onDeviceNeeded,
   onBack,
   onExit,
 }: SearchScreenProps) {
-  const [query, setQuery] = useState('');
+  const localCache = useRef<SearchSessionCache>(new Map());
+  const cache = sessionCache ?? localCache.current;
+  const initialQuery = sessionState?.query ?? '';
+  const initialCategory = sessionState?.category ?? 'track';
+  const [query, setQuery] = useState(initialQuery);
   // Keys can arrive before React re-renders, so input handlers read and extend this, not `query`.
-  const queryRef = useRef('');
-  const [category, setCategory] = useState<SearchCategory>('track');
+  const queryRef = useRef(initialQuery);
+  const [category, setCategory] = useState<SearchCategory>(initialCategory);
   // Keys can arrive before React re-renders, so category switches read and move this, not `category`.
-  const categoryRef = useRef<SearchCategory>('track');
-  const [results, setResults] = useState<SearchResult[] | null>(null);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const categoryRef = useRef<SearchCategory>(initialCategory);
+  // Coming back from an opened podcast or audiobook shows the same results, from the cache.
+  const [results, setResults] = useState<SearchResult[] | null>(
+    () => (initialQuery.trim() ? cache.get(searchCacheKey(initialCategory, initialQuery)) ?? null : null),
+  );
+  const [selectedIndex, setSelectedIndex] = useState(sessionState?.selectedIndex ?? 0);
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [togglingSaved, setTogglingSaved] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<string | null>(null);
-  const localCache = useRef<SearchSessionCache>(new Map());
-  const cache = sessionCache ?? localCache.current;
   const request = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!sessionState) return;
+    sessionState.query = query;
+    sessionState.category = category;
+    sessionState.selectedIndex = selectedIndex;
+  }, [category, query, selectedIndex, sessionState]);
   const requestVersion = useRef(0);
 
   // Clears every flag of the cancelled request, whose finally block no longer does once the version moves on.
@@ -152,7 +175,7 @@ export function SearchScreen({
       if (!normalizedQuery) return;
 
       cancelRequest();
-      const cacheKey = `${targetCategory}:${normalizedQuery.toLocaleLowerCase()}`;
+      const cacheKey = searchCacheKey(targetCategory, normalizedQuery);
       const cached = cache.get(cacheKey);
       if (cached) {
         setResults(cached);
@@ -209,6 +232,14 @@ export function SearchScreen({
   const playSelected = useCallback(async () => {
     const selected = results?.[selectedIndex];
     if (!selected || playing) return;
+    if (selected.category === 'show') {
+      onOpen({ kind: 'show', show: selected.item });
+      return;
+    }
+    if (selected.category === 'audiobook') {
+      onOpen({ kind: 'audiobook', audiobook: selected.item });
+      return;
+    }
 
     cancelRequest();
     const controller = new AbortController();
@@ -218,16 +249,27 @@ export function SearchScreen({
     setError(null);
     setConfirmation(null);
     try {
-      const started = await playResult(selected, player, catalog, controller.signal);
+      await playResult(selected, player, controller.signal);
       if (controller.signal.aborted || version !== requestVersion.current) return;
-      setConfirmation(`▶ Playing ${started}`);
+      setConfirmation(`▶ Playing ${formatResult(selected)}`);
+      if (selected.category === 'episode') {
+        // A video podcast may be accepted but never start; say so instead of leaving "Playing" up.
+        void player.confirmEpisodeStarted(selected.item, controller.signal).catch((caught: unknown) => {
+          if (controller.signal.aborted || version !== requestVersion.current) return;
+          setConfirmation(null);
+          setError(formatSearchError(caught));
+        });
+      }
     } catch (caught) {
       if (controller.signal.aborted || version !== requestVersion.current) return;
       if (needsActiveDevice(caught) && onDeviceNeeded) {
         onDeviceNeeded({
           purpose: `play ${formatResult(selected)}`,
-          retry: async () =>
-            `▶ Playing ${await playResult(selected, player, catalog, new AbortController().signal)}`,
+          retry: async () => {
+            await playResult(selected, player, new AbortController().signal);
+            if (selected.category === 'episode') await player.confirmEpisodeStarted(selected.item);
+            return `▶ Playing ${formatResult(selected)}`;
+          },
         });
         return;
       }
@@ -238,7 +280,7 @@ export function SearchScreen({
         setPlaying(false);
       }
     }
-  }, [cancelRequest, catalog, onDeviceNeeded, player, playing, results, selectedIndex]);
+  }, [cancelRequest, onDeviceNeeded, onOpen, player, playing, results, selectedIndex]);
 
   const toggleSelectedSaved = useCallback(async () => {
     const selected = results?.[selectedIndex];
@@ -375,7 +417,7 @@ export function SearchScreen({
       {error ? <Text color="red">{error}</Text> : null}
       <Box marginTop={1}>
         <Text dimColor>
-          Type a query · Enter search/play · [a] add selected track · [h] like/save/follow · ↑/↓ select · Tab/←/→ category · Esc back
+          Type a query · Enter search/play, or open a podcast or audiobook · [a] add selected track · [h] like/save/follow · ↑/↓ select · Tab/←/→ category · Esc back
         </Text>
       </Box>
     </Box>
@@ -406,41 +448,26 @@ async function loadResults(
   }
 }
 
-/**
- * Starts a result and returns what plays: a podcast's newest episode, or the
- * chapter an audiobook continues from, as `spoti play` does.
- */
+/** Starts a track, an episode, or an album, artist, or playlist. Podcasts and audiobooks open instead. */
 async function playResult(
-  result: SearchResult,
+  result: Exclude<SearchResult, { category: 'show' | 'audiobook' }>,
   player: SearchPlayer,
-  catalog: SearchCatalog,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<void> {
   switch (result.category) {
     case 'track':
-      await (result.item.albumUri
+      return result.item.albumUri
         ? player.playTrack(result.item.uri, signal, result.item.albumUri)
-        : player.playTrack(result.item.uri, signal));
-      return formatResult(result);
+        : player.playTrack(result.item.uri, signal);
     case 'episode':
-      await player.playEpisode(result.item, signal);
-      return formatResult(result);
-    case 'show': {
-      const episode = await catalog.getShowEpisode(result.item, 1, signal);
-      if (!episode) throw new Error(`${sanitizeOneLineText(result.item.name)} has no episodes to play.`);
-      await player.playEpisode(episode, signal);
-      return `${sanitizeOneLineText(episode.name)} — ${sanitizeOneLineText(result.item.name)}`;
-    }
-    case 'audiobook': {
-      const found = await catalog.getAudiobookChapterToResume(result.item, signal);
-      if (!found) throw new Error(`${sanitizeOneLineText(result.item.name)} has no chapters to play.`);
-      await player.playEpisode(found.chapter, signal);
-      return `${sanitizeOneLineText(found.chapter.name)} — ${sanitizeOneLineText(result.item.name)}, chapter ${found.number}`;
-    }
+      return player.playEpisode(result.item, signal);
     default:
-      await player.playContext(result.item.uri, signal);
-      return formatResult(result);
+      return player.playContext(result.item.uri, signal);
   }
+}
+
+function searchCacheKey(category: SearchCategory, query: string): string {
+  return `${category}:${query.trim().toLocaleLowerCase()}`;
 }
 
 function getToggleTarget(result: SearchResult): LibraryToggleTarget | null {
@@ -463,7 +490,7 @@ function formatResult(result: SearchResult): string {
     case 'playlist':
       return `${name} — ${sanitizeOneLineText(result.item.ownerName)}`;
     case 'show':
-      return `${name} · ${result.item.totalEpisodes} episodes`;
+      return `${name} · ${result.item.hasVideo ? 'video · ' : ''}${result.item.totalEpisodes} episodes`;
     case 'episode':
       return result.item.releaseDate ? `${name} · ${sanitizeOneLineText(result.item.releaseDate)}` : name;
     case 'audiobook':

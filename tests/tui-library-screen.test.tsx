@@ -99,6 +99,7 @@ function dependencies(): Dependencies {
       playContext: vi.fn().mockResolvedValue(undefined),
       playTrack: vi.fn().mockResolvedValue(undefined),
       playEpisode: vi.fn().mockResolvedValue(undefined),
+      confirmEpisodeStarted: vi.fn().mockResolvedValue(undefined),
     },
     lastRemoval: {
       read: vi.fn().mockResolvedValue(null),
@@ -943,7 +944,7 @@ describe('LibraryScreen', () => {
   });
 
   describe('podcasts and audiobooks', () => {
-    const show: Show = { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', totalEpisodes: 746 };
+    const show: Show = { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', totalEpisodes: 746, hasVideo: false };
     const episode: Episode = {
       id: 'ep-727',
       uri: 'spotify:episode:ep-727',

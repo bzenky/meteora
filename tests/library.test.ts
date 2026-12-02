@@ -325,6 +325,7 @@ describe('LibraryService', () => {
         uri: 'spotify:show:show-1',
         name: 'The Rest Is History',
         totalEpisodes: 746,
+        hasVideo: false,
         imageUrl: 'https://i.scdn.co/image/show',
       }],
       nextToken: { offset: 20 },

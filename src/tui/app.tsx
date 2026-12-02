@@ -41,8 +41,9 @@ import { QueueScreen, type TuiQueue } from './queue-screen.js';
 import { HelpScreen, NavigationBar } from './screens.js';
 import {
   SearchScreen,
-  type SearchCatalog,
+  type OpenedSearchItem,
   type SearchSessionCache,
+  type SearchSessionState,
   type TuiSearch,
 } from './search-screen.js';
 
@@ -70,6 +71,7 @@ export type TuiPlayer = Pick<
   | 'playContext'
   | 'playTrack'
   | 'playEpisode'
+  | 'confirmEpisodeStarted'
   | 'previous'
   | 'resume'
   | 'setRepeat'
@@ -88,7 +90,7 @@ export interface TuiAppProps {
   auth: TuiLibraryAuth;
   library: TuiLikedLibrary & Pick<LibraryService, 'isSaved' | 'saveItem' | 'removeItem'>;
   recent: TuiRecentLibrary;
-  catalog: TuiSpokenCatalog & SearchCatalog;
+  catalog: TuiSpokenCatalog;
   lyrics: TuiLyrics;
   refreshIntervalMs?: number;
   terminalSize?: { columns: number; rows: number };
@@ -146,6 +148,16 @@ export function TuiApp({
   const requestImmediatePlaybackRefresh = useRef<(() => void) | null>(null);
   const previousActiveScreen = useRef<TuiScreen | null>(null);
   const searchCache = useRef<SearchSessionCache>(new Map());
+  const searchState = useRef<SearchSessionState>({ query: '', category: 'track', selectedIndex: 0 });
+  /** A podcast or audiobook opened from Search, listed in place of the results until Esc. */
+  const [searchOpened, setSearchOpened] = useState<OpenedSearchItem | null>(null);
+
+  // Devices and the playlist picker return to Search; anywhere else leaves it.
+  useEffect(() => {
+    if (activeScreen !== 'search' && activeScreen !== 'devices' && activeScreen !== 'add-to-playlist') {
+      setSearchOpened(null);
+    }
+  }, [activeScreen]);
   const libraryCache = useRef<LibrarySessionCache>(new Map());
   const playlistPickerCache = useRef<PlaylistPickerSessionCache>({ pages: [], index: 0 });
 
@@ -613,15 +625,32 @@ export function TuiApp({
           />
         ) : activeScreen === 'help' ? (
           <HelpScreen availableRows={Math.max(1, rows - 8)} />
+        ) : activeScreen === 'search' && searchOpened ? (
+          <LibraryScreen
+            key={searchOpened.kind === 'show' ? searchOpened.show.id : searchOpened.audiobook.id}
+            opened={searchOpened}
+            playlists={playlists}
+            auth={auth}
+            library={library}
+            recent={recent}
+            catalog={catalog}
+            player={player}
+            onDeviceNeeded={requestDevice}
+            sessionCache={libraryCache.current}
+            availableRows={Math.max(1, rows - 8)}
+            onBack={() => setSearchOpened(null)}
+            onExit={exit}
+          />
         ) : activeScreen === 'search' ? (
           <SearchScreen
             search={search}
             player={player}
-            catalog={catalog}
             library={library}
             auth={auth}
             onDeviceNeeded={requestDevice}
+            onOpen={setSearchOpened}
             sessionCache={searchCache.current}
+            sessionState={searchState.current}
             availableRows={Math.max(1, rows - 8)}
             onLibraryChange={(kind) => libraryCache.current.delete(LIBRARY_CACHE_KEYS[kind])}
             onAddToPlaylist={(track) => {
@@ -629,7 +658,10 @@ export function TuiApp({
               setPlaylistPickerReturnScreen('search');
               setActiveScreen('add-to-playlist');
             }}
-            onBack={() => setActiveScreen('player')}
+            onBack={() => {
+              searchState.current = { query: '', category: 'track', selectedIndex: 0 };
+              setActiveScreen('player');
+            }}
             onExit={exit}
           />
         ) : activeScreen === 'queue' ? (

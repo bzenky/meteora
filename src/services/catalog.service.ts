@@ -36,7 +36,7 @@ export class CatalogService {
 
   /** Newest first. Spotify lists unavailable episodes as null, and they are left out. */
   async getShowEpisodesPage(
-    show: Pick<Show, 'id' | 'name' | 'uri'>,
+    show: ShowRef,
     token?: OffsetToken,
     limit = 10,
     signal?: AbortSignal,
@@ -59,7 +59,7 @@ export class CatalogService {
 
   /** The episode at a one-based number, counted as getShowEpisodesPage lists them. */
   async getShowEpisode(
-    show: Pick<Show, 'id' | 'name' | 'uri'>,
+    show: ShowRef,
     number: number,
     signal?: AbortSignal,
   ): Promise<Episode | null> {
@@ -144,6 +144,9 @@ export class CatalogService {
     return (await this.getArtistAlbumsPage(id, undefined, limit)).items;
   }
 }
+
+/** A podcast to list episodes of; `hasVideo`, when known, is passed on to each episode. */
+type ShowRef = Pick<Show, 'id' | 'name' | 'uri'> & Partial<Pick<Show, 'hasVideo'>>;
 
 /** The item at a one-based number across pages, counting only the items each page keeps. */
 async function findNumbered<Item>(

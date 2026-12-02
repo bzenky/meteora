@@ -184,7 +184,11 @@ describe('podcasts', () => {
     vi.mocked(api.get)
       .mockResolvedValueOnce({
         shows: {
-          items: [null, { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', total_episodes: 746, images: [] }],
+          items: [
+            null,
+            { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', total_episodes: 746, images: [], media_type: 'mixed' },
+            { id: 'show-2', uri: 'spotify:show:show-2', name: 'ExplorerCast', total_episodes: 34, images: [], media_type: 'audio' },
+          ],
         },
       })
       .mockResolvedValueOnce({
@@ -193,7 +197,8 @@ describe('podcasts', () => {
     const search = new SearchService(api);
 
     await expect(search.searchShows('history')).resolves.toEqual([
-      { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', totalEpisodes: 746 },
+      { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', totalEpisodes: 746, hasVideo: true },
+      { id: 'show-2', uri: 'spotify:show:show-2', name: 'ExplorerCast', totalEpisodes: 34, hasVideo: false },
     ]);
     await expect(search.searchEpisodes('history')).resolves.toEqual([
       {
@@ -220,11 +225,11 @@ describe('podcasts', () => {
       next: 'https://api.spotify.com/v1/shows/show-1/episodes?offset=10',
     });
 
-    const page = await new CatalogService(api).getShowEpisodesPage(show, undefined, 10);
+    const page = await new CatalogService(api).getShowEpisodesPage({ ...show, hasVideo: true }, undefined, 10);
 
     expect(api.get).toHaveBeenCalledWith('/shows/show-1/episodes', { query: { limit: 10, offset: 0 } });
-    expect(page.items.map((episode) => [episode.name, episode.show, episode.showUri])).toEqual([
-      ['Episode 727', 'The Rest Is History', 'spotify:show:show-1'],
+    expect(page.items.map((episode) => [episode.name, episode.show, episode.showUri, episode.hasVideo])).toEqual([
+      ['Episode 727', 'The Rest Is History', 'spotify:show:show-1', true],
     ]);
     expect(page.nextToken).toEqual({ offset: 10 });
     expect(page.total).toBe(746);

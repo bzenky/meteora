@@ -24,6 +24,7 @@ import { formatEpisode, plainOutputStyles } from '../ui/output.js';
 import { needsActiveDevice } from '../utils/errors.js';
 import { blankControlCharacters, sanitizeOneLineText } from '../utils/text.js';
 import type { DeviceRequest } from './device-request.js';
+import type { OpenedSearchItem } from './search-screen.js';
 import { createListWindow } from './viewport.js';
 import { removeLastGrapheme } from './input.js';
 import {
@@ -71,7 +72,10 @@ export type TuiLikedLibrary = Pick<
 >;
 export type TuiSpokenCatalog = Pick<CatalogService, 'getShowEpisodesPage' | 'getAudiobookChaptersPage'>;
 export type TuiRecentLibrary = Pick<RecentService, 'getRecentlyPlayedPage'>;
-export type LibraryPlayer = Pick<PlayerService, 'playContext' | 'playTrack' | 'playEpisode'>;
+export type LibraryPlayer = Pick<
+  PlayerService,
+  'playContext' | 'playTrack' | 'playEpisode' | 'confirmEpisodeStarted'
+>;
 
 export interface LibraryScreenProps {
   playlists: TuiPlaylistLibrary;
@@ -85,6 +89,8 @@ export interface LibraryScreenProps {
   availableRows?: number;
   /** Called instead of showing an error when no device is active, with a way to repeat the playback. */
   onDeviceNeeded?(request: DeviceRequest): void;
+  /** Opens straight into a podcast or audiobook, as Search does; Esc there calls onBack. */
+  opened?: OpenedSearchItem;
   onBack(): void;
   onExit?(): void;
 }
@@ -164,10 +170,14 @@ export function LibraryScreen({
   sessionCache,
   availableRows = 10,
   onDeviceNeeded,
+  opened,
   onBack,
   onExit,
 }: LibraryScreenProps) {
-  const [location, setLocation] = useState<Location>({ kind: 'category', category: 'playlists' });
+  const [location, setLocation] = useState<Location>(
+    opened ? (opened.kind === 'show' ? { kind: 'show', show: opened.show } : { kind: 'audiobook', audiobook: opened.audiobook })
+      : { kind: 'category', category: 'playlists' },
+  );
   // Keys can arrive before React re-renders, so category switches read and move this, not `location`.
   const locationRef = useRef(location);
   locationRef.current = location;
@@ -372,14 +382,14 @@ export function LibraryScreen({
     setEditMode(null);
     draftRef.current = '';
     setDraft('');
-    if (location.kind !== 'category') {
+    if (location.kind !== 'category' && !opened) {
       const nextLocation: Location = { kind: 'category', category: PARENT_CATEGORIES[location.kind] };
       setLocation(nextLocation);
       setPageIndex(getSession(sessions, getLocationKey(nextLocation, topRange)).index);
       return;
     }
     onBack();
-  }, [cancelRequest, location.kind, onBack, sessions, topRange]);
+  }, [cancelRequest, location.kind, onBack, opened, sessions, topRange]);
 
   const updateCachedPlaylist = useCallback((updated: Playlist) => {
     for (const session of sessions.values()) {
@@ -630,6 +640,14 @@ export function LibraryScreen({
       await playRow(selected, player, controller.signal);
       if (controller.signal.aborted || version !== requestVersion.current) return;
       setConfirmation(`▶ Playing ${formatRowName(selected)}`);
+      if (selected.kind === 'episode') {
+        // A video podcast may be accepted but never start; say so instead of leaving "Playing" up.
+        void player.confirmEpisodeStarted(selected.episode, controller.signal).catch((caught: unknown) => {
+          if (controller.signal.aborted || version !== requestVersion.current) return;
+          setConfirmation(null);
+          setWarning(formatError(caught));
+        });
+      }
     } catch (caught) {
       if (controller.signal.aborted || version !== requestVersion.current) return;
       if (needsActiveDevice(caught) && onDeviceNeeded) {
@@ -637,6 +655,7 @@ export function LibraryScreen({
           purpose: `play ${formatRowName(selected)}`,
           retry: async () => {
             await playRow(selected, player, new AbortController().signal);
+            if (selected.kind === 'episode') await player.confirmEpisodeStarted(selected.episode);
             return `▶ Playing ${formatRowName(selected)}`;
           },
         });
@@ -1230,7 +1249,7 @@ function formatRowName(row: DisplayRow): string {
 function formatRow(row: DisplayRow): string {
   if (row.kind === 'show') {
     const count = `${row.show.totalEpisodes} ${row.show.totalEpisodes === 1 ? 'episode' : 'episodes'}`;
-    return `${sanitizeOneLineText(row.show.name)} · ${count}`;
+    return `${sanitizeOneLineText(row.show.name)} · ${row.show.hasVideo ? 'video · ' : ''}${count}`;
   }
   if (row.kind === 'audiobook') {
     const authors = row.audiobook.authors.map(sanitizeOneLineText).join(', ');

@@ -1,17 +1,48 @@
 import type { RequestOptions, SpotifyApi } from '../spotify/client.js';
 import type { SpotifyPlaybackState } from '../spotify/types.js';
 import type { ConfigStore } from '../storage/config.js';
-import { AppError, DeviceChoiceRequiredError, NoActiveDeviceError } from '../utils/errors.js';
+import {
+  AppError,
+  DeviceChoiceRequiredError,
+  EpisodeNotStartedError,
+  NoActiveDeviceError,
+} from '../utils/errors.js';
 import type { DeviceService } from './device.service.js';
 import { mapNowPlaying } from './mappers.js';
 import { resumePositionMs, type CurrentPlayback, type Episode, type RepeatMode } from './models.js';
+
+/** How long after starting an episode spoti checks that the device really started it. */
+export const EPISODE_START_CHECK_MS = 4_000;
+
+const sleep = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
 export class PlayerService {
   constructor(
     private readonly spotify: SpotifyApi,
     private readonly deviceService?: Pick<DeviceService, 'getControllableDevices'>,
     private readonly config?: Pick<ConfigStore, 'read'>,
+    private readonly wait: (milliseconds: number) => Promise<void> = sleep,
   ) {}
+
+  /**
+   * Throws EpisodeNotStartedError when a video (or possibly video) podcast
+   * episode just started with playEpisode is still at its start position.
+   * Audio-only podcasts and audiobook chapters always start, so they cost no request.
+   */
+  async confirmEpisodeStarted(
+    episode: Pick<Episode, 'uri' | 'resumePoint' | 'hasVideo' | 'isAudiobookChapter'>,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (episode.hasVideo === false || episode.isAudiobookChapter) return;
+    await this.wait(EPISODE_START_CHECK_MS);
+    signal?.throwIfAborted();
+    const playback = await readPlayerState(this.spotify, signal);
+    const item = playback?.item as { uri?: string } | null | undefined;
+    if (!playback?.is_playing || item?.uri !== episode.uri) return;
+    if ((playback.progress_ms ?? 0) <= resumePositionMs(episode)) {
+      throw new EpisodeNotStartedError(playback.device.name);
+    }
+  }
 
   async getCurrentPlayback(signal?: AbortSignal): Promise<CurrentPlayback | null> {
     const playback = await readPlayerState(this.spotify, signal);

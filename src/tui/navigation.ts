@@ -51,7 +51,7 @@ export const LYRICS_SHORTCUTS: readonly ShortcutHelp[] = [
 
 export const SEARCH_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: 'Type', description: 'Edit the query' },
-  { keys: 'Enter', description: 'Search or play the selected result' },
+  { keys: 'Enter', description: 'Search, play the selected result, or open a podcast or audiobook' },
   { keys: 'a', description: 'Add the selected track to a playlist' },
   { keys: 'h', description: 'Like, save, or follow the selected result, or undo it' },
   { keys: '↑ / ↓', description: 'Select a result' },

@@ -233,6 +233,9 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   const playEpisode = async (episode: Episode): Promise<string> => {
     await dependencies.player.playEpisode(episode);
+    await runTask('Checking that Spotify started it…', () =>
+      dependencies.player.confirmEpisodeStarted(episode),
+    );
     return `▶ Playing ${episodeLabel(episode)}`;
   };
 

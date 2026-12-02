@@ -43,6 +43,19 @@ export class DeviceChoiceRequiredError extends AppError {
   }
 }
 
+/**
+ * Spotify accepted an episode but the device never started it. Spotify's
+ * desktop app does this with video podcasts until the listener has played one
+ * in the app during the session.
+ */
+export class EpisodeNotStartedError extends AppError {
+  constructor(deviceName: string | undefined) {
+    super(
+      `Spotify on ${deviceName || 'this device'} did not start this video podcast. It starts video podcasts for other apps only after you play one in the Spotify app yourself. Play any video podcast there once, then try again.`,
+    );
+  }
+}
+
 /** True when a command failed only because no Spotify device is active. */
 export function needsActiveDevice(error: unknown): boolean {
   return error instanceof NoActiveDeviceError || error instanceof DeviceChoiceRequiredError;

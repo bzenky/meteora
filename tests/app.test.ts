@@ -17,7 +17,11 @@ import { DEFAULT_CONFIG, type ConfigStore } from '../src/storage/config.js';
 import type { PlaylistRemoval } from '../src/storage/last-removal.js';
 import type { ProgressRunner } from '../src/ui/progress.js';
 import type { PlaybackWatcher } from '../src/ui/watch.js';
-import { AuthenticationRequiredError, ClientIdRequiredError } from '../src/utils/errors.js';
+import {
+  AuthenticationRequiredError,
+  ClientIdRequiredError,
+  EpisodeNotStartedError,
+} from '../src/utils/errors.js';
 import { VERSION } from '../src/version.js';
 
 const CLIENT_ID = '0123456789abcdef0123456789abcdef';
@@ -82,6 +86,7 @@ function dependencies() {
       playTrack: vi.fn(),
       playContext: vi.fn(),
       playEpisode: vi.fn(),
+      confirmEpisodeStarted: vi.fn(),
       getShuffleState: vi.fn(),
       setShuffle: vi.fn(),
       getRepeatState: vi.fn(),
@@ -1657,7 +1662,7 @@ describe('CLI application', () => {
   });
 
   describe('podcasts', () => {
-    const show: Show = { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', totalEpisodes: 746 };
+    const show: Show = { id: 'show-1', uri: 'spotify:show:show-1', name: 'The Rest Is History', totalEpisodes: 746, hasVideo: false };
     const latest: Episode = {
       id: 'ep-727',
       uri: 'spotify:episode:ep-727',
@@ -1686,6 +1691,19 @@ describe('CLI application', () => {
         '▶ Playing 727. Age of Extinction — The Rest Is History',
         '▶ Playing 727. Age of Extinction — The Rest Is History, episode 3',
       ]);
+    });
+
+    it('fails with an explanation when Spotify does not start a video podcast episode', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.search.searchShows).mockResolvedValue([{ ...show, hasVideo: true }]);
+      vi.mocked(deps.catalog.getShowEpisode).mockResolvedValue({ ...latest, hasVideo: true });
+      vi.mocked(deps.player.confirmEpisodeStarted).mockRejectedValue(new EpisodeNotStartedError('DESKTOP-8A1U47A'));
+
+      await expect(run(['play', 'show', 'flow', '--first', '--no-watch'], deps)).rejects.toThrow(
+        'Spotify on DESKTOP-8A1U47A did not start this video podcast. It starts video podcasts for other apps only after you play one in the Spotify app yourself.',
+      );
+      expect(deps.player.playEpisode).toHaveBeenCalledOnce();
+      expect(deps.messages).toEqual([]);
     });
 
     it('explains a missing episode number without starting playback', async () => {

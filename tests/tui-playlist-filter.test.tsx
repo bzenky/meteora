@@ -14,7 +14,7 @@ function deps() {
     library: { getLikedTracksPage: vi.fn(), getTopTracksPage: vi.fn(), getTopArtistsPage: vi.fn(), getSavedAlbumsPage: vi.fn(), getFollowedArtistsPage: vi.fn(), getSavedShowsPage: vi.fn(), getSavedEpisodesPage: vi.fn(), getSavedAudiobooksPage: vi.fn(), toggleSaved: vi.fn() },
     recent: { getRecentlyPlayedPage: vi.fn() },
     catalog: { getShowEpisodesPage: vi.fn(), getAudiobookChaptersPage: vi.fn() },
-    player: { playTrack: vi.fn().mockResolvedValue(undefined), playContext: vi.fn(), playEpisode: vi.fn() },
+    player: { playTrack: vi.fn().mockResolvedValue(undefined), playContext: vi.fn(), playEpisode: vi.fn(), confirmEpisodeStarted: vi.fn() },
     onBack: vi.fn(), onExit: vi.fn(), sessionCache: new Map(), availableRows: 20,
   } satisfies LibraryScreenProps;
 }

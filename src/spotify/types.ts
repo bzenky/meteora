@@ -124,6 +124,8 @@ export interface SpotifyShow {
   external_urls?: SpotifyExternalUrls;
   /** null when the show is an audiobook and the item one of its chapters. */
   total_episodes?: number | null;
+  /** "audio" for audio-only podcasts; "mixed" (or "video") when episodes can be video. */
+  media_type?: string;
 }
 
 /** A simplified audiobook, as listed by search and /me/audiobooks. Its URI is a spotify:show: URI. */

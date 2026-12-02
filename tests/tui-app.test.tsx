@@ -57,6 +57,7 @@ function createPlayer(): TuiPlayer {
     playContext: vi.fn().mockResolvedValue(undefined),
     playTrack: vi.fn().mockResolvedValue(undefined),
     playEpisode: vi.fn().mockResolvedValue(undefined),
+    confirmEpisodeStarted: vi.fn().mockResolvedValue(undefined),
     resume: vi.fn().mockResolvedValue(undefined),
     next: vi.fn().mockResolvedValue(undefined),
     previous: vi.fn().mockResolvedValue(undefined),
@@ -610,6 +611,53 @@ describe('TuiApp', () => {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Audiobook saved'));
       expect(props.library.isSaved).toHaveBeenCalledWith('spotify:show:book-1', expect.any(AbortSignal));
       expect(props.library.saveItem).toHaveBeenCalledExactlyOnceWith('spotify:show:book-1');
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('opens a podcast from Search, plays an episode, and returns to the same results', async () => {
+    const show = { id: 'show-1', uri: 'spotify:show:show-1', name: 'Flow Podcast', totalEpisodes: 1516, hasVideo: true };
+    const episode = {
+      id: 'ep-679', uri: 'spotify:episode:ep-679', name: 'JOSÉ KOBORI - Flow #679', show: 'Flow Podcast',
+      showUri: show.uri, isAudiobookChapter: false, durationMs: 7_200_000, releaseDate: '2026-11-30', hasVideo: true,
+    };
+    const search = createSearch();
+    vi.mocked(search.searchShows).mockResolvedValue([show]);
+    const props = createTuiProps(createPlayer(), search);
+    vi.mocked(props.catalog.getShowEpisodesPage).mockResolvedValue({ items: [episode], nextToken: null });
+    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
+    try {
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
+      view.stdin.write('/');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Spotify search'));
+      view.stdin.write('flow');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Search: flow'));
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('No tracks found.'));
+      for (const empty of ['No albums found.', 'No artists found.', 'No playlists found.']) {
+        view.stdin.write('\t');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain(empty));
+      }
+      view.stdin.write('\t');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('› Flow Podcast · video · 1516 episodes'));
+      const searchesBeforeOpening = vi.mocked(search.searchShows).mock.calls.length;
+
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Podcast episodes'));
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('› JOSÉ KOBORI - Flow #679 · 2026-11-30'));
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ Playing JOSÉ KOBORI - Flow #679 — Flow Podcast'));
+      expect(props.player.playEpisode).toHaveBeenCalledWith(episode, expect.any(AbortSignal));
+      expect(props.player.confirmEpisodeStarted).toHaveBeenCalledWith(episode, expect.any(AbortSignal));
+
+      view.stdin.write('\u001B');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('› Flow Podcast · video · 1516 episodes'));
+      expect(view.lastFrame()).toContain('Search: flow');
+      expect(search.searchShows).toHaveBeenCalledTimes(searchesBeforeOpening);
+
+      view.stdin.write('\u001B');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('[space] Play/Pause'));
     } finally {
       view.unmount();
     }

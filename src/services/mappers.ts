@@ -57,7 +57,7 @@ export function mapNowPlaying(item: SpotifyPlaybackItem | null): NowPlaying | nu
  */
 export function mapEpisode(
   episode: SpotifyEpisode | SpotifyChapter | null,
-  fromShow?: Pick<Show, 'name' | 'uri'>,
+  fromShow?: Pick<Show, 'name' | 'uri'> & Partial<Pick<Show, 'hasVideo'>>,
 ): Episode | null {
   if (!episode || episode.is_playable === false) return null;
   const { id, uri, name, duration_ms: durationMs } = episode;
@@ -78,6 +78,7 @@ export function mapEpisode(
   const releaseDate = episode.release_date && !/^0+$/.test(episode.release_date)
     ? episode.release_date : undefined;
   const resume = episode.resume_point;
+  const hasVideo = typeof show?.media_type === 'string' ? isVideoMediaType(show.media_type) : fromShow?.hasVideo;
   return {
     id,
     uri,
@@ -93,7 +94,12 @@ export function mapEpisode(
     ...(resume && typeof resume.resume_position_ms === 'number'
       ? { resumePoint: { positionMs: resume.resume_position_ms, fullyPlayed: resume.fully_played === true } }
       : {}),
+    ...(hasVideo === undefined ? {} : { hasVideo }),
   };
+}
+
+function isVideoMediaType(mediaType: string): boolean {
+  return mediaType !== 'audio';
 }
 
 /** Maps a chapter of an audiobook's chapter list, which leaves out the audiobook. */
@@ -140,6 +146,7 @@ export function mapShow(show: SpotifyShow | null): Show | null {
     uri: show.uri,
     name: show.name,
     totalEpisodes: show.total_episodes ?? 0,
+    hasVideo: typeof show.media_type === 'string' && isVideoMediaType(show.media_type),
     ...(imageUrl ? { imageUrl } : {}),
     ...(externalUrl ? { externalUrl } : {}),
   };

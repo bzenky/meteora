@@ -151,6 +151,58 @@ describe('PlayerService', () => {
     expect(api.put).toHaveBeenCalledExactlyOnceWith('/me/player/play', { body });
   });
 
+  describe('confirmEpisodeStarted', () => {
+    const video = { uri: 'spotify:episode:ep-1', isAudiobookChapter: false, hasVideo: true };
+    const state = (overrides: Record<string, unknown>) => ({
+      is_playing: true,
+      progress_ms: 0,
+      item: { type: 'episode', uri: 'spotify:episode:ep-1' },
+      device: { id: 'd', name: 'DESKTOP-8A1U47A', is_active: true, supports_volume: true, volume_percent: 50 },
+      ...overrides,
+    });
+    const noWait = async () => undefined;
+
+    it('reports a video episode that Spotify accepted but left at its start', async () => {
+      const api = createApi();
+      vi.mocked(api.get).mockResolvedValue(state({}));
+      await expect(new PlayerService(api, undefined, undefined, noWait).confirmEpisodeStarted(video)).rejects.toThrow(
+        'Spotify on DESKTOP-8A1U47A did not start this video podcast.',
+      );
+      expect(api.get).toHaveBeenCalledWith('/me/player', { query: { additional_types: 'episode' } });
+    });
+
+    it.each([
+      ['it moved past its start', state({ progress_ms: 4_096 }), video],
+      ['another item is playing', state({ item: { type: 'track', uri: 'spotify:track:t' } }), video],
+      ['playback is paused', state({ is_playing: false }), video],
+      ['it moved past its resume point', state({ progress_ms: 61_000 }), { ...video, resumePoint: { positionMs: 60_000, fullyPlayed: false } }],
+    ])('accepts the episode when %s', async (_case, playback, episode) => {
+      const api = createApi();
+      vi.mocked(api.get).mockResolvedValue(playback);
+      await expect(new PlayerService(api, undefined, undefined, noWait).confirmEpisodeStarted(episode)).resolves.toBeUndefined();
+    });
+
+    it.each([
+      ['an audio-only podcast episode', { ...video, hasVideo: false }],
+      ['an audiobook chapter', { uri: 'spotify:episode:ch-1', isAudiobookChapter: true }],
+    ])('sends no request for %s', async (_case, episode) => {
+      const api = createApi();
+      const wait = vi.fn(noWait);
+      await new PlayerService(api, undefined, undefined, wait).confirmEpisodeStarted(episode);
+      expect(api.get).not.toHaveBeenCalled();
+      expect(wait).not.toHaveBeenCalled();
+    });
+
+    it('checks an episode whose podcast Spotify did not describe, as in search results', async () => {
+      const api = createApi();
+      vi.mocked(api.get).mockResolvedValue(state({}));
+      const episode = { uri: 'spotify:episode:ep-1', isAudiobookChapter: false };
+      await expect(new PlayerService(api, undefined, undefined, noWait).confirmEpisodeStarted(episode)).rejects.toThrow(
+        'did not start this video podcast',
+      );
+    });
+  });
+
   it('passes cancellation to the current playback request', async () => {
     const api = createApi();
     const signal = new AbortController().signal;

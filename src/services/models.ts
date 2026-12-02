@@ -31,6 +31,8 @@ export interface Episode {
   releaseDate?: string;
   /** Where the listener stopped. Absent before the first listen. */
   resumePoint?: { positionMs: number; fullyPlayed: boolean };
+  /** True for a video podcast's episode; absent when Spotify does not say, as in search results. */
+  hasVideo?: boolean;
 }
 
 /** A podcast. */
@@ -39,6 +41,8 @@ export interface Show {
   uri: string;
   name: string;
   totalEpisodes: number;
+  /** A video podcast. Spotify's desktop app will not start one for spoti until the listener has played one there. */
+  hasVideo: boolean;
   imageUrl?: string;
   externalUrl?: string;
 }
