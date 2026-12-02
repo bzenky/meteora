@@ -1700,7 +1700,7 @@ describe('CLI application', () => {
       vi.mocked(deps.player.confirmEpisodeStarted).mockRejectedValue(new EpisodeNotStartedError('DESKTOP-8A1U47A'));
 
       await expect(run(['play', 'show', 'flow', '--first', '--no-watch'], deps)).rejects.toThrow(
-        'Spotify on DESKTOP-8A1U47A did not start this video podcast. It starts video podcasts for other apps only after you play one in the Spotify app yourself.',
+        'Spotify on DESKTOP-8A1U47A did not start this video podcast. It starts video podcasts for other apps only after you have played something in the Spotify app yourself since opening it.',
       );
       expect(deps.player.playEpisode).toHaveBeenCalledOnce();
       expect(deps.messages).toEqual([]);

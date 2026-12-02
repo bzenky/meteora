@@ -45,13 +45,13 @@ export class DeviceChoiceRequiredError extends AppError {
 
 /**
  * Spotify accepted an episode but the device never started it. Spotify's
- * desktop app does this with video podcasts until the listener has played one
- * in the app during the session.
+ * desktop app does this with video podcasts until the listener has played
+ * something in the app since it was opened (observed 2026-12-02).
  */
 export class EpisodeNotStartedError extends AppError {
   constructor(deviceName: string | undefined) {
     super(
-      `Spotify on ${deviceName || 'this device'} did not start this video podcast. It starts video podcasts for other apps only after you play one in the Spotify app yourself. Play any video podcast there once, then try again.`,
+      `Spotify on ${deviceName || 'this device'} did not start this video podcast. It starts video podcasts for other apps only after you have played something in the Spotify app yourself since opening it. Play any song or podcast there, then try again.`,
     );
   }
 }
