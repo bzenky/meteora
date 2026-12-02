@@ -34,6 +34,20 @@ export class NoActiveDeviceError extends AppError {
   }
 }
 
+/** Several devices are available but none is active, so the listener has to pick one. */
+export class DeviceChoiceRequiredError extends AppError {
+  constructor() {
+    super(
+      'Multiple Spotify devices are available, but none is active.\n\nRun: spoti device\nThen select one with: spoti device <number>',
+    );
+  }
+}
+
+/** True when a command failed only because no Spotify device is active. */
+export function needsActiveDevice(error: unknown): boolean {
+  return error instanceof NoActiveDeviceError || error instanceof DeviceChoiceRequiredError;
+}
+
 export class PremiumRequiredError extends AppError {
   constructor() {
     super('Spotify Premium is required for playback control.');

@@ -43,6 +43,8 @@ function renderScreen(device: TuiDevices, overrides: Partial<DevicesScreenProps>
       onBack={overrides.onBack ?? vi.fn()}
       onExit={overrides.onExit ?? vi.fn()}
       {...(overrides.openExternal ? { openExternal: overrides.openExternal } : {})}
+      {...(overrides.purpose ? { purpose: overrides.purpose } : {})}
+      {...(overrides.onDeviceReady ? { onDeviceReady: overrides.onDeviceReady } : {})}
     />,
   );
 }
@@ -283,4 +285,30 @@ describe('DevicesScreen', () => {
 
     expect(signal?.aborted).toBe(true);
   });
+
+  it('says what a device is needed for, and reports the device ready after a transfer', async () => {
+    const service = createService([createDevice({ isActive: false })]);
+    const onDeviceReady = vi.fn();
+    const view = renderScreen(service, { purpose: 'play Flow Podcast', onDeviceReady });
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Laptop'));
+    expect(view.lastFrame()).toContain('No device is active. Choose one to play Flow Podcast');
+
+    view.stdin.write('\r');
+    await vi.waitFor(() => expect(onDeviceReady).toHaveBeenCalledOnce());
+    expect(service.transferPlayback).toHaveBeenCalledWith('laptop-id', undefined, expect.any(AbortSignal));
+    view.unmount();
+  });
+
+  it('reports an already active device ready without transferring', async () => {
+    const service = createService([createDevice({ isActive: true })]);
+    const onDeviceReady = vi.fn();
+    const view = renderScreen(service, { purpose: 'continue playback', onDeviceReady });
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Laptop'));
+
+    view.stdin.write('\r');
+    await vi.waitFor(() => expect(onDeviceReady).toHaveBeenCalledOnce());
+    expect(service.transferPlayback).not.toHaveBeenCalled();
+    view.unmount();
+  });
 });
+

@@ -1,7 +1,7 @@
 import type { RequestOptions, SpotifyApi } from '../spotify/client.js';
 import type { SpotifyPlaybackState } from '../spotify/types.js';
 import type { ConfigStore } from '../storage/config.js';
-import { AppError, NoActiveDeviceError } from '../utils/errors.js';
+import { AppError, DeviceChoiceRequiredError, NoActiveDeviceError } from '../utils/errors.js';
 import type { DeviceService } from './device.service.js';
 import { mapNowPlaying } from './mappers.js';
 import { resumePositionMs, type CurrentPlayback, type Episode, type RepeatMode } from './models.js';
@@ -203,9 +203,7 @@ export class PlayerService {
     device ??= devices.length === 1 ? devices[0] : undefined;
     if (!device?.id) {
       if (devices.length > 1) {
-        throw new AppError(
-          'Multiple Spotify devices are available, but none is active.\n\nRun: spoti device\nThen select one with: spoti device <number>',
-        );
+        throw new DeviceChoiceRequiredError();
       }
       throw new NoActiveDeviceError();
     }

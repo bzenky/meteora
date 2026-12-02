@@ -20,7 +20,9 @@ import type { PlayerService } from '../services/player.service.js';
 import type { PlaylistService } from '../services/playlist.service.js';
 import type { RecentService } from '../services/recent.service.js';
 import { formatEpisode, plainOutputStyles } from '../ui/output.js';
+import { needsActiveDevice } from '../utils/errors.js';
 import { blankControlCharacters, sanitizeOneLineText } from '../utils/text.js';
+import type { DeviceRequest } from './device-request.js';
 import { createListWindow } from './viewport.js';
 import { removeLastGrapheme } from './input.js';
 import {
@@ -79,6 +81,8 @@ export interface LibraryScreenProps {
   player: LibraryPlayer;
   sessionCache?: LibrarySessionCache;
   availableRows?: number;
+  /** Called instead of showing an error when no device is active, with a way to repeat the playback. */
+  onDeviceNeeded?(request: DeviceRequest): void;
   onBack(): void;
   onExit?(): void;
 }
@@ -156,6 +160,7 @@ export function LibraryScreen({
   player,
   sessionCache,
   availableRows = 10,
+  onDeviceNeeded,
   onBack,
   onExit,
 }: LibraryScreenProps) {
@@ -570,23 +575,21 @@ export function LibraryScreen({
     setConfirmation(null);
     setWarning(null);
     try {
-      if (selected.kind === 'artist') {
-        await player.playContext(selected.artist.uri, controller.signal);
-      } else if (selected.kind === 'album') {
-        await player.playContext(selected.album.uri, controller.signal);
-      } else if (selected.kind === 'episode') {
-        await player.playEpisode(selected.episode, controller.signal);
-      } else if (selected.kind !== 'track') {
-        return;
-      } else if (selected.track.albumUri) {
-        await player.playTrack(selected.track.uri, controller.signal, selected.track.albumUri);
-      } else {
-        await player.playTrack(selected.track.uri, controller.signal);
-      }
+      await playRow(selected, player, controller.signal);
       if (controller.signal.aborted || version !== requestVersion.current) return;
       setConfirmation(`▶ Playing ${formatRowName(selected)}`);
     } catch (caught) {
       if (controller.signal.aborted || version !== requestVersion.current) return;
+      if (needsActiveDevice(caught) && onDeviceNeeded) {
+        onDeviceNeeded({
+          purpose: `play ${formatRowName(selected)}`,
+          retry: async () => {
+            await playRow(selected, player, new AbortController().signal);
+            return `▶ Playing ${formatRowName(selected)}`;
+          },
+        });
+        return;
+      }
       setError(`Unable to start playback: ${formatError(caught)}`);
     } finally {
       if (version === requestVersion.current) {
@@ -594,7 +597,7 @@ export function LibraryScreen({
         setPlaying(false);
       }
     }
-  }, [cancelRequest, displayRows, player, playing, selectedIndex]);
+  }, [cancelRequest, displayRows, onDeviceNeeded, player, playing, selectedIndex]);
 
   useInput((input, key) => {
     if (key.ctrl && input === 'x') {
@@ -1135,6 +1138,20 @@ function getRowKey(row: DisplayRow): string {
     case 'show': return `show:${row.show.id}`;
     case 'audiobook': return `audiobook:${row.audiobook.id}`;
     case 'episode': return `episode:${row.episode.id}`;
+  }
+}
+
+/** Plays a track, album, artist, or episode row. Rows that Enter opens play nothing. */
+async function playRow(row: DisplayRow, player: LibraryPlayer, signal: AbortSignal): Promise<void> {
+  switch (row.kind) {
+    case 'artist': return player.playContext(row.artist.uri, signal);
+    case 'album': return player.playContext(row.album.uri, signal);
+    case 'episode': return player.playEpisode(row.episode, signal);
+    case 'track':
+      return row.track.albumUri
+        ? player.playTrack(row.track.uri, signal, row.track.albumUri)
+        : player.playTrack(row.track.uri, signal);
+    default: return;
   }
 }
 

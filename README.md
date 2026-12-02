@@ -182,6 +182,8 @@ Queue displays the current item and Spotify's upcoming items. Press `a` to searc
 Devices lists all Spotify Connect devices with active status, type, volume, and the saved default. The active device is selected automatically. Use up/down and Enter to transfer playback; pressing Enter on the active device is a safe no-op. Press `s` to set or clear the selected default device, `i` to show or hide device IDs when names are duplicated, and `r` to refresh. Restricted devices or entries without a usable ID remain visible with an explanation but cannot be selected for transfer.
 
 On Devices, press `o` to open the local Spotify app without leaving the TUI.
+
+When you play something from Search, Library, or Player and no Spotify device is active, the TUI opens Devices and says what is waiting. Press Enter on a device to move playback there and start it; you return to Player. Press `o` first to open Spotify on this computer, or Esc to go back without playing.
 spoti refreshes the device list after requesting the launch. If your device has
 not appeared yet, wait for Spotify to open and press `r` to refresh again.
 Spotify must be installed and registered to handle `spotify:` links. To use a

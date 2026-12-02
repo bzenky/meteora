@@ -23,6 +23,8 @@ import {
   type TuiRecentLibrary,
   type TuiSpokenCatalog,
 } from '../src/tui/library-screen.js';
+import type { DeviceRequest } from '../src/tui/device-request.js';
+import { DeviceChoiceRequiredError } from '../src/utils/errors.js';
 
 const track: Track = {
   id: 'track-1',
@@ -51,6 +53,7 @@ interface Dependencies {
   recent: TuiRecentLibrary;
   catalog: TuiSpokenCatalog;
   player: LibraryPlayer;
+  onDeviceNeeded?: Mock<(request: DeviceRequest) => void>;
   onBack: Mock<() => void>;
 }
 
@@ -107,6 +110,7 @@ function renderLibrary(deps: Dependencies) {
       recent={deps.recent}
       catalog={deps.catalog}
       player={deps.player}
+      {...(deps.onDeviceNeeded ? { onDeviceNeeded: deps.onDeviceNeeded } : {})}
       onBack={deps.onBack}
     />,
   );
@@ -829,6 +833,24 @@ describe('LibraryScreen', () => {
     view.stdin.write('\t');
     await vi.waitFor(() => expect(view.lastFrame()).toContain('No artists found.'));
     expect(albumsSignal?.aborted).toBe(true);
+    view.unmount();
+  });
+
+  it('hands playback that found no active device to Devices, with a retry that plays the same row', async () => {
+    const deps = { ...dependencies(), onDeviceNeeded: vi.fn<(request: DeviceRequest) => void>() };
+    vi.mocked(deps.player.playTrack).mockRejectedValueOnce(new DeviceChoiceRequiredError());
+    const view = renderLibrary(deps);
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
+    await openLiked(view);
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('liked 2026'));
+
+    view.stdin.write('\r');
+    await vi.waitFor(() => expect(deps.onDeviceNeeded).toHaveBeenCalledOnce());
+    expect(view.lastFrame()).not.toContain('Unable to start playback');
+    const request = deps.onDeviceNeeded.mock.calls[0]![0];
+    expect(request.purpose).toBe('play Numb — Linkin Park');
+    await expect(request.retry()).resolves.toBe('▶ Playing Numb — Linkin Park');
+    expect(deps.player.playTrack).toHaveBeenCalledTimes(2);
     view.unmount();
   });
 

@@ -6,7 +6,9 @@ import type { Album, Artist, Audiobook, Episode, Playlist, Show, Track } from '.
 import type { PlayerService } from '../services/player.service.js';
 import type { SearchService } from '../services/search.service.js';
 import type { LibraryItemKind } from '../services/library.service.js';
+import { needsActiveDevice } from '../utils/errors.js';
 import { blankControlCharacters, sanitizeOneLineText } from '../utils/text.js';
+import type { DeviceRequest } from './device-request.js';
 import { isUnmodifiedKey, removeLastGrapheme } from './input.js';
 import {
   albumTarget,
@@ -50,6 +52,8 @@ export interface SearchScreenProps {
   availableRows?: number;
   onAddToPlaylist?(track: Track): void;
   onLibraryChange?(kind: LibraryItemKind): void;
+  /** Called instead of showing an error when no device is active, with a way to repeat the playback. */
+  onDeviceNeeded?(request: DeviceRequest): void;
   onBack(): void;
   onExit(): void;
 }
@@ -87,6 +91,7 @@ export function SearchScreen({
   availableRows = 10,
   onAddToPlaylist,
   onLibraryChange,
+  onDeviceNeeded,
   onBack,
   onExit,
 }: SearchScreenProps) {
@@ -218,6 +223,14 @@ export function SearchScreen({
       setConfirmation(`▶ Playing ${started}`);
     } catch (caught) {
       if (controller.signal.aborted || version !== requestVersion.current) return;
+      if (needsActiveDevice(caught) && onDeviceNeeded) {
+        onDeviceNeeded({
+          purpose: `play ${formatResult(selected)}`,
+          retry: async () =>
+            `▶ Playing ${await playResult(selected, player, catalog, new AbortController().signal)}`,
+        });
+        return;
+      }
       setError(formatSearchError(caught));
     } finally {
       if (version === requestVersion.current) {
@@ -225,7 +238,7 @@ export function SearchScreen({
         setPlaying(false);
       }
     }
-  }, [cancelRequest, catalog, player, playing, results, selectedIndex]);
+  }, [cancelRequest, catalog, onDeviceNeeded, player, playing, results, selectedIndex]);
 
   const toggleSelectedSaved = useCallback(async () => {
     const selected = results?.[selectedIndex];

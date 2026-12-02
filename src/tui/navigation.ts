@@ -69,7 +69,7 @@ export const QUEUE_SHORTCUTS: readonly ShortcutHelp[] = [
 
 export const DEVICE_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: '↑ / ↓', description: 'Select a Spotify Connect device' },
-  { keys: 'Enter', description: 'Transfer playback or retry' },
+  { keys: 'Enter', description: 'Transfer playback, and start what was waiting for a device; or retry' },
   { keys: 's', description: 'Set or clear the selected default device' },
   { keys: 'i', description: 'Show or hide device IDs' },
   { keys: 'r / Ctrl+R', description: 'Refresh devices' },

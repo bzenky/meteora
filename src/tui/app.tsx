@@ -14,9 +14,10 @@ import { describeNowPlaying } from '../ui/output.js';
 import type { LibraryItemKind, LibraryService } from '../services/library.service.js';
 import type { PlayerService } from '../services/player.service.js';
 import type { ConfigStore } from '../storage/config.js';
-import { DevelopmentQuotaExceededError } from '../utils/errors.js';
+import { DevelopmentQuotaExceededError, needsActiveDevice } from '../utils/errors.js';
 import { sanitizeOneLineText } from '../utils/text.js';
 import { formatDuration } from '../utils/time.js';
+import type { DeviceRequest } from './device-request.js';
 import { DevicesScreen, type TuiDevice } from './devices-screen.js';
 import {
   LibraryScreen,
@@ -122,6 +123,7 @@ export function TuiApp({
   const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [deviceRequest, setDeviceRequest] = useState<(DeviceRequest & { returnTo: TuiScreen }) | null>(null);
   const [savedTrack, setSavedTrack] = useState<{
     uri: string;
     liked: boolean | null;
@@ -267,6 +269,12 @@ export function TuiApp({
     return () => clearInterval(clockTimer);
   }, [activeScreen]);
 
+  /** Opens Devices so the listener can pick one, then repeats the playback there. */
+  const requestDevice = useCallback((request: DeviceRequest) => {
+    setDeviceRequest({ ...request, returnTo: activeScreen });
+    setActiveScreen('devices');
+  }, [activeScreen]);
+
   const runPlayerAction = useCallback(
     async (
       label: string,
@@ -287,14 +295,36 @@ export function TuiApp({
         }
         if (refreshAfter) await refresh();
       } catch (caught) {
-        setError(formatTuiError(caught));
+        if (needsActiveDevice(caught)) {
+          requestDevice({
+            purpose: 'continue playback',
+            retry: async () => {
+              await operation();
+              return null;
+            },
+          });
+        } else {
+          setError(formatTuiError(caught));
+        }
       } finally {
         actionInProgress.current = false;
         setAction(null);
       }
     },
-    [cancelRefresh, refresh],
+    [cancelRefresh, refresh, requestDevice],
   );
+
+  const playOnReadyDevice = useCallback(() => {
+    if (!deviceRequest) return;
+    const { retry } = deviceRequest;
+    setDeviceRequest(null);
+    setActiveScreen('player');
+    setConfirmation(null);
+    void runPlayerAction('Starting playback…', async () => {
+      const started = await retry();
+      if (started) setConfirmation(started);
+    }, undefined, true);
+  }, [deviceRequest, runPlayerAction]);
 
   useInput((input, key) => {
     if (input === 'x' && (terminalTooSmall || activeScreen !== 'lyrics')) {
@@ -587,6 +617,7 @@ export function TuiApp({
             catalog={catalog}
             library={library}
             auth={auth}
+            onDeviceNeeded={requestDevice}
             sessionCache={searchCache.current}
             availableRows={Math.max(1, rows - 8)}
             onLibraryChange={(kind) => libraryCache.current.delete(LIBRARY_CACHE_KEYS[kind])}
@@ -612,7 +643,11 @@ export function TuiApp({
             {...(openExternal ? { openExternal } : {})}
             config={config}
             availableRows={Math.max(1, rows - 8)}
-            onBack={() => setActiveScreen('player')}
+            {...(deviceRequest ? { purpose: deviceRequest.purpose, onDeviceReady: playOnReadyDevice } : {})}
+            onBack={() => {
+              setDeviceRequest(null);
+              setActiveScreen(deviceRequest?.returnTo ?? 'player');
+            }}
             onExit={exit}
           />
         ) : (
@@ -623,6 +658,7 @@ export function TuiApp({
             recent={recent}
             catalog={catalog}
             player={player}
+            onDeviceNeeded={requestDevice}
             sessionCache={libraryCache.current}
             availableRows={Math.max(1, rows - 8)}
             onBack={() => setActiveScreen('player')}

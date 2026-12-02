@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { CurrentPlayback } from '../src/services/models.js';
+import { DeviceChoiceRequiredError, NoActiveDeviceError } from '../src/utils/errors.js';
 
 type TrackPlayback = Extract<CurrentPlayback, { kind: 'track' }>;
 import { TuiApp, type TuiPlayer } from '../src/tui/app.js';
@@ -611,6 +612,88 @@ describe('TuiApp', () => {
     } finally {
       view.unmount();
     }
+  });
+
+  describe('when no device is active', () => {
+    const laptop = {
+      id: 'laptop-id', isActive: false, isPrivateSession: false, isRestricted: false,
+      name: 'Laptop', type: 'Computer', volumePercent: 42, supportsVolume: true,
+    };
+
+    it('opens Devices from Search, then plays the result on the chosen device', async () => {
+      const search = createSearch();
+      vi.mocked(search.searchTracks).mockResolvedValue([playback.track]);
+      const props = createTuiProps(createPlayer(), search);
+      vi.mocked(props.player.playTrack).mockRejectedValueOnce(new DeviceChoiceRequiredError());
+      vi.mocked(props.device.getDevices).mockResolvedValue([laptop]);
+      const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
+      try {
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
+        view.stdin.write('/');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Spotify search'));
+        view.stdin.write('habit');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Search: habit'));
+        view.stdin.write('\r');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('› Breaking the Habit — Linkin Park'));
+        view.stdin.write('\r');
+
+        await vi.waitFor(() =>
+          expect(view.lastFrame()).toContain('No device is active. Choose one to play Breaking the Habit — Linkin Park'),
+        );
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Laptop'));
+        view.stdin.write('\r');
+
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ Playing Breaking the Habit — Linkin Park'));
+        expect(props.device.transferPlayback).toHaveBeenCalledWith('laptop-id', undefined, expect.any(AbortSignal));
+        expect(props.player.playTrack).toHaveBeenCalledTimes(2);
+        expect(view.lastFrame()).toContain('[space] Play/Pause');
+      } finally {
+        view.unmount();
+      }
+    });
+
+    it('returns to Search without playing when the listener presses Esc on Devices', async () => {
+      const search = createSearch();
+      vi.mocked(search.searchTracks).mockResolvedValue([playback.track]);
+      const props = createTuiProps(createPlayer(), search);
+      vi.mocked(props.player.playTrack).mockRejectedValueOnce(new NoActiveDeviceError());
+      const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
+      try {
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
+        view.stdin.write('/');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Spotify search'));
+        view.stdin.write('habit');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Search: habit'));
+        view.stdin.write('\r');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('› Breaking the Habit — Linkin Park'));
+        view.stdin.write('\r');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('No device is active.'));
+
+        view.stdin.write('\u001B');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Spotify search'));
+        expect(props.player.playTrack).toHaveBeenCalledOnce();
+      } finally {
+        view.unmount();
+      }
+    });
+
+    it('opens Devices from a Player action, then repeats it on the chosen device', async () => {
+      const props = createTuiProps(createPlayer(), createSearch());
+      vi.mocked(props.player.pause).mockRejectedValueOnce(new DeviceChoiceRequiredError());
+      vi.mocked(props.device.getDevices).mockResolvedValue([laptop]);
+      const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
+      try {
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
+        view.stdin.write(' ');
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('No device is active. Choose one to continue playback'));
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('Laptop'));
+        view.stdin.write('\r');
+        await vi.waitFor(() => expect(props.player.pause).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('[space] Play/Pause'));
+      } finally {
+        view.unmount();
+      }
+    });
   });
 
   it('renders the current playback and keyboard help', async () => {

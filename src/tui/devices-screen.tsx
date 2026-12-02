@@ -15,6 +15,10 @@ export interface DevicesScreenProps {
   config: TuiDeviceConfig;
   openExternal?: (url: string) => Promise<unknown>;
   availableRows?: number;
+  /** Set when another screen sent the listener here to pick a device, such as "play Flow Podcast". */
+  purpose?: string;
+  /** Called once the selected device is active, so the screen that needed it can retry. */
+  onDeviceReady?(): void;
   onBack(): void;
   onExit(): void;
 }
@@ -24,6 +28,8 @@ export function DevicesScreen({
   config,
   openExternal,
   availableRows = 10,
+  purpose,
+  onDeviceReady,
   onBack,
   onExit,
 }: DevicesScreenProps) {
@@ -141,6 +147,10 @@ export function DevicesScreen({
     const selected = devices?.[selectedIndex];
     if (!selected || transferInProgress.current) return;
     if (selected.isActive) {
+      if (onDeviceReady) {
+        onDeviceReady();
+        return;
+      }
       setConfirmation(`${safeText(selected.name, 'Selected device')} is already active.`);
       setError(null);
       return;
@@ -169,6 +179,7 @@ export function DevicesScreen({
         })) ?? null,
       );
       setConfirmation(`Active device: ${safeText(selected.name, 'Unnamed device')}`);
+      onDeviceReady?.();
     } catch (caught) {
       if (controller.signal.aborted || version !== lifecycleVersion.current) return;
       setError(formatDeviceError(caught));
@@ -176,7 +187,7 @@ export function DevicesScreen({
       transferInProgress.current = false;
       if (version === lifecycleVersion.current) setTransferring(false);
     }
-  }, [cancelDiscovery, device, devices, selectedIndex]);
+  }, [cancelDiscovery, device, devices, onDeviceReady, selectedIndex]);
 
   const toggleDefault = useCallback(async () => {
     const selected = devices?.[selectedIndex];
@@ -252,6 +263,11 @@ export function DevicesScreen({
   return (
     <Box flexDirection="column" height="100%" overflow="hidden">
       <Text bold>Spotify Connect devices</Text>
+      {purpose ? (
+        <Text color="yellow" wrap="truncate-end">
+          No device is active. Choose one to {purpose}: Enter plays it there · [o] opens Spotify here · Esc cancels
+        </Text>
+      ) : null}
       <Box marginTop={1} flexDirection="column">
         {loading ? <Text color="yellow">Loading devices…</Text> : null}
         {!loading && error ? (

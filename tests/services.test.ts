@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PlayerService } from '../src/services/player.service.js';
 import { SearchService } from '../src/services/search.service.js';
 import type { SpotifyApi } from '../src/spotify/client.js';
-import { NoActiveDeviceError } from '../src/utils/errors.js';
+import { DeviceChoiceRequiredError, NoActiveDeviceError } from '../src/utils/errors.js';
 import { createProgressBar, formatDuration } from '../src/utils/time.js';
 
 function createApi(): SpotifyApi {
@@ -229,6 +229,24 @@ describe('PlayerService', () => {
       query: { device_id: 'device-id' },
       signal,
     });
+  });
+
+  it('asks for a device choice when several are available and none is active', async () => {
+    const api = createApi();
+    vi.mocked(api.put).mockRejectedValueOnce(new NoActiveDeviceError());
+    const service = new PlayerService(api, {
+      getControllableDevices: async () => [
+        { ...device('laptop'), isActive: false },
+        { ...device('phone'), isActive: false },
+      ],
+    });
+
+    const request = service.playTrack(track.uri);
+
+    await expect(request).rejects.toBeInstanceOf(DeviceChoiceRequiredError);
+    await expect(request).rejects.toThrow(
+      'Multiple Spotify devices are available, but none is active.\n\nRun: spoti device\nThen select one with: spoti device <number>',
+    );
   });
 
   it('does not attempt device fallback after playback is aborted', async () => {
