@@ -668,6 +668,8 @@ describe('TuiApp', () => {
         await vi.waitFor(() => expect(view.lastFrame()).toContain('› Breaking the Habit — Linkin Park'));
         view.stdin.write('\r');
         await vi.waitFor(() => expect(view.lastFrame()).toContain('No device is active.'));
+        // Devices listens for keys once it has loaded, so wait for that before pressing Esc.
+        await vi.waitFor(() => expect(view.lastFrame()).toContain('No Spotify Connect devices found.'));
 
         view.stdin.write('\u001B');
         await vi.waitFor(() => expect(view.lastFrame()).toContain('Spotify search'));
