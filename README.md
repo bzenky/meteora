@@ -349,7 +349,7 @@ In an interactive terminal, `spoti album` can play the entire album or a selecte
 already running. Watch flags and the saved watch preference apply to this form
 too.
 
-`spoti play <query>` remains shorthand for track playback. The words `track`, `album`, `artist`, `playlist`, `show`, `podcast` (another word for `show`), `episode`, and `audiobook` are treated as explicit types when followed by another argument. For a track query that starts with one of those reserved words, use `spoti play track <query>` (or quote the complete query as one shell argument). Context commands support `--first` to skip interactive selection. For an album or playlist, `--track <number>` starts at that track, counting from 1, and playback continues through the rest of it. `spoti play show <query>` plays the podcast's newest episode; with `--track <number>`, it plays that episode as `spoti podcast` numbers them, newest first. `spoti play audiobook <query>` continues the book: it resumes the furthest chapter you started after the last one you finished, or starts the chapter after the last one you finished; with `--track <number>`, it plays that chapter as `spoti audiobook` numbers them. An episode or chapter starts where you stopped listening, unless you finished it. Audiobooks are available only in the countries where Spotify sells them; elsewhere, searches find none. Lists mark video podcasts with `video`. Spotify's desktop app does not start a video podcast for another app until you have played something in the Spotify app yourself since opening it: Spotify then accepts the request but the episode stays at 0:00. spoti checks a few seconds after starting one and, if it has not moved, says so instead of reporting it as playing. Play any song or podcast in the Spotify app; after that, spoti can start and switch video podcasts.
+`spoti play <query>` remains shorthand for track playback. The words `track`, `album`, `artist`, `playlist`, `show`, `podcast` (another word for `show`), `episode`, and `audiobook` are treated as explicit types when followed by another argument. For a track query that starts with one of those reserved words, use `spoti play track <query>` (or quote the complete query as one shell argument). Context commands support `--first` to skip interactive selection. For an album or playlist, `--track <number>` starts at that track, counting from 1, and playback continues through the rest of it. For `show`, `episode`, and `audiobook`, see [Podcasts and audiobooks](#podcasts-and-audiobooks).
 
 Manage and inspect your Spotify library:
 
@@ -379,7 +379,7 @@ spoti top tracks
 spoti top artists --range short
 ```
 
-`spoti like` and `spoti unlike` operate on the currently playing track. When a podcast episode or audiobook chapter plays, they save it to or remove it from your library instead. Advertisements, local files, and unavailable items are ignored safely. `spoti albums` and `spoti following` browse your saved albums and the artists you follow, and selecting one plays it. `spoti podcast <query>` searches for a podcast and lists its episodes, newest first, with how far you listened; selecting one plays it. `spoti podcasts` lists your saved podcasts and opens the episodes of the one you select. `spoti episodes` lists the episodes saved to Your Episodes. `spoti audiobook <query>` and `spoti audiobooks` do the same for audiobooks and their chapters. `spoti save album|podcast|audiobook <query>` and `spoti unsave album|podcast|audiobook <query>` change your saved albums, podcasts, and audiobooks. `spoti follow artist|playlist <query>` and `spoti unfollow artist|playlist <query>` follow or unfollow an artist or playlist; follow searches Spotify, while `unfollow playlist` takes a displayed number from `spoti playlists` or a name among your own playlists. Pass `--first` to skip the choice among search results. `spoti unfollow playlist` refuses playlists you own, because Spotify deletes a playlist when its owner unfollows it. Following and unfollowing need Spotify's follow scopes. If your saved credentials lack them, run `spoti login` again when prompted. `spoti top tracks|artists` browses Spotify's affinity rankings, which estimate your top items over a time window rather than report exact play counts. Use `--range short|medium|long` (default `medium`): short covers about 4 weeks, medium about 6 months, and long about 1 year. The CLI page title shows the selected range. Artist albums, podcast episodes, `spoti playlists`, `spoti liked`, `spoti albums`, `spoti following`, `spoti podcasts`, `spoti episodes`, `spoti audiobooks`, audiobook chapters, `spoti recent`, and `spoti top` use paginated browsers: enter a displayed number to select it, `n` for the next page, `p` for the previous page, or press Enter to go back or leave playback unchanged. Pages are requested only when needed, and previously visited pages are cached for the duration of the command. Short Spotify rate limits are retried automatically with bounded backoff; when `Retry-After` exceeds five seconds, `spoti` exits immediately with a human-readable retry time instead of holding the terminal on a spinner. For collection commands, `--limit` controls the page size from 1 to 50; artist album pages use Spotify’s maximum of 10. Non-interactive runs display only the first page and never start playback implicitly.
+`spoti like` and `spoti unlike` operate on the currently playing track. While a podcast or audiobook plays, they work as described in [Podcasts and audiobooks](#podcasts-and-audiobooks). Advertisements, local files, and unavailable items are ignored safely. `spoti albums` and `spoti following` browse your saved albums and the artists you follow, and selecting one plays it. For `spoti podcast`, `spoti podcasts`, `spoti episodes`, `spoti audiobook`, and `spoti audiobooks`, see [Podcasts and audiobooks](#podcasts-and-audiobooks). `spoti save album <query>` and `spoti unsave album <query>` change your saved albums. `spoti follow artist|playlist <query>` and `spoti unfollow artist|playlist <query>` follow or unfollow an artist or playlist; follow searches Spotify, while `unfollow playlist` takes a displayed number from `spoti playlists` or a name among your own playlists. Pass `--first` to skip the choice among search results. `spoti unfollow playlist` refuses playlists you own, because Spotify deletes a playlist when its owner unfollows it. Following and unfollowing need Spotify's follow scopes. If your saved credentials lack them, run `spoti login` again when prompted. `spoti top tracks|artists` browses Spotify's affinity rankings, which estimate your top items over a time window rather than report exact play counts. Use `--range short|medium|long` (default `medium`): short covers about 4 weeks, medium about 6 months, and long about 1 year. The CLI page title shows the selected range. Artist albums, podcast episodes, `spoti playlists`, `spoti liked`, `spoti albums`, `spoti following`, `spoti podcasts`, `spoti episodes`, `spoti audiobooks`, audiobook chapters, `spoti recent`, and `spoti top` use paginated browsers: enter a displayed number to select it, `n` for the next page, `p` for the previous page, or press Enter to go back or leave playback unchanged. Pages are requested only when needed, and previously visited pages are cached for the duration of the command. Short Spotify rate limits are retried automatically with bounded backoff; when `Retry-After` exceeds five seconds, `spoti` exits immediately with a human-readable retry time instead of holding the terminal on a spinner. For collection commands, `--limit` controls the page size from 1 to 50; artist album pages use Spotify’s maximum of 10. Non-interactive runs display only the first page and never start playback implicitly.
 
 Check for updates or install the latest npm release:
 
@@ -405,6 +405,99 @@ When attached to an interactive terminal, `spoti play <query>` asks you to selec
 
 Watch mode continuously refreshes the current track and progress until `Ctrl+C` is pressed. `--watch` enables it for one command, while `--no-watch` overrides a saved preference. Run `spoti volume`, `spoti shuffle`, or `spoti repeat` without a value to inspect the current state. Pass a volume value or use `spoti shuffle on|off` or `spoti repeat off|track|context` to change it.
 
+
+### Podcasts and audiobooks
+
+spoti plays, browses, and saves podcasts and audiobooks from the CLI and the TUI. Episodes and chapters start where you stopped listening.
+
+#### Play a podcast, an episode, or an audiobook
+
+```bash
+spoti play show "Flow Podcast"                 # the newest episode
+spoti play show "Flow Podcast" --track 3       # the third-newest episode
+spoti play podcast "Flow Podcast"              # podcast is another word for show
+spoti play episode "José Kobori"               # a searched episode
+spoti play audiobook "The Alaskans"            # continue the book
+spoti play audiobook "The Alaskans" --track 4  # chapter 4
+```
+
+- `--track <number>` counts items the way `spoti podcast` and `spoti audiobook` list them. Episodes are newest first. Chapters are in book order.
+- Spotify lists some unavailable episodes as empty entries. spoti skips them, so a number in spoti can differ from a position in the Spotify app.
+- An episode or a chapter starts at the position where you stopped. A finished one starts at the beginning.
+- Without `--track`, `spoti play audiobook` continues the book. It picks the furthest chapter that you started after the last chapter you finished. If there is none, it picks the chapter after the last finished one. A new book or a finished book starts at its first chapter.
+- An episode that you pick from a podcast plays inside that podcast, so the next episodes follow it. An episode from `spoti play episode` plays alone, because Spotify search does not say which podcast it belongs to.
+
+#### Browse and choose
+
+```bash
+spoti podcast "Flow Podcast"    # list its episodes, then play one
+spoti podcasts                  # your saved podcasts, then their episodes
+spoti episodes                  # the episodes saved to Your Episodes
+spoti audiobook "The Alaskans"  # list its chapters, then play one
+spoti audiobooks                # your saved audiobooks, then their chapters
+```
+
+Each list shows the length and how far you listened: `stopped at 10:00` or `played`. Episode lists also show the release date. Podcast lists mark video podcasts with `video`, as in `Flow Podcast · video · 1516 episodes`.
+
+Enter a displayed number to play it, `n` or `p` to change page, or press Enter to leave playback unchanged. Pass `--first` to `spoti podcast` or `spoti audiobook` to use the first search result. Without a terminal, these commands print the first page and do not start playback.
+
+#### Save podcasts, episodes, and audiobooks
+
+```bash
+spoti save podcast "Flow Podcast" --first
+spoti unsave podcast "Flow Podcast" --first
+spoti save audiobook "The Alaskans" --first
+spoti unsave audiobook "The Alaskans" --first
+spoti like     # while an episode plays: save the episode
+spoti unlike   # while an episode plays: remove the episode
+```
+
+Spotify cannot save one chapter of an audiobook. While a chapter plays, `spoti like` and `spoti unlike` save or remove the whole audiobook.
+
+#### Use podcasts and audiobooks in the TUI
+
+- **Library** has the **Podcasts**, **Episodes**, and **Audiobooks** categories after **Top artists**. From **Playlists**, press left to reach them. Press Enter on a podcast or an audiobook to open its episodes or chapters. Press Enter on an episode or a chapter to play it. Press Esc to go back.
+- **Search** has the **Podcasts**, **Episodes**, and **Audiobooks** categories. Press Enter on a podcast or an audiobook to open its episodes or chapters. Press Esc to return to the same results.
+- **Player** and **Lyrics** show the episode and its podcast, or the chapter and its audiobook. Press `h` to save or remove the episode. For a chapter, `h` saves or removes the audiobook.
+- If no Spotify device is active when you start playback, the TUI opens **Devices**. Choose a device, and the TUI starts playback there.
+
+#### Commands that work while a podcast or an audiobook plays
+
+These commands work as they do for songs: `spoti now`, `spoti now --watch`, `spoti pause`, `spoti resume`, `spoti seek`, `spoti volume`, `spoti shuffle`, and `spoti next`.
+
+Some commands do not apply to podcasts and audiobooks:
+
+- `spoti lyrics` reports that podcasts and audiobooks have no lyrics.
+- `spoti add`, and `a` on **Player**, add only songs to playlists.
+- Spotify does not repeat one episode or a whole podcast. `spoti repeat track` and `spoti repeat context` explain this.
+- Spotify does not go back from the first episode of a podcast or from an episode that plays alone. `spoti previous` explains this.
+
+#### Video podcasts on the Spotify desktop app
+
+Many podcasts are video podcasts, such as Flow Podcast and NerdCast. spoti starts them like any other episode. One rule of the Spotify desktop app can stop them.
+
+After you open the Spotify desktop app, the app does not start video for other apps until you play something in the app yourself. Before that, Spotify accepts the request from spoti and reports the episode as playing, but the episode stays at 0:00. The rule does not affect songs, audio-only podcasts, or audiobooks. The Spotify Web API has no setting that changes the rule, and it has no audio-only option.
+
+spoti handles the rule in two ways:
+
+- Podcast lists mark video podcasts with `video`.
+- About 4 seconds after spoti starts an episode that can be video, it checks that the episode moved. If the episode did not move, spoti does not report it as playing. It shows a message that starts with "Spotify on `<device>` did not start this video podcast."
+
+To fix it, play any song or podcast in the Spotify app. After that, spoti can start and switch video podcasts until you close the app.
+
+Spotify does not document this rule. It was seen on the Spotify desktop app for Windows and for macOS in December 2026. Phones and smart speakers were not tested.
+
+#### Troubleshoot podcasts and audiobooks
+
+| What you see | Cause | What to do |
+|---|---|---|
+| "spoti needs new Spotify permissions" | Since 1.18.0, spoti reads your listening positions. | Run `spoti login` once. |
+| "Spotify on `<device>` did not start this video podcast" | The Spotify desktop app has not played anything since it opened. | Play any song or podcast in the Spotify app. Then run the command again. |
+| A video podcast stays at 0:00 in the Spotify app | The same rule as in the previous row. | Play any song or podcast in the Spotify app. Then start the episode again. |
+| "No audiobooks found" | Spotify sells audiobooks only in some countries. | Audiobooks appear only when Spotify sells them in your account's country. |
+| "No active Spotify device found" or "Multiple Spotify devices are available" | No device is playing Spotify. | Run `spoti device`, then `spoti device <number>`. In the TUI, choose a device on **Devices**. |
+| "Spotify does not allow this repeat mode" | Spotify does not repeat podcast episodes. | Run `spoti repeat off`. |
+| A number in `spoti podcast` differs from the Spotify app | spoti skips episodes that Spotify lists as unavailable. | Use the numbers that spoti shows. `--track` uses the same numbers. |
 
 ### Command aliases
 

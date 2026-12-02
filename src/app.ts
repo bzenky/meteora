@@ -1277,6 +1277,7 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   program
     .command('podcast')
+    .addHelpText('after', helpNotes(RESUME_NOTE, VIDEO_PODCAST_NOTE, DOCS_NOTE))
     .alias('pod')
     .description('Search for a podcast and play one of its episodes')
     .argument('<query...>', 'podcast name')
@@ -1295,6 +1296,7 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   program
     .command('podcasts')
+    .addHelpText('after', helpNotes(RESUME_NOTE, VIDEO_PODCAST_NOTE, DOCS_NOTE))
     .description('Browse your saved podcasts and play one of their episodes')
     .option('-l, --limit <number>', 'number of podcasts per page', parseCollectionLimit, 20)
     .action(async (options: { limit: number }) => {
@@ -1312,6 +1314,7 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   program
     .command('episodes')
+    .addHelpText('after', helpNotes(RESUME_NOTE, VIDEO_PODCAST_NOTE, DOCS_NOTE))
     .description('Browse and optionally play the episodes saved to Your Episodes')
     .option('-l, --limit <number>', 'number of episodes per page', parseCollectionLimit, 20)
     .action(async (options: { limit: number }) => {
@@ -1342,6 +1345,7 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   program
     .command('audiobook')
+    .addHelpText('after', helpNotes(CHAPTER_NOTE, DOCS_NOTE))
     .description('Search for an audiobook and play one of its chapters')
     .argument('<query...>', 'audiobook title or author')
     .option('--first', 'select the first result without prompting')
@@ -1359,6 +1363,7 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   program
     .command('audiobooks')
+    .addHelpText('after', helpNotes(CHAPTER_NOTE, DOCS_NOTE))
     .description('Browse your saved audiobooks and play one of their chapters')
     .option('-l, --limit <number>', 'number of audiobooks per page', parseCollectionLimit, 20)
     .action(async (options: { limit: number }) => {
@@ -1695,6 +1700,7 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   program
     .command('play')
+    .addHelpText('after', helpNotes(RESUME_NOTE, VIDEO_PODCAST_NOTE, CHAPTER_NOTE, AUDIOBOOK_CONTINUE_NOTE, DOCS_NOTE))
     .alias('p')
     .description('Play a track, or an album, artist, playlist, podcast, episode, or audiobook')
     .argument('[query...]', 'track query, or: track|album|artist|playlist|show|episode|audiobook <query>')
@@ -1792,6 +1798,21 @@ function formatCollectionPage<Item>(
   );
 }
 
+
+const RESUME_NOTE = 'Episodes start where you stopped listening, unless you finished them.';
+const VIDEO_PODCAST_NOTE = `Video podcasts: after you open the Spotify desktop app, it starts video for
+other apps only once you have played something in the app yourself. Until
+then, spoti reports that Spotify did not start the episode. Play any song or
+podcast in the Spotify app, then try again.`;
+const CHAPTER_NOTE = `Chapters start where you stopped listening, unless you finished them.
+Audiobooks are available only where Spotify sells them.`;
+const AUDIOBOOK_CONTINUE_NOTE = `spoti play audiobook without --track continues the book: from the furthest
+chapter you started after the last one you finished, or from the chapter after
+the last finished one.`;
+const DOCS_NOTE = 'Details: https://github.com/bzenky/spoti#podcasts-and-audiobooks';
+
+/** Help text under --help: the given notes as paragraphs. */
+const helpNotes = (...notes: string[]): string => `\n${notes.join('\n\n')}`;
 
 /** The library kinds that `save`, `unsave`, `follow`, and `unfollow` search for. */
 type SearchableLibraryKind = Extract<LibraryItemKind, 'album' | 'podcast' | 'audiobook' | 'artist' | 'playlist'>;
