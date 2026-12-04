@@ -1,4 +1,4 @@
-import { Box, Text, useApp, useInput, useWindowSize } from 'ink';
+import { Box, Text, useApp, useBoxMetrics, useInput, useWindowSize, type DOMElement } from 'ink';
 import Image, { useTerminalInfo, type ImageProtocolName } from 'ink-picture';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 
@@ -120,6 +120,8 @@ export function TuiApp({
   const terminalInfo = useTerminalInfo();
   const { columns, rows } = terminalSize ?? windowSize;
   const terminalTooSmall = columns < 32 || rows < 10;
+  const screenRef = useRef<DOMElement>(null);
+  const screenArea = useBoxMetrics(screenRef);
   const imageProtocol = getImageProtocol(terminalInfo);
   const [activeScreen, setActiveScreen] = useState<TuiScreen>('player');
   const [playback, setPlayback] = useState<CurrentPlayback | null>(null);
@@ -555,7 +557,7 @@ export function TuiApp({
       <Box marginTop={1}>
         <NavigationBar activeScreen={activeScreen} compact={columns < 78} />
       </Box>
-      <Box marginTop={1} flexDirection="column" flexGrow={1} minHeight={0} overflow="hidden">
+      <Box ref={screenRef} marginTop={1} flexDirection="column" flexGrow={1} minHeight={0} overflow="hidden">
         {activeScreen === 'player' ? (
           <>
             {loading ? (
@@ -570,6 +572,10 @@ export function TuiApp({
                 contentWidth={columns - 4}
                 artworkViewport={`${columns}x${rows}`}
                 artworkHeight={getArtworkHeight(terminalInfo)}
+                // Measured, because the key hints below wrap to a width-dependent number of lines.
+                // Each status message under the Player takes two more lines.
+                availableRows={Math.max(1, (screenArea.hasMeasured ? screenArea.height : rows - 10)
+                  - 2 * [action, playbackError, confirmation].filter(Boolean).length)}
                 compact={rows < 16}
                 {...(columns >= 64 && rows >= 18 && imageProtocol ? { imageProtocol } : {})}
               />
@@ -764,6 +770,7 @@ function PlaybackView({
   contentWidth,
   artworkViewport,
   artworkHeight,
+  availableRows,
   compact,
   imageProtocol,
 }: {
@@ -773,6 +780,8 @@ function PlaybackView({
   contentWidth: number;
   artworkViewport: string;
   artworkHeight: number;
+  /** Rows the Player content may use; the artwork layout must fit, or Ink draws lines over each other. */
+  availableRows: number;
   compact: boolean;
   imageProtocol?: ImageProtocolName;
 }) {
@@ -789,8 +798,11 @@ function PlaybackView({
     </Text>
   ) : null;
 
-  if (imageProtocol && imageUrl && !compact) {
-    const album = playback.kind === 'track' ? sanitizeOneLineText(playback.track.album) : null;
+  const album = playback.kind === 'track' ? sanitizeOneLineText(playback.track.album) : null;
+  const artworkLayout = imageProtocol && imageUrl && !compact
+    ? fitArtworkLayout(artworkHeight, availableRows, 3 + Number(Boolean(album)) + Number(Boolean(device)))
+    : null;
+  if (imageProtocol && imageUrl && artworkLayout) {
     return (
       <Box flexDirection="column">
         <Box flexDirection="row" columnGap={4}>
@@ -798,23 +810,23 @@ function PlaybackView({
             // Resizing can clear terminal graphics without invalidating the loaded image.
             key={artworkViewport}
             src={imageUrl}
-            height={artworkHeight}
+            height={artworkLayout.artworkHeight}
             protocol={imageProtocol}
             redrawKey={[status, name, byline, album, volume, shuffle, repeat, device].join('\u0000')}
           />
           <Box flexDirection="column" flexShrink={1} justifyContent="center">
             <PlaybackTitle status={status} isPlaying={playback.isPlaying} name={name} />
-            <Box marginTop={1}>
-              <Text wrap="truncate-end">{byline}</Text>
-            </Box>
+            {artworkLayout.gap ? <Text> </Text> : null}
+            <Text wrap="truncate-end">{byline}</Text>
             {album ? <Text dimColor wrap="truncate-end">{album}</Text> : null}
-            <Box marginTop={1}>
-              <Text wrap="truncate-end">{volume} · {shuffle} · {repeat}</Text>
-            </Box>
+            {artworkLayout.gap ? <Text> </Text> : null}
+            <Text wrap="truncate-end">{volume} · {shuffle} · {repeat}</Text>
             {device ? <Text dimColor wrap="truncate-end">{device}</Text> : null}
           </Box>
         </Box>
-        <Box flexDirection="column" marginTop={2}>
+        {/* Blank lines, not margins: a Box whose marginTop changes to 0 draws its text a row too low. */}
+        {Array.from({ length: artworkLayout.gapBelow }, (_, index) => <Text key={index}> </Text>)}
+        <Box flexDirection="column">
           <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth, 60)}</Text>
           {like}
         </Box>
@@ -840,6 +852,26 @@ function PlaybackView({
       {!compact && device ? <Text dimColor wrap="truncate-end">Device: {device}</Text> : null}
     </Box>
   );
+}
+
+const MIN_ARTWORK_ROWS = 4;
+/** Spacing options from roomiest to tightest: blank lines inside the text block, and above the progress bar. */
+const ARTWORK_SPACING = [{ gap: 1, gapBelow: 2 }, { gap: 1, gapBelow: 1 }, { gap: 0, gapBelow: 1 }, { gap: 0, gapBelow: 0 }] as const;
+
+/**
+ * Picks the roomiest artwork layout that fits in availableRows, shrinking the artwork if needed.
+ * Returns null when even the tightest one does not fit, so the Player falls back to its text layout.
+ */
+export function fitArtworkLayout(artworkHeight: number, availableRows: number, textLines: number) {
+  const belowRows = 2; // progress bar and liked status
+  for (const { gap, gapBelow } of ARTWORK_SPACING) {
+    const height = Math.min(artworkHeight, availableRows - gapBelow - belowRows);
+    const besideRows = Math.max(height, textLines + 2 * gap);
+    if (height >= MIN_ARTWORK_ROWS && besideRows + gapBelow + belowRows <= availableRows) {
+      return { artworkHeight: height, gap, gapBelow };
+    }
+  }
+  return null;
 }
 
 function PlaybackTitle({ status, isPlaying, name }: {
