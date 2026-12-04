@@ -820,16 +820,15 @@ function PlaybackView({
             <Text wrap="truncate-end">{byline}</Text>
             {album ? <Text dimColor wrap="truncate-end">{album}</Text> : null}
             {artworkLayout.gap ? <Text> </Text> : null}
-            <Text wrap="truncate-end">{volume} · {shuffle} · {repeat}</Text>
+            <PlaybackSettings playback={playback} />
             {device ? <Text dimColor wrap="truncate-end">{device}</Text> : null}
           </Box>
         </Box>
         {/* Blank lines, not margins: here a Box with marginTop={0} drew its text one row too low. */}
         {Array.from({ length: artworkLayout.gapBelow }, (_, index) => <Text key={index}> </Text>)}
-        <Box flexDirection="column">
-          <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth, 52)}</Text>
-          {like}
-        </Box>
+        <PlaybackProgress progressMs={progressMs} durationMs={durationMs} contentWidth={contentWidth} maxBarWidth={52} />
+        {like && artworkLayout.gapLike ? <Text> </Text> : null}
+        {like}
       </Box>
     );
   }
@@ -839,7 +838,7 @@ function PlaybackView({
       <PlaybackTitle status={status} isPlaying={playback.isPlaying} name={name} />
       <Text dimColor wrap="truncate-end">{details}</Text>
       <Box flexDirection="column" marginTop={compact ? 0 : 1}>
-        <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth)}</Text>
+        <PlaybackProgress progressMs={progressMs} durationMs={durationMs} contentWidth={contentWidth} maxBarWidth={24} />
         {like}
       </Box>
       {!compact ? (
@@ -855,23 +854,67 @@ function PlaybackView({
 }
 
 const MIN_ARTWORK_ROWS = 4;
-/** Spacing options from roomiest to tightest: blank lines inside the text block, and above the progress bar. */
-const ARTWORK_SPACING = [{ gap: 1, gapBelow: 2 }, { gap: 1, gapBelow: 1 }, { gap: 0, gapBelow: 1 }, { gap: 0, gapBelow: 0 }] as const;
+/**
+ * Spacing options from roomiest to tightest: blank lines inside the text block, above the progress
+ * bar, and between the progress bar and the liked status.
+ */
+const ARTWORK_SPACING = [
+  { gap: 1, gapBelow: 2, gapLike: 1 },
+  { gap: 1, gapBelow: 1, gapLike: 1 },
+  { gap: 1, gapBelow: 1, gapLike: 0 },
+  { gap: 0, gapBelow: 1, gapLike: 0 },
+  { gap: 0, gapBelow: 0, gapLike: 0 },
+] as const;
 
 /**
  * Picks the roomiest artwork layout that fits in availableRows, shrinking the artwork if needed.
  * Returns null when even the tightest one does not fit, so the Player falls back to its text layout.
  */
 export function fitArtworkLayout(artworkHeight: number, availableRows: number, textLines: number) {
-  const belowRows = 2; // progress bar and liked status
-  for (const { gap, gapBelow } of ARTWORK_SPACING) {
+  for (const { gap, gapBelow, gapLike } of ARTWORK_SPACING) {
+    const belowRows = 2 + gapLike; // progress bar and liked status
     const height = Math.min(artworkHeight, availableRows - gapBelow - belowRows);
     const besideRows = Math.max(height, textLines + 2 * gap);
     if (height >= MIN_ARTWORK_ROWS && besideRows + gapBelow + belowRows <= availableRows) {
-      return { artworkHeight: height, gap, gapBelow };
+      return { artworkHeight: height, gap, gapBelow, gapLike };
     }
   }
   return null;
+}
+
+function PlaybackProgress({ progressMs, durationMs, contentWidth, maxBarWidth }: {
+  progressMs: number;
+  durationMs: number;
+  contentWidth: number;
+  maxBarWidth: number;
+}) {
+  const progress = formatDuration(progressMs);
+  const duration = formatDuration(durationMs);
+  const barWidth = Math.min(maxBarWidth, Math.max(0, contentWidth - progress.length - duration.length - 2));
+  if (barWidth < 6) return <Text>{progress} / {duration}</Text>;
+  const ratio = durationMs > 0 ? Math.min(1, Math.max(0, progressMs / durationMs)) : 0;
+  const completed = Math.round(ratio * barWidth);
+  return (
+    <Text>
+      {progress} <Text color="green">{'━'.repeat(completed)}</Text>
+      <Text dimColor>{'─'.repeat(barWidth - completed)}</Text> <Text dimColor>{duration}</Text>
+    </Text>
+  );
+}
+
+/** Volume, shuffle, and repeat on one line, with dimmed labels and active modes in green. */
+function PlaybackSettings({ playback }: { playback: CurrentPlayback }) {
+  const volume = playback.volumePercent === undefined ? 'Unavailable' : `${playback.volumePercent}%`;
+  const shuffle = playback.shuffleState === undefined ? 'Unknown' : playback.shuffleState ? 'On' : 'Off';
+  const repeat = formatRepeatMode(playback.repeatMode);
+  return (
+    <Text wrap="truncate-end">
+      <Text dimColor>Volume:</Text> {volume}
+      <Text dimColor> · Shuffle:</Text> <Text {...(playback.shuffleState ? { color: 'green' as const } : {})}>{shuffle}</Text>
+      <Text dimColor> · Repeat:</Text>{' '}
+      <Text {...(playback.repeatMode && playback.repeatMode !== 'off' ? { color: 'green' as const } : {})}>{repeat}</Text>
+    </Text>
+  );
 }
 
 function PlaybackTitle({ status, isPlaying, name }: {
@@ -946,17 +989,6 @@ function getDisplayedProgress(
   if (!playback) return 0;
   const elapsed = playback.isPlaying ? Math.max(0, clock - observedAt) : 0;
   return Math.min(nowPlayingItem(playback).durationMs, playback.progressMs + elapsed);
-}
-
-function formatPlaybackProgress(progressMs: number, durationMs: number, contentWidth: number, maxBarWidth = 24): string {
-  const progress = formatDuration(progressMs);
-  const duration = formatDuration(durationMs);
-  const barWidth = Math.min(maxBarWidth, Math.max(0, contentWidth - progress.length - duration.length - 2));
-  if (barWidth < 6) return `${progress} / ${duration}`;
-
-  const ratio = durationMs > 0 ? Math.min(1, Math.max(0, progressMs / durationMs)) : 0;
-  const completed = Math.round(ratio * barWidth);
-  return `${progress} ${'━'.repeat(completed)}${'─'.repeat(barWidth - completed)} ${duration}`;
 }
 
 function nextRepeatMode(mode: CurrentPlayback['repeatMode']): 'off' | 'track' | 'context' {
