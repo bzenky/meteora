@@ -1,6 +1,6 @@
 import { Box, Text, useApp, useInput, useWindowSize } from 'ink';
 import Image, { useTerminalInfo, type ImageProtocolName } from 'ink-picture';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 
 import { EPISODE_LYRICS_MESSAGE } from '../services/lyrics.service.js';
 import {
@@ -731,6 +731,26 @@ function getArtworkHeight({ cellWidth, cellHeight }: ReturnType<typeof useTermin
   return Math.max(1, Math.min(9, Math.round(18 * cellWidth / cellHeight)));
 }
 
+/**
+ * Memoized so the once-a-second progress update does not re-render the image: ink-picture blanks
+ * the artwork before each of its re-renders and then sends the whole image again, which flickers.
+ */
+const Artwork = memo(function Artwork({ src, height, protocol }: { src: string; height: number; protocol: ImageProtocolName }) {
+  return (
+    <Box flexDirection="column" aria-label="Album artwork">
+      <Image
+        src={src}
+        width={18}
+        height={height}
+        objectFit="contain"
+        protocol={protocol}
+        // ink-picture keeps alt text behind graphics-protocol images, even after loading.
+        alt=" "
+      />
+    </Box>
+  );
+});
+
 function PlaybackView({
   playback,
   likeStatus,
@@ -757,19 +777,13 @@ function PlaybackView({
     <Box flexDirection="column">
       {imageProtocol && imageUrl && !compact ? (
         <Box flexDirection="row" columnGap={2}>
-          <Box flexDirection="column" aria-label="Album artwork">
-            <Image
-              // Resizing can clear terminal graphics without invalidating the loaded image.
-              key={artworkViewport}
-              src={imageUrl}
-              width={18}
-              height={artworkHeight}
-              objectFit="contain"
-              protocol={imageProtocol}
-              // ink-picture keeps alt text behind graphics-protocol images, even after loading.
-              alt=" "
-            />
-          </Box>
+          <Artwork
+            // Resizing can clear terminal graphics without invalidating the loaded image.
+            key={artworkViewport}
+            src={imageUrl}
+            height={artworkHeight}
+            protocol={imageProtocol}
+          />
           <Box flexDirection="column" flexGrow={1}>
             <PlaybackDetails
               status={status}
