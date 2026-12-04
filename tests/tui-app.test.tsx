@@ -576,6 +576,23 @@ describe('TuiApp', () => {
     }
   });
 
+  it('keeps the artwork from re-rendering while the progress time advances', async () => {
+    const view = render(
+      <TerminalInfoContext.Provider value={{ ...defaultTerminalInfo, supportsSixelGraphics: true }}>
+        <TuiApp {...createTuiProps(createPlayer(), createSearch())} refreshIntervalMs={60_000} />
+      </TerminalInfoContext.Provider>,
+    );
+    try {
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('1:14'));
+      vi.mocked(Image).mockClear();
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('1:15'), { timeout: 2_500 });
+      // ink-picture blanks a graphics image before each re-render, so a re-render each second flickers.
+      expect(Image).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+    }
+  });
+
   it.each(['kitty', 'iterm2', 'sixel'] as const)(
     'reloads %s artwork after resizing without refreshing playback',
     async (protocol) => {
