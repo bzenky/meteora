@@ -449,6 +449,14 @@ export function TuiApp({
         }),
       );
     }
+    if (input === '0') {
+      void runPlayerAction(
+        'Restarting…',
+        () => player.seek(0),
+        (current, result) => ({ ...current, progressMs: typeof result === 'number' ? result : 0 }),
+      );
+      return;
+    }
     if (input === '-') {
       const target = Math.max(0, (playback?.volumePercent ?? 0) - 5);
       void runPlayerAction(
@@ -714,13 +722,13 @@ export function TuiApp({
           {activeScreen === 'player'
             ? rows < 16
               ? `[space] [h] ${likeHint} [a] [y] [?] [x]`
-              : `[space] Play/Pause  [n/p] Track  [←/→] Seek  [-/+] Volume  [s] Shuffle  [r] Repeat  [h] ${likeHint}  [a] Add  [Ctrl+R] Refresh  [y] Lyrics  [?] Help  [x/Esc] Exit`
+              : `[space] Play/Pause  [n/p] Track  [←/→] Seek  [0] Restart  [-/+] Volume  [s] Shuffle  [r] Repeat  [h] ${likeHint}  [a] Add  [Ctrl+R] Refresh  [y] Lyrics  [?] Help  [x/Esc] Exit`
             : activeScreen === 'help'
               ? '[Esc] Back to Player  [x] Exit'
               : activeScreen === 'lyrics'
                 ? rows < 16
                   ? `[space] [n/p] [h] ${likeHint}`
-                  : `[space] Play/Pause  [n/p] Track  [←/→] Seek  [-/+] Volume  [s] Shuffle  [r] Repeat  [h] ${likeHint}  [Ctrl+R] Refresh`
+                  : `[space] Play/Pause  [n/p] Track  [←/→] Seek  [0] Restart  [-/+] Volume  [s] Shuffle  [r] Repeat  [h] ${likeHint}  [Ctrl+R] Refresh`
                 : activeScreen === 'add-to-playlist'
                   ? '[↑/↓] Select  [Enter] Add  [n/p] Page  [Esc] Cancel  [Ctrl+X] Exit'
                   : '[Esc] Back  [Ctrl+X] Exit'}

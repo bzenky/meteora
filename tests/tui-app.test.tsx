@@ -926,6 +926,7 @@ describe('TuiApp', () => {
     ['+', 'setVolume', 47],
     ['\u001B[D', 'seek', 64_000],
     ['\u001B[C', 'seek', 84_000],
+    ['0', 'seek', 0],
     ['s', 'setShuffle', false],
     ['r', 'setRepeat', 'context'],
   ] as const)('handles the %s player control', async (input, method, value) => {
@@ -940,6 +941,21 @@ describe('TuiApp', () => {
     await vi.waitFor(() => expect(player[method]).toHaveBeenCalledWith(value));
     expect(player.getCurrentPlayback).toHaveBeenCalledOnce();
     view.unmount();
+  });
+
+  it.each(['player', 'lyrics'] as const)('restarts the track with 0 on %s', async (screen) => {
+    const player = createPlayer();
+    const view = render(<TuiApp {...createTuiProps(player, createSearch())} refreshIntervalMs={60_000} />);
+    try {
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('1:14'));
+      if (screen === 'lyrics') view.stdin.write('y');
+      view.stdin.write('0');
+      await vi.waitFor(() => expect(view.lastFrame()).toMatch(/0:0[01]/));
+      expect(player.seek).toHaveBeenCalledWith(0);
+      expect(view.lastFrame()).not.toContain('1:14');
+    } finally {
+      view.unmount();
+    }
   });
 
   it('adds the current track to a selected playlist and shows confirmation on Player', async () => {
@@ -1468,8 +1484,10 @@ describe('TuiApp', () => {
     await vi.waitFor(() => expect(view.lastFrame()).toContain('Keyboard shortcuts'));
     expect(view.lastFrame()).toContain('Open Lyrics');
     expect(view.lastFrame()).toContain('Add the current track to a playlist');
-    view.stdin.write('\u001B[B');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Resume following synced lyrics'));
+    await vi.waitFor(() => {
+      if (!view.lastFrame()?.includes('Resume following synced lyrics')) view.stdin.write('\u001B[B');
+      expect(view.lastFrame()).toContain('Resume following synced lyrics');
+    });
     view.unmount();
   });
 

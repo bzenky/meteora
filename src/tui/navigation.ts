@@ -33,6 +33,7 @@ export const PLAYER_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: 'Space', description: 'Play or pause' },
   { keys: 'n / p', description: 'Next or previous track' },
   { keys: '← / →', description: 'Seek backward or forward 10 seconds' },
+  { keys: '0', description: 'Restart the current track' },
   { keys: '- / +', description: 'Lower or raise volume by 5%' },
   { keys: 's', description: 'Toggle shuffle' },
   { keys: 'r', description: 'Cycle repeat off, track, and context' },

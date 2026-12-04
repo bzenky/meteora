@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Press `0` on the interactive Player or Lyrics screen to restart the current track, as `spoti restart` does.
+
 ### Fixed
 
 - Album artwork on the interactive Player no longer flickers every second, or loses a strip, in terminals that show images, such as Windows Terminal. The Player shows the title, artist, album, volume, shuffle, repeat, and device beside the artwork, and a wider progress bar with the liked status under it.
