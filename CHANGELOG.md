@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- In the interactive Library, rows no longer draw over each other when the terminal is short or narrow, such as 80×24. Before, some playlists and tracks were hidden, others showed text from their neighbours, and the key hints disappeared.
+
 ## [1.18.0] - 2026-12-02
 
 ### Added
