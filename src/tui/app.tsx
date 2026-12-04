@@ -793,7 +793,7 @@ function PlaybackView({
   const repeat = `Repeat: ${formatRepeatMode(playback.repeatMode)}`;
   const device = playback.deviceName ? sanitizeOneLineText(playback.deviceName) : null;
   const like = likeStatus ? (
-    <Text wrap="truncate-end" {...(likeStatus.startsWith('♥') ? { color: 'green' as const } : { dimColor: true })}>
+    <Text wrap="truncate-end" {...(likeStatus.startsWith('♥') ? { color: PLAYER_ACCENT } : { dimColor: true })}>
       {likeStatus}
     </Text>
   ) : null;
@@ -853,6 +853,9 @@ function PlaybackView({
   );
 }
 
+/** The Player's accent: play state, liked status, elapsed progress, and active shuffle or repeat. */
+const PLAYER_ACCENT = '#fd4200';
+
 const MIN_ARTWORK_ROWS = 4;
 /**
  * Spacing options from roomiest to tightest: blank lines inside the text block, above the progress
@@ -896,13 +899,13 @@ function PlaybackProgress({ progressMs, durationMs, contentWidth, maxBarWidth }:
   const completed = Math.round(ratio * barWidth);
   return (
     <Text>
-      {progress} <Text color="green">{'━'.repeat(completed)}</Text>
+      {progress} <Text color={PLAYER_ACCENT}>{'━'.repeat(completed)}</Text>
       <Text dimColor>{'─'.repeat(barWidth - completed)}</Text> <Text dimColor>{duration}</Text>
     </Text>
   );
 }
 
-/** Volume, shuffle, and repeat on one line, with dimmed labels and active modes in green. */
+/** Volume, shuffle, and repeat on one line, with dimmed labels and active modes in the accent color. */
 function PlaybackSettings({ playback }: { playback: CurrentPlayback }) {
   const volume = playback.volumePercent === undefined ? 'Unavailable' : `${playback.volumePercent}%`;
   const shuffle = playback.shuffleState === undefined ? 'Unknown' : playback.shuffleState ? 'On' : 'Off';
@@ -910,9 +913,9 @@ function PlaybackSettings({ playback }: { playback: CurrentPlayback }) {
   return (
     <Text wrap="truncate-end">
       <Text dimColor>Volume:</Text> {volume}
-      <Text dimColor> · Shuffle:</Text> <Text {...(playback.shuffleState ? { color: 'green' as const } : {})}>{shuffle}</Text>
+      <Text dimColor> · Shuffle:</Text> <Text {...(playback.shuffleState ? { color: PLAYER_ACCENT } : {})}>{shuffle}</Text>
       <Text dimColor> · Repeat:</Text>{' '}
-      <Text {...(playback.repeatMode && playback.repeatMode !== 'off' ? { color: 'green' as const } : {})}>{repeat}</Text>
+      <Text {...(playback.repeatMode && playback.repeatMode !== 'off' ? { color: PLAYER_ACCENT } : {})}>{repeat}</Text>
     </Text>
   );
 }
@@ -925,7 +928,7 @@ function PlaybackTitle({ status, isPlaying, name }: {
 }) {
   return (
     <Text wrap="truncate-end">
-      <Text color={isPlaying ? 'green' : 'yellow'}>{status}</Text>{' '}
+      <Text color={isPlaying ? PLAYER_ACCENT : 'yellow'}>{status}</Text>{' '}
       <Text bold>{name}</Text>
     </Text>
   );
