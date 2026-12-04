@@ -1153,20 +1153,28 @@ describe('TuiApp', () => {
       durationSeconds: 196, instrumental: false, syncedLyrics: null,
       plainLyrics: track.id === playback.track.id ? 'First track lyrics' : 'Next track lyrics',
     }));
+    // Freeze Date so the song cannot end before the first lyrics show, however slow the machine is.
+    vi.useFakeTimers({ toFake: ['Date'] });
     const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
+    try {
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
+      view.stdin.write('y');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
 
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Loading the next song…'), { timeout: 3_000 });
-    expect(view.lastFrame()).not.toContain('First track lyrics');
-    // The refresh starts in an effect after the loading frame, and well before the 60 s poll.
-    await vi.waitFor(() => expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2));
+      // End the song: the Player's one-second clock tick sees the new time.
+      vi.setSystemTime(Date.now() + 1_000);
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Loading the next song…'), { timeout: 3_000 });
+      expect(view.lastFrame()).not.toContain('First track lyrics');
+      // The refresh starts in an effect after the loading frame, and well before the 60 s poll.
+      await vi.waitFor(() => expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2));
 
-    releaseNext?.();
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Next track lyrics'));
-    expect(view.lastFrame()).toContain('Faint');
-    view.unmount();
+      releaseNext?.();
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Next track lyrics'));
+      expect(view.lastFrame()).toContain('Faint');
+    } finally {
+      vi.useRealTimers();
+      view.unmount();
+    }
   });
 
   it('shows a loading state instead of the old lyrics while n skips the track', async () => {

@@ -362,6 +362,8 @@ describe('SpotifyClient', () => {
       },
       fetcher,
       sleeper,
+      // A fixed clock: with a real one, the wait shrinks by the milliseconds between 429 and retry.
+      () => 0,
     );
 
     await expect(client.get('/search')).resolves.toEqual({ tracks: { items: [] } });

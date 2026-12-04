@@ -884,11 +884,18 @@ describe('LibraryScreen', () => {
     await vi.waitFor(() => expect(view.lastFrame()).toContain('Workout'));
     await new Promise((resolve) => setTimeout(resolve, CATEGORY_SETTLE_MS));
 
-    const switchedAt = Date.now();
-    view.stdin.write('\t');
-    await vi.waitFor(() => expect(deps.library.getSavedAlbumsPage).toHaveBeenCalledOnce());
-    expect(Date.now() - switchedAt).toBeLessThan(CATEGORY_SETTLE_MS);
-    view.unmount();
+    // With setTimeout frozen, the load can only happen if it did not wait for the burst debounce.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      view.stdin.write('\t');
+      for (let turn = 0; turn < 100 && !vi.mocked(deps.library.getSavedAlbumsPage).mock.calls.length; turn += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      expect(deps.library.getSavedAlbumsPage).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+      view.unmount();
+    }
   });
 
   it('sends no request for the categories a burst of Tabs passes, and loads where it stops', async () => {
