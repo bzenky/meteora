@@ -824,7 +824,7 @@ function PlaybackView({
             {device ? <Text dimColor wrap="truncate-end">{device}</Text> : null}
           </Box>
         </Box>
-        {/* Blank lines, not margins: a Box whose marginTop changes to 0 draws its text a row too low. */}
+        {/* Blank lines, not margins: here a Box with marginTop={0} drew its text one row too low. */}
         {Array.from({ length: artworkLayout.gapBelow }, (_, index) => <Text key={index}> </Text>)}
         <Box flexDirection="column">
           <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth, 60)}</Text>
