@@ -612,7 +612,8 @@ describe('TuiApp', () => {
     try {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('1:14'));
       vi.mocked(Image).mockClear();
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('1:15'), { timeout: 2_500 });
+      // Any later time: a slow machine can skip a second between frames.
+      await vi.waitFor(() => expect(view.lastFrame()).toMatch(/1:1[5-9]/));
       // ink-picture blanks a graphics image before each re-render, so a re-render each second flickers.
       expect(Image).not.toHaveBeenCalled();
     } finally {
