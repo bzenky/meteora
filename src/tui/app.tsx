@@ -827,7 +827,7 @@ function PlaybackView({
         {/* Blank lines, not margins: here a Box with marginTop={0} drew its text one row too low. */}
         {Array.from({ length: artworkLayout.gapBelow }, (_, index) => <Text key={index}> </Text>)}
         <Box flexDirection="column">
-          <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth, 60)}</Text>
+          <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth, 52)}</Text>
           {like}
         </Box>
       </Box>
