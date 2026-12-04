@@ -5,6 +5,7 @@ import type { Device, DeviceService } from '../services/device.service.js';
 import type { ConfigStore } from '../storage/config.js';
 import { sanitizeOneLineText } from '../utils/text.js';
 import { createListWindow } from './viewport.js';
+import { ACCENT } from './theme.js';
 
 export type TuiDevice = Pick<DeviceService, 'getDevices' | 'transferPlayback'>;
 export type TuiDeviceConfig = Pick<ConfigStore, 'read' | 'set' | 'resetKey'>;
@@ -289,7 +290,7 @@ export function DevicesScreen({
                   key={entry.id ?? `${entry.name}:${index}`}
                   wrap="truncate-end"
                   {...(selected
-                    ? { color: 'green' as const }
+                    ? { color: ACCENT }
                     : unavailable
                       ? { dimColor: true }
                       : {})}

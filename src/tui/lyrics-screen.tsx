@@ -5,6 +5,7 @@ import type { Lyrics, LyricsService } from '../services/lyrics.service.js';
 import type { Track } from '../services/models.js';
 import { sanitizeOneLineText } from '../utils/text.js';
 import { createListWindow } from './viewport.js';
+import { ACCENT } from './theme.js';
 
 export type TuiLyrics = Pick<LyricsService, 'getLyrics'>;
 
@@ -195,7 +196,7 @@ export function LyricsScreen({
                 <Text
                   key={`${index}:${line}`}
                   wrap="truncate-end"
-                  {...(current ? { bold: true, color: 'green' as const } : {})}
+                  {...(current ? { bold: true, color: ACCENT } : {})}
                 >
                   {current ? '▶ ' : '  '}{line || ' '}
                 </Text>

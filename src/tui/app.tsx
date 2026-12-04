@@ -39,6 +39,7 @@ import {
 } from './playlist-picker-screen.js';
 import { QueueScreen, type TuiQueue } from './queue-screen.js';
 import { HelpScreen, NavigationBar } from './screens.js';
+import { ACCENT } from './theme.js';
 import {
   SearchScreen,
   type OpenedSearchItem,
@@ -551,7 +552,7 @@ export function TuiApp({
       height={rows}
       overflow="hidden"
     >
-      <Text bold color="green">
+      <Text bold color={ACCENT}>
         spoti
       </Text>
       <Box marginTop={1}>
@@ -793,7 +794,7 @@ function PlaybackView({
   const repeat = `Repeat: ${formatRepeatMode(playback.repeatMode)}`;
   const device = playback.deviceName ? sanitizeOneLineText(playback.deviceName) : null;
   const like = likeStatus ? (
-    <Text wrap="truncate-end" {...(likeStatus.startsWith('♥') ? { color: PLAYER_ACCENT } : { dimColor: true })}>
+    <Text wrap="truncate-end" {...(likeStatus.startsWith('♥') ? { color: ACCENT } : { dimColor: true })}>
       {likeStatus}
     </Text>
   ) : null;
@@ -853,9 +854,6 @@ function PlaybackView({
   );
 }
 
-/** The Player's accent: play state, liked status, elapsed progress, and active shuffle or repeat. */
-const PLAYER_ACCENT = '#fd4200';
-
 const MIN_ARTWORK_ROWS = 4;
 /**
  * Spacing options from roomiest to tightest: blank lines inside the text block, above the progress
@@ -899,7 +897,7 @@ function PlaybackProgress({ progressMs, durationMs, contentWidth, maxBarWidth }:
   const completed = Math.round(ratio * barWidth);
   return (
     <Text>
-      {progress} <Text color={PLAYER_ACCENT}>{'━'.repeat(completed)}</Text>
+      {progress} <Text color={ACCENT}>{'━'.repeat(completed)}</Text>
       <Text dimColor>{'─'.repeat(barWidth - completed)}</Text> <Text dimColor>{duration}</Text>
     </Text>
   );
@@ -913,9 +911,9 @@ function PlaybackSettings({ playback }: { playback: CurrentPlayback }) {
   return (
     <Text wrap="truncate-end">
       <Text dimColor>Volume:</Text> {volume}
-      <Text dimColor> · Shuffle:</Text> <Text {...(playback.shuffleState ? { color: PLAYER_ACCENT } : {})}>{shuffle}</Text>
+      <Text dimColor> · Shuffle:</Text> <Text {...(playback.shuffleState ? { color: ACCENT } : {})}>{shuffle}</Text>
       <Text dimColor> · Repeat:</Text>{' '}
-      <Text {...(playback.repeatMode && playback.repeatMode !== 'off' ? { color: PLAYER_ACCENT } : {})}>{repeat}</Text>
+      <Text {...(playback.repeatMode && playback.repeatMode !== 'off' ? { color: ACCENT } : {})}>{repeat}</Text>
     </Text>
   );
 }
@@ -928,7 +926,7 @@ function PlaybackTitle({ status, isPlaying, name }: {
 }) {
   return (
     <Text wrap="truncate-end">
-      <Text color={isPlaying ? PLAYER_ACCENT : 'yellow'}>{status}</Text>{' '}
+      <Text color={isPlaying ? ACCENT : 'yellow'}>{status}</Text>{' '}
       <Text bold>{name}</Text>
     </Text>
   );

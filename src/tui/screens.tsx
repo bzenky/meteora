@@ -15,6 +15,7 @@ import {
   type ShortcutHelp,
   type TuiScreen,
 } from './navigation.js';
+import { ACCENT } from './theme.js';
 
 export function NavigationBar({
   activeScreen,
@@ -29,7 +30,7 @@ export function NavigationBar({
         <Text
           key={item.screen}
           bold={item.screen === activeScreen}
-          {...(item.screen === activeScreen ? { color: 'green' as const } : { dimColor: true })}
+          {...(item.screen === activeScreen ? { color: ACCENT } : { dimColor: true })}
         >
           [{item.key}]{compact ? '' : ` ${item.label}`}
         </Text>
@@ -81,7 +82,7 @@ export function HelpScreen({ availableRows = 10 }: { availableRows?: number }) {
       {offset > 0 ? <Text dimColor>↑ {offset} more</Text> : null}
       {visibleEntries.map((entry) =>
         entry.section ? (
-          <Text key={entry.key} color="green">{entry.section}</Text>
+          <Text key={entry.key} color={ACCENT}>{entry.section}</Text>
         ) : (
           <Text key={entry.key} wrap="truncate-end">
             <Text bold>{entry.shortcut?.keys.padEnd(12)}</Text>

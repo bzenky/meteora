@@ -8,6 +8,7 @@ import { blankControlCharacters, sanitizeOneLineText } from '../utils/text.js';
 import { formatDuration } from '../utils/time.js';
 import { isUnmodifiedKey, removeLastGrapheme } from './input.js';
 import { createListWindow } from './viewport.js';
+import { ACCENT } from './theme.js';
 
 export type TuiQueue = Pick<QueueService, 'addItem' | 'getQueue'>;
 export type TuiQueueSearch = Pick<SearchService, 'searchTracks'>;
@@ -307,13 +308,13 @@ function QueueView({
       ) : null}
       {playbackQueue?.currentlyPlaying ? (
         <Box marginTop={1} flexDirection="column">
-          <Text color="green">Now playing</Text>
+          <Text color={ACCENT}>Now playing</Text>
           <QueueItemLine item={playbackQueue.currentlyPlaying} marker="▶" />
         </Box>
       ) : null}
       {playbackQueue && !empty ? (
         <Box marginTop={1} flexDirection="column">
-          <Text color="green">Upcoming</Text>
+          <Text color={ACCENT}>Upcoming</Text>
           {playbackQueue.queue.length ? (
             <>
               {visibleQueue.items.map((item, index) => (
@@ -380,7 +381,7 @@ function AddTrackView({
                 <Text
                   key={`${track.uri}:${index}`}
                   wrap="truncate-end"
-                  {...(index === selectedIndex ? { color: 'green' as const } : {})}
+                  {...(index === selectedIndex ? { color: ACCENT } : {})}
                 >
                   {index === selectedIndex ? '›' : ' '} {formatTrack(track)}
                 </Text>

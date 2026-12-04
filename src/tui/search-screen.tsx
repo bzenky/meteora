@@ -23,6 +23,7 @@ import {
   type TuiToggleAuth,
 } from './library-toggle.js';
 import { createListWindow } from './viewport.js';
+import { ACCENT } from './theme.js';
 
 export type SearchCategory = 'track' | 'album' | 'artist' | 'playlist' | 'show' | 'episode' | 'audiobook';
 
@@ -375,7 +376,7 @@ export function SearchScreen({
         {CATEGORIES.map((entry) => (
           <Text
             key={entry}
-            {...(entry === category ? { bold: true, color: 'green' as const } : { dimColor: true })}
+            {...(entry === category ? { bold: true, color: ACCENT } : { dimColor: true })}
           >
             {CATEGORY_LABELS[entry]}
           </Text>
@@ -399,7 +400,7 @@ export function SearchScreen({
                 <Text
                   key={`${result.category}:${result.item.id}`}
                   wrap="truncate-end"
-                  {...(index === selectedIndex ? { color: 'green' as const } : {})}
+                  {...(index === selectedIndex ? { color: ACCENT } : {})}
                 >
                   {index === selectedIndex ? '›' : ' '} {formatResult(result)}
                 </Text>

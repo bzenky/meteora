@@ -6,6 +6,7 @@ import type { OffsetToken } from '../services/pagination.js';
 import type { PlaylistService } from '../services/playlist.service.js';
 import { sanitizeOneLineText } from '../utils/text.js';
 import { createListWindow } from './viewport.js';
+import { ACCENT } from './theme.js';
 
 export interface TuiPlaylistPicker extends Pick<PlaylistService, 'listPlaylistsPage'> {
   addItems(playlistId: string, uris: string[], signal?: AbortSignal): Promise<void>;
@@ -221,7 +222,7 @@ export function PlaylistPickerScreen({
                 <Text
                   key={`${playlist.id}:${index}`}
                   wrap="truncate-end"
-                  {...(index === selectedIndex ? { color: 'green' as const } : {})}
+                  {...(index === selectedIndex ? { color: ACCENT } : {})}
                 >
                   {index === selectedIndex ? '›' : ' '} {formatPlaylist(playlist)}
                 </Text>

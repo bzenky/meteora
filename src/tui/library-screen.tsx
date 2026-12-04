@@ -40,6 +40,7 @@ import {
   type LibraryToggleTarget,
 } from './library-toggle.js';
 import { matchesPlaylistTrack } from './playlist-filter.js';
+import { ACCENT } from './theme.js';
 
 export type LibraryCategory =
   | 'playlists'
@@ -908,7 +909,7 @@ export function LibraryScreen({
             <Text
               key={category}
               {...(category === location.category
-                ? { bold: true, color: 'green' as const }
+                ? { bold: true, color: ACCENT }
                 : { dimColor: true })}
             >
               {LABELS[category]}
@@ -954,7 +955,7 @@ export function LibraryScreen({
                   <Text
                     key={`${getRowKey(row)}:${index}`}
                     wrap="truncate-end"
-                    {...(index === selectedIndex ? { color: 'green' as const } : {})}
+                    {...(index === selectedIndex ? { color: ACCENT } : {})}
                   >
                     {index === selectedIndex ? '›' : ' '} {formatRow(row)}
                   </Text>
