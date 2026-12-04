@@ -192,6 +192,53 @@ describe('TuiApp', () => {
     } finally { view.unmount(); }
   });
 
+  it('keeps the Library footer right under a short list', async () => {
+    const props = createTuiProps(createPlayer(), createSearch());
+    props.playlists.listPlaylistsPage.mockResolvedValue({
+      items: ['Morning', 'Evening'].map((name) => ({ id: name, uri: `spotify:playlist:${name}`, name, ownerName: 'Owner', totalTracks: 3 })),
+      nextToken: null,
+    });
+    const view = render(<TuiApp {...props} terminalSize={{ columns: 80, rows: 40 }} refreshIntervalMs={60_000} />);
+    try {
+      await vi.waitFor(() => expect(props.library.isSaved).toHaveBeenCalledOnce());
+      view.stdin.write('l');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Page 1'));
+      const lines = (view.lastFrame() ?? '').split('\n');
+      const first = lines.findIndex((line) => line.includes('Morning'));
+      expect(lines.slice(first, first + 4).map((line) => line.replace(/^│ | *│$/g, ''))).toEqual([
+        '› Morning — Owner · 3 tracks',
+        '  Evening — Owner · 3 tracks',
+        'Page 1 · p unavailable · n unavailable',
+        '',
+      ]);
+      expect(lines[first + 4]).toContain('Enter open/play');
+    } finally { view.unmount(); }
+  });
+
+  it('refits the Library list when the terminal is resized', async () => {
+    const props = createTuiProps(createPlayer(), createSearch());
+    props.playlists.listPlaylistsPage.mockResolvedValue({
+      items: Array.from({ length: 30 }, (_, index) => ({ id: `p${index}`, uri: `spotify:playlist:p${index}`, name: `Playlist ${String(index + 1).padStart(2, '0')}`, ownerName: 'Owner', totalTracks: 10 })),
+      nextToken: null,
+    });
+    const listed = () => (view.lastFrame() ?? '').split('\n').filter((line) => /Playlist \d\d/.test(line)).length;
+    const view = render(<TuiApp {...props} terminalSize={{ columns: 80, rows: 24 }} refreshIntervalMs={60_000} />);
+    try {
+      await vi.waitFor(() => expect(props.library.isSaved).toHaveBeenCalledOnce());
+      view.stdin.write('l');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Page 1'));
+      const short = listed();
+      view.rerender(<TuiApp {...props} terminalSize={{ columns: 120, rows: 24 }} refreshIntervalMs={60_000} />);
+      await vi.waitFor(() => expect(listed()).toBeGreaterThan(short));
+      view.rerender(<TuiApp {...props} terminalSize={{ columns: 80, rows: 34 }} refreshIntervalMs={60_000} />);
+      await vi.waitFor(() => expect(listed()).toBe(short + 10));
+      view.rerender(<TuiApp {...props} terminalSize={{ columns: 80, rows: 24 }} refreshIntervalMs={60_000} />);
+      await vi.waitFor(() => expect(listed()).toBe(short));
+      expect(view.lastFrame()?.split('\n').length).toBeLessThanOrEqual(24);
+      expect(view.lastFrame()).toContain('Esc back');
+    } finally { view.unmount(); }
+  });
+
   it('keeps filtering within a small TUI viewport', async () => {
     const props = createTuiProps(createPlayer(), createSearch());
     props.playlists.listPlaylistsPage.mockResolvedValue({ items: [{ id: 'workout', uri: 'spotify:playlist:workout', name: 'Workout '.repeat(40), ownerName: 'Me', totalTracks: 16 }], nextToken: null });

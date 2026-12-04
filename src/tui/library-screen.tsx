@@ -1,4 +1,4 @@
-import { Box, Text, useInput } from 'ink';
+import { Box, Text, useBoxMetrics, useInput, type DOMElement } from 'ink';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AuthService } from '../services/auth.service.js';
@@ -181,6 +181,8 @@ export function LibraryScreen({
   // Keys can arrive before React re-renders, so category switches read and move this, not `location`.
   const locationRef = useRef(location);
   locationRef.current = location;
+  const regionRef = useRef<DOMElement>(null);
+  const footerRef = useRef<DOMElement>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [topRange, setTopRange] = useState<TopItemsRange>('medium_term');
   const [page, setPage] = useState<CachedPage | null>(null);
@@ -888,12 +890,17 @@ export function LibraryScreen({
 
   const hasPrevious = pageIndex > 0;
   const hasNext = Boolean(page?.nextToken);
-  const filterListRows = Math.max(1, availableRows - 8
-    - (filterError ? 2 : 0) - (error ? 2 : 0) - Number(playing) - Number(Boolean(confirmation)));
-  const visibleRows = createListWindow(displayRows, selectedIndex, filterActive ? filterListRows : availableRows);
+  const region = useBoxMetrics(regionRef);
+  const footer = useBoxMetrics(footerRef);
+  // The list gets what the region has left after the footer and the list's top margin.
+  // Before the first layout pass, guess low so the first frame cannot overflow either.
+  const listRows = region.hasMeasured && footer.hasMeasured
+    ? Math.max(1, region.height - footer.height - 1)
+    : Math.max(1, availableRows - 10);
+  const visibleRows = createListWindow(displayRows, selectedIndex, listRows);
 
   return (
-    <Box flexDirection="column" height="100%" overflow="hidden">
+    <Box flexDirection="column" height={availableRows} flexShrink={1} minHeight={0} overflow="hidden">
       <Text bold wrap={filterActive ? 'truncate-end' : 'wrap'}>{getLocationTitle(location)}</Text>
       {location.kind === 'category' ? (
         <Box marginTop={1} flexWrap="wrap" columnGap={2}>
@@ -928,95 +935,99 @@ export function LibraryScreen({
         <Text dimColor>{rangeLabel(topRange)}</Text>
       ) : null}
 
-      <Box marginTop={1} flexDirection="column">
-        {filterActive && displayRows.length === 0 ? (
-          <Text dimColor>{filterLoading ? 'Searching playlist…' : filterError ? 'Search incomplete.' : 'No matching tracks.'}</Text>
-        ) : null}
-        {loading ? <Text color="yellow">Loading {getLocationLabel(location).toLowerCase()}…</Text> : null}
-        {!filterActive && !loading && !error && page?.rows.length === 0 ? (
-          <Text dimColor>No {getLocationLabel(location).toLowerCase()} found.</Text>
-        ) : null}
-        {!loading && (!error || filterActive) && visibleRows.hiddenAbove > 0 ? (
-          <Text dimColor>↑ {visibleRows.hiddenAbove} more</Text>
-        ) : null}
-        {!loading && (!error || filterActive)
-          ? visibleRows.items.map((row, visibleIndex) => {
-              const index = visibleRows.startIndex + visibleIndex;
-              return (
-                <Text
-                  key={`${getRowKey(row)}:${index}`}
-                  wrap="truncate-end"
-                  {...(index === selectedIndex ? { color: 'green' as const } : {})}
-                >
-                  {index === selectedIndex ? '›' : ' '} {formatRow(row)}
-                </Text>
-              );
-            })
-          : null}
-        {!loading && (!error || filterActive) && visibleRows.hiddenBelow > 0 ? (
-          <Text dimColor>↓ {visibleRows.hiddenBelow} more</Text>
-        ) : null}
-      </Box>
+      <Box ref={regionRef} flexDirection="column" flexGrow={1} flexBasis={0} minHeight={0} overflow="hidden">
+        <Box marginTop={1} flexDirection="column" flexShrink={0}>
+          {filterActive && displayRows.length === 0 ? (
+            <Text dimColor>{filterLoading ? 'Searching playlist…' : filterError ? 'Search incomplete.' : 'No matching tracks.'}</Text>
+          ) : null}
+          {loading ? <Text color="yellow">Loading {getLocationLabel(location).toLowerCase()}…</Text> : null}
+          {!filterActive && !loading && !error && page?.rows.length === 0 ? (
+            <Text dimColor>No {getLocationLabel(location).toLowerCase()} found.</Text>
+          ) : null}
+          {!loading && (!error || filterActive) && visibleRows.hiddenAbove > 0 ? (
+            <Text dimColor>↑ {visibleRows.hiddenAbove} more</Text>
+          ) : null}
+          {!loading && (!error || filterActive)
+            ? visibleRows.items.map((row, visibleIndex) => {
+                const index = visibleRows.startIndex + visibleIndex;
+                return (
+                  <Text
+                    key={`${getRowKey(row)}:${index}`}
+                    wrap="truncate-end"
+                    {...(index === selectedIndex ? { color: 'green' as const } : {})}
+                  >
+                    {index === selectedIndex ? '›' : ' '} {formatRow(row)}
+                  </Text>
+                );
+              })
+            : null}
+          {!loading && (!error || filterActive) && visibleRows.hiddenBelow > 0 ? (
+            <Text dimColor>↓ {visibleRows.hiddenBelow} more</Text>
+          ) : null}
+        </Box>
 
-      {error ? (
-        <Box flexDirection="column">
-          <Text color="red">{error}</Text>
-          <Text dimColor>{filterActive ? 'Enter retry playback · Esc clear filter' : 'Press r or Enter to retry.'}</Text>
+        <Box ref={footerRef} flexDirection="column" flexShrink={0}>
+          {error ? (
+            <Box flexDirection="column">
+              <Text color="red">{error}</Text>
+              <Text dimColor>{filterActive ? 'Enter retry playback · Esc clear filter' : 'Press r or Enter to retry.'}</Text>
+            </Box>
+          ) : null}
+          {playing ? <Text color="yellow">Starting playback…</Text> : null}
+          {saving ? <Text color="yellow">Updating playlist…</Text> : null}
+          {togglingSaved ? <Text color="yellow">Updating your library…</Text> : null}
+          {warning ? <Text color="yellow">{warning}</Text> : null}
+          {confirmation ? <Text color="green">{confirmation}</Text> : null}
+          {editMode === 'menu' ? (
+            <Box flexDirection="column">
+              <Text bold>Edit playlist</Text>
+              <Text dimColor>[n] Name · [d] Description · [v] Visibility · [m] Move selected track · [r] Remove selected track · [Esc] Cancel</Text>
+            </Box>
+          ) : null}
+          {editMode === 'name' ? (
+            <Box flexDirection="column">
+              <Text>New playlist name: {blankControlCharacters(draft)}</Text>
+              <Text dimColor>Enter save · Esc cancel</Text>
+            </Box>
+          ) : null}
+          {editMode === 'description' ? (
+            <Box flexDirection="column">
+              <Text>New playlist description: {blankControlCharacters(draft)}</Text>
+              <Text dimColor>Enter save · Esc cancel</Text>
+            </Box>
+          ) : null}
+          {editMode === 'visibility' && location.kind === 'playlist' ? (
+            <Box flexDirection="column">
+              <Text>Make this playlist {location.playlist.isPublic ? 'private' : 'public'}? [y/N]</Text>
+            </Box>
+          ) : null}
+          {editMode === 'remove-confirm' && location.kind === 'playlist' && page?.rows[selectedIndex]?.kind === 'track' ? (
+            <Box flexDirection="column">
+              <Text>Remove {formatTrack(page.rows[selectedIndex].track)} from {sanitizeOneLineText(location.playlist.name)}? Every copy of this track is removed. [y/N]</Text>
+            </Box>
+          ) : null}
+          {editMode === 'move-target' ? (
+            <Box flexDirection="column">
+              <Text>Move selected track to position: {blankControlCharacters(draft)}</Text>
+              <Text dimColor>Enter move · Esc cancel</Text>
+            </Box>
+          ) : null}
+          {!filterActive && !loading && !error ? (
+            <Text dimColor>
+              Page {pageIndex + 1} · {hasPrevious ? 'p previous' : 'p unavailable'} ·{' '}
+              {hasNext ? 'n next' : 'n unavailable'}
+            </Text>
+          ) : null}
+          <Box marginTop={1}>
+            <Text dimColor>
+              {filterActive
+                ? 'Type to filter · ↑/↓ select · Enter play · Esc clear · Ctrl+R retry'
+                : editMode
+                ? 'Type to edit · Enter save · Esc cancel'
+              : <>Enter {location.kind === 'category' && OPENING_CATEGORIES.has(location.category) ? 'open/play' : 'play'} · ↑/↓ select · n/p page · h like/save/follow{location.kind === 'category' ? ` · Tab/←/→ category${location.category.startsWith('top-') ? ' · t time range' : ''}` : location.kind === 'playlist' ? ' · / filter · e edit, then m move or r remove track' : ''} · Esc back</>}
+            </Text>
+          </Box>
         </Box>
-      ) : null}
-      {playing ? <Text color="yellow">Starting playback…</Text> : null}
-      {saving ? <Text color="yellow">Updating playlist…</Text> : null}
-      {togglingSaved ? <Text color="yellow">Updating your library…</Text> : null}
-      {warning ? <Text color="yellow">{warning}</Text> : null}
-      {confirmation ? <Text color="green">{confirmation}</Text> : null}
-      {editMode === 'menu' ? (
-        <Box flexDirection="column">
-          <Text bold>Edit playlist</Text>
-          <Text dimColor>[n] Name · [d] Description · [v] Visibility · [m] Move selected track · [r] Remove selected track · [Esc] Cancel</Text>
-        </Box>
-      ) : null}
-      {editMode === 'name' ? (
-        <Box flexDirection="column">
-          <Text>New playlist name: {blankControlCharacters(draft)}</Text>
-          <Text dimColor>Enter save · Esc cancel</Text>
-        </Box>
-      ) : null}
-      {editMode === 'description' ? (
-        <Box flexDirection="column">
-          <Text>New playlist description: {blankControlCharacters(draft)}</Text>
-          <Text dimColor>Enter save · Esc cancel</Text>
-        </Box>
-      ) : null}
-      {editMode === 'visibility' && location.kind === 'playlist' ? (
-        <Box flexDirection="column">
-          <Text>Make this playlist {location.playlist.isPublic ? 'private' : 'public'}? [y/N]</Text>
-        </Box>
-      ) : null}
-      {editMode === 'remove-confirm' && location.kind === 'playlist' && page?.rows[selectedIndex]?.kind === 'track' ? (
-        <Box flexDirection="column">
-          <Text>Remove {formatTrack(page.rows[selectedIndex].track)} from {sanitizeOneLineText(location.playlist.name)}? Every copy of this track is removed. [y/N]</Text>
-        </Box>
-      ) : null}
-      {editMode === 'move-target' ? (
-        <Box flexDirection="column">
-          <Text>Move selected track to position: {blankControlCharacters(draft)}</Text>
-          <Text dimColor>Enter move · Esc cancel</Text>
-        </Box>
-      ) : null}
-      {!filterActive && !loading && !error ? (
-        <Text dimColor>
-          Page {pageIndex + 1} · {hasPrevious ? 'p previous' : 'p unavailable'} ·{' '}
-          {hasNext ? 'n next' : 'n unavailable'}
-        </Text>
-      ) : null}
-      <Box marginTop={1}>
-        <Text dimColor>
-          {filterActive
-            ? 'Type to filter · ↑/↓ select · Enter play · Esc clear · Ctrl+R retry'
-            : editMode
-            ? 'Type to edit · Enter save · Esc cancel'
-          : <>Enter {location.kind === 'category' && OPENING_CATEGORIES.has(location.category) ? 'open/play' : 'play'} · ↑/↓ select · n/p page · h like/save/follow{location.kind === 'category' ? ` · Tab/←/→ category${location.category.startsWith('top-') ? ' · t time range' : ''}` : location.kind === 'playlist' ? ' · / filter · e edit, then m move or r remove track' : ''} · Esc back</>}
-        </Text>
       </Box>
     </Box>
   );
