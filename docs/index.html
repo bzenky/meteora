@@ -23,8 +23,11 @@
   <meta name="twitter:image:alt" content="spoti: Your music. In your terminal. Green and white text beside a terminal showing commands, playback controls, and an audio waveform on a dark background.">
   <link rel="canonical" href="https://spoti.bzenky.dev/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="vendor/asciinema-player/asciinema-player.css">
   <link rel="stylesheet" href="styles.css">
   <script src="copy.js" defer></script>
+  <script src="vendor/asciinema-player/asciinema-player.min.js" defer></script>
+  <script src="demo.js" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-193RRVVNYV"></script>
   <script>
@@ -79,6 +82,21 @@
             height="554"
           >
           <figcaption id="player-caption">The interactive Player, with album artwork in supported terminals.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="demo-section" id="demo" aria-labelledby="demo-title">
+      <div class="shell">
+        <div class="section-heading">
+          <p class="eyebrow">See it in action</p>
+          <h2 id="demo-title">From one command to the full TUI</h2>
+          <p>A real session: check what is playing, open the interactive mode, follow synced lyrics, browse a playlist, and search.</p>
+        </div>
+        <figure class="demo-terminal" aria-labelledby="demo-caption">
+          <div id="demo-player"></div>
+          <img class="demo-fallback" src="images/spoti-interactive.png" alt="spoti Player with playback progress and keyboard controls" width="1022" height="554" loading="lazy">
+          <figcaption id="demo-caption">Recorded in a 100 × 28 terminal. Pause the recording to select and copy text.</figcaption>
         </figure>
       </div>
     </section>

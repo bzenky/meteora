@@ -234,3 +234,30 @@ footer nav a { color: #b5c0b9; font-size: .78rem; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; }
 }
+
+.demo-section { padding: clamp(4rem, 7vw, 6rem) 0 0; }
+.demo-section .section-heading { margin-bottom: 2.5rem; }
+.demo-terminal { max-width: 62rem; margin: 0 auto; border: 1px solid #344139; border-radius: .65rem; background: #080b09; box-shadow: 0 35px 80px rgba(0, 0, 0, .45); overflow: hidden; }
+.demo-terminal .ap-wrapper { background: #080b09; }
+.demo-fallback { display: block; width: 100%; height: auto; }
+.demo-terminal.has-player .demo-fallback { display: none; }
+.asciinema-player-theme-spoti {
+  --term-color-foreground: #f4f7f5;
+  --term-color-background: #080b09;
+  --term-color-0: #18221b;
+  --term-color-1: #ff6b6b;
+  --term-color-2: #54e585;
+  --term-color-3: #e6bc67;
+  --term-color-4: #6aa7ff;
+  --term-color-5: #c792ea;
+  --term-color-6: #5fd7d7;
+  --term-color-7: #d5ddd8;
+  --term-color-8: #5b6b61;
+  --term-color-9: #ff8787;
+  --term-color-10: #74f39a;
+  --term-color-11: #f0d08a;
+  --term-color-12: #8cbcff;
+  --term-color-13: #dcb0f2;
+  --term-color-14: #87eaea;
+  --term-color-15: #f4f7f5;
+}

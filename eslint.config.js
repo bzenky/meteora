@@ -5,12 +5,12 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    ignores: ['dist/**', 'node_modules/**', '.claude/**'],
+    ignores: ['dist/**', 'node_modules/**', '.claude/**', 'docs/vendor/**'],
   },
   {
     files: ['docs/**/*.js'],
     languageOptions: {
-      globals: { document: 'readonly', navigator: 'readonly', setTimeout: 'readonly' },
+      globals: { document: 'readonly', navigator: 'readonly', setTimeout: 'readonly', window: 'readonly', IntersectionObserver: 'readonly' },
     },
   },
   {
