@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- Album artwork on the interactive Player no longer flickers every second, or loses a strip, in terminals that show images, such as Windows Terminal. The progress bar and liked status now sit under the artwork instead of beside it.
+- Album artwork on the interactive Player no longer flickers every second, or loses a strip, in terminals that show images, such as Windows Terminal. The Player shows the title, artist, album, volume, shuffle, repeat, and device beside the artwork, and a wider progress bar with the liked status under it.
 - In the interactive Library, rows no longer draw over each other when the terminal is short or narrow, such as 80×24. Before, some playlists and tracks were hidden, others showed text from their neighbours, and the key hints disappeared.
 
 ## [1.18.0] - 2026-12-02

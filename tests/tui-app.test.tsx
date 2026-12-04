@@ -541,7 +541,9 @@ describe('TuiApp', () => {
           undefined,
         );
         expect(view.lastFrame()).not.toContain('Album artwork');
-        expect(view.lastFrame()).toContain('Linkin Park · Meteora');
+        const lines = (view.lastFrame() ?? '').split('\n');
+        const artist = lines.findIndex((line) => line.includes('Linkin Park'));
+        expect(lines[artist + 1]).toContain('Meteora');
       } finally {
         view.unmount();
       }

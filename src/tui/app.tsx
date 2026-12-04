@@ -777,12 +777,22 @@ function PlaybackView({
   imageProtocol?: ImageProtocolName;
 }) {
   const status = playback.isPlaying ? '▶' : '⏸';
-  const { name, details, durationMs } = describeNowPlaying(playback);
+  const { name, byline, details, durationMs } = describeNowPlaying(playback);
   const { imageUrl } = nowPlayingItem(playback);
-  const heading = <PlaybackHeading status={status} isPlaying={playback.isPlaying} name={name} details={details} />;
-  return (
-    <Box flexDirection="column">
-      {imageProtocol && imageUrl && !compact ? (
+  const volume = `Volume: ${playback.volumePercent === undefined ? 'Unavailable' : `${playback.volumePercent}%`}`;
+  const shuffle = `Shuffle: ${playback.shuffleState === undefined ? 'Unknown' : playback.shuffleState ? 'On' : 'Off'}`;
+  const repeat = `Repeat: ${formatRepeatMode(playback.repeatMode)}`;
+  const device = playback.deviceName ? sanitizeOneLineText(playback.deviceName) : null;
+  const like = likeStatus ? (
+    <Text wrap="truncate-end" {...(likeStatus.startsWith('♥') ? { color: 'green' as const } : { dimColor: true })}>
+      {likeStatus}
+    </Text>
+  ) : null;
+
+  if (imageProtocol && imageUrl && !compact) {
+    const album = playback.kind === 'track' ? sanitizeOneLineText(playback.track.album) : null;
+    return (
+      <Box flexDirection="column">
         <Box flexDirection="row" columnGap={2}>
           <Artwork
             // Resizing can clear terminal graphics without invalidating the loaded image.
@@ -790,60 +800,57 @@ function PlaybackView({
             src={imageUrl}
             height={artworkHeight}
             protocol={imageProtocol}
-            redrawKey={`${status}\u0000${name}\u0000${details}`}
+            redrawKey={[status, name, byline, album, volume, shuffle, repeat, device].join('\u0000')}
           />
-          {heading}
+          <Box flexDirection="column" flexShrink={1}>
+            <PlaybackTitle status={status} isPlaying={playback.isPlaying} name={name} />
+            <Text wrap="truncate-end">{byline}</Text>
+            {album ? <Text dimColor wrap="truncate-end">{album}</Text> : null}
+            <Box marginTop={1}>
+              <Text wrap="truncate-end">{volume} · {shuffle} · {repeat}</Text>
+            </Box>
+            {device ? <Text dimColor wrap="truncate-end">{device}</Text> : null}
+          </Box>
         </Box>
-      ) : heading}
+        <Box flexDirection="column" marginTop={1}>
+          <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth, 60)}</Text>
+          {like}
+        </Box>
+      </Box>
+    );
+  }
+
+  return (
+    <Box flexDirection="column">
+      <PlaybackTitle status={status} isPlaying={playback.isPlaying} name={name} />
+      <Text dimColor wrap="truncate-end">{details}</Text>
       <Box flexDirection="column" marginTop={compact ? 0 : 1}>
         <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth)}</Text>
-        {likeStatus ? (
-          <Text wrap="truncate-end" {...(likeStatus.startsWith('♥') ? { color: 'green' as const } : { dimColor: true })}>
-            {likeStatus}
-          </Text>
-        ) : null}
+        {like}
       </Box>
       {!compact ? (
         <Box marginTop={1} flexWrap="wrap" columnGap={2}>
-          <Text>
-            Volume: {playback.volumePercent === undefined ? 'Unavailable' : `${playback.volumePercent}%`}
-          </Text>
-          <Text>
-            Shuffle: {playback.shuffleState === undefined ? 'Unknown' : playback.shuffleState ? 'On' : 'Off'}
-          </Text>
-          <Text>Repeat: {formatRepeatMode(playback.repeatMode)}</Text>
+          <Text>{volume}</Text>
+          <Text>{shuffle}</Text>
+          <Text>{repeat}</Text>
         </Box>
       ) : null}
-      {!compact && playback.deviceName ? (
-        <Text dimColor wrap="truncate-end">Device: {sanitizeOneLineText(playback.deviceName)}</Text>
-      ) : null}
+      {!compact && device ? <Text dimColor wrap="truncate-end">Device: {device}</Text> : null}
     </Box>
   );
 }
 
-function PlaybackHeading({
-  status,
-  isPlaying,
-  name,
-  details,
-}: {
+function PlaybackTitle({ status, isPlaying, name }: {
   status: string;
   isPlaying: boolean;
   /** Already sanitized. */
   name: string;
-  /** Already sanitized. */
-  details: string;
 }) {
   return (
-    <Box flexDirection="column" flexShrink={1}>
-      <Text wrap="truncate-end">
-        <Text color={isPlaying ? 'green' : 'yellow'}>{status}</Text>{' '}
-        <Text bold>{name}</Text>
-      </Text>
-      <Text dimColor wrap="truncate-end">
-        {details}
-      </Text>
-    </Box>
+    <Text wrap="truncate-end">
+      <Text color={isPlaying ? 'green' : 'yellow'}>{status}</Text>{' '}
+      <Text bold>{name}</Text>
+    </Text>
   );
 }
 
@@ -907,10 +914,10 @@ function getDisplayedProgress(
   return Math.min(nowPlayingItem(playback).durationMs, playback.progressMs + elapsed);
 }
 
-function formatPlaybackProgress(progressMs: number, durationMs: number, contentWidth: number): string {
+function formatPlaybackProgress(progressMs: number, durationMs: number, contentWidth: number, maxBarWidth = 24): string {
   const progress = formatDuration(progressMs);
   const duration = formatDuration(durationMs);
-  const barWidth = Math.min(24, Math.max(0, contentWidth - progress.length - duration.length - 2));
+  const barWidth = Math.min(maxBarWidth, Math.max(0, contentWidth - progress.length - duration.length - 2));
   if (barWidth < 6) return `${progress} / ${duration}`;
 
   const ratio = durationMs > 0 ? Math.min(1, Math.max(0, progressMs / durationMs)) : 0;
