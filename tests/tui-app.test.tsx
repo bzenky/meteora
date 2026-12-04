@@ -154,6 +154,44 @@ function createTuiProps(player: TuiPlayer, search: TuiSearch) {
 }
 
 describe('TuiApp', () => {
+  it.each([
+    { columns: 80, rows: 24 },
+    { columns: 100, rows: 28 },
+  ])('keeps every Library row on its own line at $columns x $rows', async (size) => {
+    const props = createTuiProps(createPlayer(), createSearch());
+    const name = (index: number) => `Playlist ${String(index + 1).padStart(2, '0')}`;
+    props.playlists.listPlaylistsPage.mockResolvedValue({
+      items: Array.from({ length: 20 }, (_, index) => ({ id: `p${index}`, uri: `spotify:playlist:p${index}`, name: name(index), ownerName: 'Owner', totalTracks: 10 })),
+      nextToken: 'next',
+    });
+    props.playlists.getPlaylistItemsPage.mockResolvedValue({
+      items: Array.from({ length: 21 }, (_, index) => ({ ...playback.track, id: `t${index}`, uri: `spotify:track:t${index}`, name: `Song ${String(index + 1).padStart(2, '0')}`, artists: ['Band'] })),
+      nextToken: null,
+    });
+    const expectRowsIntact = (frame: string, row: RegExp, footer: string) => {
+      const lines = frame.split('\n');
+      expect(lines.length).toBeLessThanOrEqual(size.rows);
+      const listed = lines.filter((line) => row.test(line));
+      expect(listed.length).toBeGreaterThan(3);
+      for (const line of listed) expect(line).toMatch(new RegExp(`^│ [› ] ${row.source} — \\S+ · \\d+ tracks? *│$|^│ [› ] ${row.source} — Band *│$`));
+      const numbers = listed.map((line) => Number(/(\d\d)/.exec(line)?.[1]));
+      expect(numbers).toEqual(numbers.map((_, index) => numbers[0]! + index));
+      expect(frame).toContain(footer);
+      expect(frame).toContain('[Ctrl+X] Exit');
+    };
+    const view = render(<TuiApp {...props} terminalSize={size} refreshIntervalMs={60_000} />);
+    try {
+      await vi.waitFor(() => expect(props.library.isSaved).toHaveBeenCalledOnce());
+      view.stdin.write('l');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Page 1'));
+      expectRowsIntact(view.lastFrame() ?? '', /Playlist \d\d/, 'n next');
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Playlist tracks'));
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Page 1'));
+      expectRowsIntact(view.lastFrame() ?? '', /Song \d\d/, 'n unavailable');
+    } finally { view.unmount(); }
+  });
+
   it('keeps filtering within a small TUI viewport', async () => {
     const props = createTuiProps(createPlayer(), createSearch());
     props.playlists.listPlaylistsPage.mockResolvedValue({ items: [{ id: 'workout', uri: 'spotify:playlist:workout', name: 'Workout '.repeat(40), ownerName: 'Me', totalTracks: 16 }], nextToken: null });
