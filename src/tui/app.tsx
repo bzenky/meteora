@@ -793,7 +793,7 @@ function PlaybackView({
     const album = playback.kind === 'track' ? sanitizeOneLineText(playback.track.album) : null;
     return (
       <Box flexDirection="column">
-        <Box flexDirection="row" columnGap={2}>
+        <Box flexDirection="row" columnGap={4}>
           <Artwork
             // Resizing can clear terminal graphics without invalidating the loaded image.
             key={artworkViewport}
@@ -802,9 +802,11 @@ function PlaybackView({
             protocol={imageProtocol}
             redrawKey={[status, name, byline, album, volume, shuffle, repeat, device].join('\u0000')}
           />
-          <Box flexDirection="column" flexShrink={1}>
+          <Box flexDirection="column" flexShrink={1} justifyContent="center">
             <PlaybackTitle status={status} isPlaying={playback.isPlaying} name={name} />
-            <Text wrap="truncate-end">{byline}</Text>
+            <Box marginTop={1}>
+              <Text wrap="truncate-end">{byline}</Text>
+            </Box>
             {album ? <Text dimColor wrap="truncate-end">{album}</Text> : null}
             <Box marginTop={1}>
               <Text wrap="truncate-end">{volume} · {shuffle} · {repeat}</Text>
@@ -812,7 +814,7 @@ function PlaybackView({
             {device ? <Text dimColor wrap="truncate-end">{device}</Text> : null}
           </Box>
         </Box>
-        <Box flexDirection="column" marginTop={1}>
+        <Box flexDirection="column" marginTop={2}>
           <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth, 60)}</Text>
           {like}
         </Box>
