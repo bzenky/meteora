@@ -576,6 +576,31 @@ describe('TuiApp', () => {
     }
   });
 
+  it('shows the progress time below the artwork and redraws the artwork when playback pauses', async () => {
+    const player = createPlayer();
+    const view = render(
+      <TerminalInfoContext.Provider value={{ ...defaultTerminalInfo, supportsKittyGraphics: true }}>
+        <TuiApp {...createTuiProps(player, createSearch())} refreshIntervalMs={60_000} />
+      </TerminalInfoContext.Provider>,
+    );
+    try {
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('1:14'));
+      const lines = (view.lastFrame() ?? '').split('\n');
+      const title = lines.findIndex((line) => line.includes('Breaking the Habit'));
+      const progress = lines.findIndex((line) => line.includes('1:14'));
+      // The mocked image is one line of alt text, so the artwork occupies the title's row only.
+      expect(progress).toBeGreaterThan(title + 1);
+      expect(lines[progress]).toMatch(/^│ 1:14/);
+      vi.mocked(Image).mockClear();
+      vi.mocked(player.getCurrentPlayback).mockResolvedValue({ ...playback, isPlaying: false });
+      view.stdin.write(' ');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('⏸'));
+      expect(Image).toHaveBeenCalled();
+    } finally {
+      view.unmount();
+    }
+  });
+
   it('keeps the artwork from re-rendering while the progress time advances', async () => {
     const view = render(
       <TerminalInfoContext.Provider value={{ ...defaultTerminalInfo, supportsSixelGraphics: true }}>

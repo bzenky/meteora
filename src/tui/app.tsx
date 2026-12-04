@@ -732,10 +732,16 @@ function getArtworkHeight({ cellWidth, cellHeight }: ReturnType<typeof useTermin
 }
 
 /**
- * Memoized so the once-a-second progress update does not re-render the image: ink-picture blanks
- * the artwork before each of its re-renders and then sends the whole image again, which flickers.
+ * Windows Terminal erases graphics under any line Ink rewrites, and ink-picture re-places the image
+ * only when it re-renders. So the Player keeps per-second text off the artwork's rows, and the
+ * artwork re-renders only when the text beside it changes (redrawKey) or the image itself does.
  */
-const Artwork = memo(function Artwork({ src, height, protocol }: { src: string; height: number; protocol: ImageProtocolName }) {
+const Artwork = memo(function Artwork({ src, height, protocol }: {
+  src: string;
+  height: number;
+  protocol: ImageProtocolName;
+  redrawKey: string;
+}) {
   return (
     <Box flexDirection="column" aria-label="Album artwork">
       <Image
@@ -773,6 +779,7 @@ function PlaybackView({
   const status = playback.isPlaying ? '▶' : '⏸';
   const { name, details, durationMs } = describeNowPlaying(playback);
   const { imageUrl } = nowPlayingItem(playback);
+  const heading = <PlaybackHeading status={status} isPlaying={playback.isPlaying} name={name} details={details} />;
   return (
     <Box flexDirection="column">
       {imageProtocol && imageUrl && !compact ? (
@@ -783,34 +790,19 @@ function PlaybackView({
             src={imageUrl}
             height={artworkHeight}
             protocol={imageProtocol}
+            redrawKey={`${status}\u0000${name}\u0000${details}`}
           />
-          <Box flexDirection="column" flexGrow={1}>
-            <PlaybackDetails
-              status={status}
-              compact={compact}
-              likeStatus={likeStatus}
-              isPlaying={playback.isPlaying}
-              name={name}
-              details={details}
-              progressMs={progressMs}
-              durationMs={durationMs}
-              contentWidth={Math.max(20, contentWidth - 20)}
-            />
-          </Box>
+          {heading}
         </Box>
-      ) : (
-        <PlaybackDetails
-          status={status}
-          compact={compact}
-          likeStatus={likeStatus}
-          isPlaying={playback.isPlaying}
-          name={name}
-          details={details}
-          progressMs={progressMs}
-          durationMs={durationMs}
-          contentWidth={contentWidth}
-        />
-      )}
+      ) : heading}
+      <Box flexDirection="column" marginTop={compact ? 0 : 1}>
+        <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth)}</Text>
+        {likeStatus ? (
+          <Text wrap="truncate-end" {...(likeStatus.startsWith('♥') ? { color: 'green' as const } : { dimColor: true })}>
+            {likeStatus}
+          </Text>
+        ) : null}
+      </Box>
       {!compact ? (
         <Box marginTop={1} flexWrap="wrap" columnGap={2}>
           <Text>
@@ -829,31 +821,21 @@ function PlaybackView({
   );
 }
 
-function PlaybackDetails({
+function PlaybackHeading({
   status,
-  compact,
-  likeStatus,
   isPlaying,
   name,
   details,
-  progressMs,
-  durationMs,
-  contentWidth,
 }: {
   status: string;
-  compact: boolean;
-  likeStatus: string | null;
   isPlaying: boolean;
   /** Already sanitized. */
   name: string;
   /** Already sanitized. */
   details: string;
-  progressMs: number;
-  durationMs: number;
-  contentWidth: number;
 }) {
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" flexShrink={1}>
       <Text wrap="truncate-end">
         <Text color={isPlaying ? 'green' : 'yellow'}>{status}</Text>{' '}
         <Text bold>{name}</Text>
@@ -861,14 +843,6 @@ function PlaybackDetails({
       <Text dimColor wrap="truncate-end">
         {details}
       </Text>
-      <Box flexDirection="column" marginTop={compact ? 0 : 1}>
-        <Text>{formatPlaybackProgress(progressMs, durationMs, contentWidth)}</Text>
-        {likeStatus ? (
-          <Text wrap="truncate-end" {...(likeStatus.startsWith('♥') ? { color: 'green' as const } : { dimColor: true })}>
-            {likeStatus}
-          </Text>
-        ) : null}
-      </Box>
     </Box>
   );
 }
