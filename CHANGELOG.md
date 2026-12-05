@@ -6,13 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-05
+
 ### Added
 
 - Press `0` on the interactive Player or Lyrics screen to restart the current track, as `spoti restart` does.
 
+### Changed
+
+- In terminals that show album artwork, the interactive Player shows the title, artist, album, volume, shuffle, repeat, and device beside the artwork, with a wider progress bar and the liked status under it. The spacing tightens in short windows instead of letting lines overlap, and without room for the artwork the Player keeps its text layout.
+- The interactive TUI uses an orange-red accent instead of the terminal's green: for the title, the active screen and category, selected rows, headings, the current lyric line, the play state, the liked status, and active shuffle or repeat. The elapsed part of the progress bar uses the accent, and the rest of the bar, the total time, and the volume, shuffle, and repeat labels are dimmed. Success messages keep the terminal's green.
+
 ### Fixed
 
-- Album artwork on the interactive Player no longer flickers every second, or loses a strip, in terminals that show images, such as Windows Terminal. The Player shows the title, artist, album, volume, shuffle, repeat, and device beside the artwork, and a wider progress bar with the liked status under it.
+- Album artwork on the interactive Player no longer flickers every second, or loses a strip, in terminals that show images, such as Windows Terminal.
 - In the interactive Library, rows no longer draw over each other when the terminal is short or narrow, such as 80×24. Before, some playlists and tracks were hidden, others showed text from their neighbours, and the key hints disappeared.
 
 ## [1.18.0] - 2026-12-02

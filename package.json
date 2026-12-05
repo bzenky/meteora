@@ -1,6 +1,6 @@
 {
   "name": "@bzenky/spoti",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "description": "A local-first command-line client for controlling Spotify",
   "type": "module",
   "bin": {
