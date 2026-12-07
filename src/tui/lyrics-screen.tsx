@@ -61,6 +61,8 @@ export function LyricsScreen({
   const [following, setFollowing] = useState(true);
   const request = useRef<AbortController | null>(null);
   const requestVersion = useRef(0);
+  /** The track whose lyrics already loaded or failed, so a finished track change does not fetch them again. */
+  const settledUri = useRef<string | null>(null);
 
   const cancelRequest = useCallback(() => {
     requestVersion.current += 1;
@@ -82,19 +84,23 @@ export function LyricsScreen({
     try {
       const loaded = await lyrics.getLyrics(track, controller.signal);
       if (controller.signal.aborted || version !== requestVersion.current) return;
+      settledUri.current = track.uri;
       setState({ status: 'loaded', uri: track.uri, lyrics: loaded });
     } catch (caught) {
       if (controller.signal.aborted || version !== requestVersion.current) return;
+      settledUri.current = track.uri;
       setState({ status: 'error', uri: track.uri, message: formatLyricsError(caught) });
     } finally {
       if (version === requestVersion.current) request.current = null;
     }
   }, [cancelRequest, lyrics, track]);
 
+  // While the track changes, `track` is the song being left, so fetch nothing until the next one arrives.
   useEffect(() => {
-    if (track) void loadLyrics();
+    if (!track || trackChanging || settledUri.current === track.uri) return;
+    void loadLyrics();
     return cancelRequest;
-  }, [cancelRequest, loadLyrics, track]);
+  }, [cancelRequest, loadLyrics, track, trackChanging]);
 
   // Lyrics are drawn only for the track they were loaded for, so a new track never shows the old ones.
   const state: LyricsState = !track ? { status: 'idle' }

@@ -1,6 +1,6 @@
 import { Box, Text, useApp, useBoxMetrics, useInput, useWindowSize, type DOMElement } from 'ink';
 import Image, { useTerminalInfo, type ImageProtocolName } from 'ink-picture';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { EPISODE_LYRICS_MESSAGE } from '../services/lyrics.service.js';
 import {
@@ -22,6 +22,7 @@ import type { DeviceRequest } from './device-request.js';
 import { DevicesScreen, type TuiDevice } from './devices-screen.js';
 import {
   LibraryScreen,
+  type LibraryPlayer,
   type LibrarySessionCache,
   type TuiLibraryAuth,
   type TuiLikedLibrary,
@@ -534,6 +535,27 @@ export function TuiApp({
     return () => clearTimeout(timeout);
   }, [trackChange]);
 
+  const playingUri = playingItem?.uri;
+  const playingUriRef = useRef(playingUri);
+  useEffect(() => {
+    playingUriRef.current = playingUri;
+  }, [playingUri]);
+
+  // Search and Library start playback without the player screen seeing it, so Lyrics waits for the new song.
+  const startingPlayer = useMemo<LibraryPlayer>(() => {
+    const started = <T,>(result: T): T => {
+      const fromUri = playingUriRef.current;
+      if (fromUri) setTrackChange({ fromUri, startedAt: Date.now() });
+      return result;
+    };
+    return {
+      playTrack: async (...args) => started(await player.playTrack(...args)),
+      playContext: async (...args) => started(await player.playContext(...args)),
+      playEpisode: async (...args) => started(await player.playEpisode(...args)),
+      confirmEpisodeStarted: (...args) => player.confirmEpisodeStarted(...args),
+    };
+  }, [player]);
+
   // Ask for the new song every few seconds instead of waiting for the regular poll.
   useEffect(() => {
     if (!waitingForTrack || !playbackPollingActive) return;
@@ -649,7 +671,7 @@ export function TuiApp({
             library={library}
             recent={recent}
             catalog={catalog}
-            player={player}
+            player={startingPlayer}
             onDeviceNeeded={requestDevice}
             sessionCache={libraryCache.current}
             availableRows={Math.max(1, rows - 8)}
@@ -659,7 +681,7 @@ export function TuiApp({
         ) : activeScreen === 'search' ? (
           <SearchScreen
             search={search}
-            player={player}
+            player={startingPlayer}
             library={library}
             auth={auth}
             onDeviceNeeded={requestDevice}
@@ -708,7 +730,7 @@ export function TuiApp({
             library={library}
             recent={recent}
             catalog={catalog}
-            player={player}
+            player={startingPlayer}
             onDeviceNeeded={requestDevice}
             sessionCache={libraryCache.current}
             availableRows={Math.max(1, rows - 8)}

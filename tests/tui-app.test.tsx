@@ -1250,6 +1250,49 @@ describe('TuiApp', () => {
     view.unmount();
   });
 
+  it('waits for the new song on Lyrics after playing a track from Search', async () => {
+    const search = createSearch();
+    const numb = { ...playback.track, id: 'numb', uri: 'spotify:track:numb', name: 'Numb' };
+    vi.mocked(search.searchTracks).mockResolvedValue([numb]);
+    const player = createPlayer();
+    let readsAfterPlay = -1;
+    vi.mocked(player.playTrack).mockImplementation(async () => { readsAfterPlay = 0; });
+    // Spotify answers the first read after a play request with the song it is leaving.
+    vi.mocked(player.getCurrentPlayback).mockImplementation(async () => {
+      if (readsAfterPlay < 0) return playback;
+      readsAfterPlay += 1;
+      return readsAfterPlay === 1 ? playback : { ...playback, progressMs: 0, track: numb };
+    });
+    const props = createTuiProps(player, search);
+    vi.mocked(props.lyrics.getLyrics).mockImplementation(async (track) => ({
+      id: 1, trackName: track.name, artistName: 'Linkin Park', albumName: 'Meteora',
+      durationSeconds: 196, instrumental: false, syncedLyrics: null,
+      plainLyrics: track.id === playback.track.id ? 'First track lyrics' : 'Numb lyrics',
+    }));
+    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
+    try {
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
+      view.stdin.write('/');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Spotify search'));
+      view.stdin.write('numb');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Search: numb'));
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('› Numb — Linkin Park'));
+      view.stdin.write('\r');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ Playing'));
+      view.stdin.write('\u001B');
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Shuffle: On'));
+      const lyricsFrom = view.frames.length;
+      view.stdin.write('y');
+
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Numb lyrics'), { timeout: 5_000 });
+      expect(view.frames.slice(lyricsFrom).filter((frame) => frame.includes('First track lyrics'))).toEqual([]);
+      expect(props.lyrics.getLyrics).toHaveBeenCalledExactlyOnceWith(numb, expect.any(AbortSignal));
+    } finally {
+      view.unmount();
+    }
+  });
+
   it('shows the lyrics again when p restarts the same song', async () => {
     const player = createPlayer();
     vi.mocked(player.getCurrentPlayback)
@@ -1271,6 +1314,7 @@ describe('TuiApp', () => {
     await vi.waitFor(() => expect(view.lastFrame()).toContain('0:00 /'));
     await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
     expect(view.lastFrame()).not.toContain('Loading the next song…');
+    expect(props.lyrics.getLyrics).toHaveBeenCalledOnce();
     view.unmount();
   });
 
