@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createProgram, runCli } from '../src/app.js';
+import { createProgram, LEGACY_COMMANDS, runCli } from '../src/app.js';
 import type { AuthService } from '../src/services/auth.service.js';
 import type { CatalogService } from '../src/services/catalog.service.js';
 import type { DeviceService } from '../src/services/device.service.js';
@@ -635,7 +635,7 @@ describe('CLI application', () => {
     expect(deps.messages).toContain('♥ Saved episode 727. Age of Extinction — The Rest Is History');
     expect(deps.messages).toContain('♡ Removed episode 727. Age of Extinction — The Rest Is History');
     await expect(run(['lyrics'], deps)).rejects.toThrow('Podcasts and audiobooks have no lyrics.');
-    await expect(run(['add', '1'], deps)).rejects.toThrow('spoti adds only songs to playlists');
+    await expect(run(['playlist', 'add', '1'], deps)).rejects.toThrow('spoti adds only songs to playlists');
     expect(deps.lyrics.getLyrics).not.toHaveBeenCalled();
   });
 
@@ -804,7 +804,7 @@ describe('CLI application', () => {
     const deps = dependencies();
     vi.mocked(deps.playlist.createPlaylist).mockResolvedValue({ ...playlist, name: 'Road trip', isPublic: true });
 
-    await run(['playlist-create', 'Road', 'trip', '--public'], deps);
+    await run(['playlist', 'create', 'Road', 'trip', '--public'], deps);
 
     expect(deps.playlist.createPlaylist).toHaveBeenCalledWith('Road trip', true);
     expect(deps.messages).toContain('✓ Created public playlist Road trip');
@@ -819,7 +819,7 @@ describe('CLI application', () => {
     });
 
     await run([
-      'playlist-edit',
+      'playlist', 'edit',
       '1',
       '--name',
       'Running mix',
@@ -847,7 +847,7 @@ describe('CLI application', () => {
       displayName: 'Bruno',
     });
 
-    await run(['playlist-edit', 'work', '--private'], deps);
+    await run(['playlist', 'edit', 'work', '--private'], deps);
 
     expect(deps.playlist.listPlaylists).toHaveBeenCalledWith(50);
     expect(deps.playlist.updatePlaylistDetails).toHaveBeenCalledWith(playlist.id, {
@@ -863,7 +863,7 @@ describe('CLI application', () => {
       displayName: 'Bruno',
     });
 
-    await run(['playlist-move', '1', '12', '3'], deps);
+    await run(['playlist', 'move', '1', '12', '3'], deps);
 
     expect(deps.playlist.moveItem).toHaveBeenCalledWith(playlist.id, 12, 3);
     expect(deps.messages).toContain('✓ Moved item 12 to 3 in Workout');
@@ -880,7 +880,7 @@ describe('CLI application', () => {
       displayName: 'Bruno',
     });
 
-    await expect(run(['playlist-move', '1', '2', '1'], deps)).rejects.toThrow(
+    await expect(run(['playlist', 'move', '1', '2', '1'], deps)).rejects.toThrow(
       'You can only edit playlists you own: Workout.',
     );
     expect(deps.playlist.moveItem).not.toHaveBeenCalled();
@@ -900,7 +900,7 @@ describe('CLI application', () => {
       const deps = dependencies();
       Object.assign(deps, { lastRemoval: fakeLastRemoval() });
 
-      await run(['undo'], deps);
+      await run(['playlist', 'undo'], deps);
 
       expect(deps.messages).toContain('Nothing to undo.');
       expect(deps.playlist.restoreItem).not.toHaveBeenCalled();
@@ -911,12 +911,12 @@ describe('CLI application', () => {
       Object.assign(deps, { lastRemoval: fakeLastRemoval(removal) });
       vi.mocked(deps.playlist.restoreItem).mockResolvedValue(12);
 
-      await run(['undo'], deps);
+      await run(['playlist', 'undo'], deps);
 
       expect(deps.playlist.restoreItem).toHaveBeenCalledWith(removal);
       expect(deps.messages).toContain('✓ Put back Numb — Linkin Park at position 12 in Road trip');
 
-      await run(['undo'], deps);
+      await run(['playlist', 'undo'], deps);
 
       expect(deps.playlist.restoreItem).toHaveBeenCalledTimes(1);
       expect(deps.messages.at(-1)).toBe('Nothing to undo.');
@@ -927,7 +927,7 @@ describe('CLI application', () => {
       Object.assign(deps, { lastRemoval: fakeLastRemoval(removal) });
       vi.mocked(deps.playlist.restoreItem).mockResolvedValue(3);
 
-      await run(['undo'], deps);
+      await run(['playlist', 'undo'], deps);
 
       expect(deps.messages).toContain('✓ Put back Numb — Linkin Park at position 3 in Road trip');
     });
@@ -938,7 +938,7 @@ describe('CLI application', () => {
       Object.assign(deps, { lastRemoval });
       vi.mocked(deps.playlist.restoreItem).mockRejectedValue(new Error('Spotify is down'));
 
-      await expect(run(['undo'], deps)).rejects.toThrow('Spotify is down');
+      await expect(run(['playlist', 'undo'], deps)).rejects.toThrow('Spotify is down');
 
       expect(lastRemoval.stored).toEqual(removal);
     });
@@ -964,13 +964,13 @@ describe('CLI application', () => {
       deps.isInteractive = true;
       deps.confirmPlaylistRemoval.mockResolvedValue(true);
 
-      await run(['playlist-remove', '1', '4'], deps);
+      await run(['playlist', 'remove', '1', '4'], deps);
 
       expect(deps.playlist.getItemAt).toHaveBeenCalledWith(playlist.id, 4);
       expect(deps.confirmPlaylistRemoval).toHaveBeenCalledWith('Numb — Linkin Park', 'Workout');
       expect(deps.playlist.removeItem).toHaveBeenCalledWith(target);
       expect(deps.messages).toContain(
-        '✓ Removed Numb — Linkin Park from Workout. Run spoti undo to put it back.',
+        '✓ Removed Numb — Linkin Park from Workout. Run spoti playlist undo to put it back.',
       );
     });
 
@@ -980,7 +980,7 @@ describe('CLI application', () => {
       Object.assign(deps, { lastRemoval });
       vi.spyOn(Date, 'now').mockReturnValue(5_000);
 
-      await run(['playlist-remove', '1', '4', '--yes'], deps);
+      await run(['playlist', 'remove', '1', '4', '--yes'], deps);
 
       expect(lastRemoval.stored).toEqual({
         version: 1,
@@ -992,7 +992,7 @@ describe('CLI application', () => {
       });
 
       lastRemoval.write.mockRejectedValueOnce(new Error('disk full'));
-      await run(['playlist-remove', '1', '4', '--yes'], deps);
+      await run(['playlist', 'remove', '1', '4', '--yes'], deps);
       expect(deps.messages.at(-1)).toContain('✓ Removed Numb');
       vi.restoreAllMocks();
     });
@@ -1000,7 +1000,7 @@ describe('CLI application', () => {
     it('skips the confirmation with --yes, even without a TTY', async () => {
       const deps = ownedPlaylistDeps();
 
-      await run(['playlist-remove', '1', '4', '--yes'], deps);
+      await run(['playlist', 'remove', '1', '4', '--yes'], deps);
 
       expect(deps.confirmPlaylistRemoval).not.toHaveBeenCalled();
       expect(deps.playlist.removeItem).toHaveBeenCalledWith(target);
@@ -1011,7 +1011,7 @@ describe('CLI application', () => {
       deps.isInteractive = true;
       deps.confirmPlaylistRemoval.mockResolvedValue(false);
 
-      await run(['playlist-remove', '1', '4'], deps);
+      await run(['playlist', 'remove', '1', '4'], deps);
 
       expect(deps.playlist.removeItem).not.toHaveBeenCalled();
       expect(deps.messages).toContain('Removal cancelled.');
@@ -1020,7 +1020,7 @@ describe('CLI application', () => {
     it('requires --yes without a TTY', async () => {
       const deps = ownedPlaylistDeps();
 
-      await expect(run(['playlist-remove', '1', '4'], deps)).rejects.toThrow('--yes');
+      await expect(run(['playlist', 'remove', '1', '4'], deps)).rejects.toThrow('--yes');
       expect(deps.playlist.removeItem).not.toHaveBeenCalled();
     });
 
@@ -1031,7 +1031,7 @@ describe('CLI application', () => {
         ownerId: 'another-user',
       });
 
-      await expect(run(['playlist-remove', '1', '4', '--yes'], deps)).rejects.toThrow(
+      await expect(run(['playlist', 'remove', '1', '4', '--yes'], deps)).rejects.toThrow(
         'You can only edit playlists you own: Workout.',
       );
       expect(deps.playlist.removeItem).not.toHaveBeenCalled();
@@ -1049,7 +1049,7 @@ describe('CLI application', () => {
       displayName: 'Bruno',
     });
 
-    await expect(run(['playlist-edit', '1', '--name', 'New name'], deps)).rejects.toThrow(
+    await expect(run(['playlist', 'edit', '1', '--name', 'New name'], deps)).rejects.toThrow(
       'You can only edit playlists you own: Workout.',
     );
     expect(deps.playlist.updatePlaylistDetails).not.toHaveBeenCalled();
@@ -1058,10 +1058,10 @@ describe('CLI application', () => {
   it('requires playlist edit options and rejects conflicting visibility options', async () => {
     const deps = dependencies();
 
-    await expect(run(['playlist-edit', '1'], deps)).rejects.toThrow(
+    await expect(run(['playlist', 'edit', '1'], deps)).rejects.toThrow(
       'Provide at least one update option',
     );
-    await expect(run(['playlist-edit', '1', '--public', '--private'], deps)).rejects.toThrow(
+    await expect(run(['playlist', 'edit', '1', '--public', '--private'], deps)).rejects.toThrow(
       '--public and --private cannot be used together.',
     );
     expect(deps.playlist.getPlaylistByNumber).not.toHaveBeenCalled();
@@ -1072,7 +1072,7 @@ describe('CLI application', () => {
     vi.mocked(deps.search.searchTracks).mockResolvedValue([track]);
     vi.mocked(deps.playlist.getPlaylistByNumber).mockResolvedValue(playlist);
 
-    await run(['add', '1', '--search', 'Numb', '--first'], deps);
+    await run(['playlist', 'add', '1', '--search', 'Numb', '--first'], deps);
 
     expect(deps.search.searchTracks).toHaveBeenCalledWith('Numb');
     expect(deps.playlist.addItems).toHaveBeenCalledWith(playlist.id, [track.uri]);
@@ -1439,7 +1439,7 @@ describe('CLI application', () => {
       total: 1,
     });
     deps.choosePlaylistAction.mockResolvedValue('play-playlist');
-    await run(['playlists'], deps);
+    await run(['playlist', 'list'], deps);
     await run(['playlist', 'work', '--first'], deps);
     await run(['playlist', '1'], deps);
     await run(['play', 'playlist', '1'], deps);
@@ -1460,7 +1460,7 @@ describe('CLI application', () => {
     });
     vi.mocked(deps.playlist.getPlaylistByNumber).mockResolvedValue(playlist);
 
-    await run(['add', '1'], deps);
+    await run(['playlist', 'add', '1'], deps);
 
     expect(deps.playlist.addItems).toHaveBeenCalledWith(playlist.id, [track.uri]);
     expect(deps.messages).toContain('✓ Added Numb — Linkin Park to Workout');
@@ -1478,7 +1478,7 @@ describe('CLI application', () => {
       .mockResolvedValueOnce({ items: [], nextToken: { offset: 50 }, total: 51 })
       .mockResolvedValueOnce({ items: [playlist], nextToken: null, total: 51 });
 
-    await run(['add', 'Workout', '--first'], deps);
+    await run(['playlist', 'add', 'Workout', '--first'], deps);
 
     expect(deps.playlist.listPlaylistsPage).toHaveBeenNthCalledWith(1, undefined, 50);
     expect(deps.playlist.listPlaylistsPage).toHaveBeenNthCalledWith(2, { offset: 50 }, 50);
@@ -1494,7 +1494,7 @@ describe('CLI application', () => {
       track,
     });
 
-    await expect(run(['add'], deps)).rejects.toThrow(
+    await expect(run(['playlist', 'add'], deps)).rejects.toThrow(
       'A playlist number or name is required outside an interactive terminal.',
     );
 
@@ -1505,7 +1505,7 @@ describe('CLI application', () => {
       total: 1,
     });
     deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
-    await run(['add'], deps);
+    await run(['playlist', 'add'], deps);
 
     expect(deps.playlist.addItems).toHaveBeenCalledWith(playlist.id, [track.uri]);
   });
@@ -1519,7 +1519,7 @@ describe('CLI application', () => {
     });
     deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
 
-    await run(['playlists'], deps);
+    await run(['playlist', 'list'], deps);
 
     expect(deps.playlist.listPlaylistsPage).toHaveBeenCalledWith(undefined, 20);
     expect(deps.player.playContext).toHaveBeenCalledWith(playlist.uri);
@@ -1605,7 +1605,7 @@ describe('CLI application', () => {
     vi.mocked(deps.library.saveCurrentItem).mockResolvedValue({ kind: 'track', track });
     vi.mocked(deps.library.removeCurrentItem).mockResolvedValue({ kind: 'track', track });
 
-    await run(['liked'], deps);
+    await run(['library', 'tracks'], deps);
     await run(['like'], deps);
     await run(['unlike'], deps);
 
@@ -1623,11 +1623,80 @@ describe('CLI application', () => {
     });
     deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
 
-    await run(['liked'], deps);
+    await run(['library', 'tracks'], deps);
 
     expect(deps.library.getLikedTracksPage).toHaveBeenCalledWith(undefined, 20);
     expect(deps.player.playTrack).toHaveBeenCalledWith(track.uri);
     expect(deps.messages).toContain('▶ Playing Numb — Linkin Park');
+  });
+
+  describe('commands from before 1.20.0', () => {
+    it('runs an old name as its new command and names the new one only the first time', async () => {
+      const deps = dependencies();
+      const shown = new Set<string>();
+      const withHints = {
+        ...deps,
+        shownHints: {
+          read: async () => new Set(shown),
+          add: async (hint: string) => { shown.add(hint); },
+        },
+      };
+      vi.mocked(deps.library.getLikedTracksPage).mockResolvedValue({
+        items: [{ addedAt: '2026-09-05T00:00:00Z', track }],
+        nextToken: null,
+        total: 1,
+      });
+      deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
+
+      await runCli(['node', 'spoti', 'liked', '--limit', '5'], withHints);
+      await runCli(['node', 'spoti', 'liked', '--limit', '5'], withHints);
+
+      expect(deps.library.getLikedTracksPage).toHaveBeenCalledTimes(2);
+      expect(deps.library.getLikedTracksPage).toHaveBeenCalledWith(undefined, 5);
+      expect(deps.output.error).toHaveBeenCalledExactlyOnceWith(
+        'spoti liked is now spoti library tracks. The old name keeps working.',
+      );
+    });
+
+    it('keeps an old name working when the hint cannot be remembered', async () => {
+      const deps = dependencies();
+      const failing = {
+        ...deps,
+        shownHints: {
+          read: () => Promise.reject(new Error('unreadable')),
+          add: () => Promise.reject(new Error('read-only')),
+        },
+      };
+
+      vi.mocked(deps.playlist.createPlaylist).mockResolvedValue({ ...playlist, name: 'Road trip' });
+
+      await runCli(['node', 'spoti', 'playlist-create', 'Road', 'trip'], failing);
+
+      expect(deps.playlist.createPlaylist).toHaveBeenCalledWith('Road trip', undefined);
+    });
+
+    it.each(Object.entries(LEGACY_COMMANDS))('maps %s to an existing command', (_legacy, [group, name]) => {
+      const program = createProgram(dependencies());
+      const groupCommand = program.commands.find((command) => command.name() === group);
+
+      expect(groupCommand?.commands.map((command) => command.name())).toContain(name);
+      expect(program.commands.map((command) => command.name())).not.toContain(_legacy);
+    });
+  });
+
+  it('prints the playlist commands for a bare spoti playlist', async () => {
+    const deps = dependencies();
+    const written: string[] = [];
+    const program = createProgram(deps).exitOverride();
+    for (const command of program.commands) {
+      command.configureOutput({ writeOut: (text) => written.push(text) });
+    }
+
+    await program.parseAsync(['node', 'spoti', 'playlist']);
+
+    expect(written.join('')).toContain('Usage: spoti playlist|pl [options] [command]');
+    expect(written.join('')).toMatch(/create \[options\] <name\.\.\.>/);
+    expect(deps.playlist.listPlaylists).not.toHaveBeenCalled();
   });
 
   it('loads and selects a later liked-tracks page', async () => {
@@ -1653,7 +1722,7 @@ describe('CLI application', () => {
       .mockResolvedValueOnce({ type: 'next' })
       .mockResolvedValueOnce({ type: 'select', index: 0 });
 
-    await run(['liked', '--limit', '1'], deps);
+    await run(['library', 'tracks', '--limit', '1'], deps);
 
     expect(deps.library.getLikedTracksPage).toHaveBeenNthCalledWith(1, undefined, 1);
     expect(deps.library.getLikedTracksPage).toHaveBeenNthCalledWith(2, { offset: 1 }, 1);
@@ -1757,8 +1826,8 @@ describe('CLI application', () => {
       });
       deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
 
-      await run(['podcasts', '--limit', '5'], deps);
-      await run(['episodes'], deps);
+      await run(['library', 'podcasts', '--limit', '5'], deps);
+      await run(['library', 'episodes'], deps);
 
       expect(deps.library.getSavedShowsPage).toHaveBeenCalledWith(undefined, 5);
       expect(deps.messages[0]).toContain('1. The Rest Is History · 746 episodes');
@@ -1864,7 +1933,7 @@ describe('CLI application', () => {
       vi.mocked(deps.catalog.getAudiobookChaptersPage).mockResolvedValue({ items: [chapter], nextToken: null });
       deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
 
-      await run(['audiobooks', '-l', '5'], deps);
+      await run(['library', 'audiobooks', '-l', '5'], deps);
 
       expect(deps.library.getSavedAudiobooksPage).toHaveBeenCalledWith(undefined, 5);
       expect(deps.messages[0]).toContain('1. The Alaskans — Steven Rinella · 14 chapters');
@@ -1893,7 +1962,7 @@ describe('CLI application', () => {
     });
     deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
 
-    await run(['albums', '--limit', '5'], deps);
+    await run(['library', 'albums', '--limit', '5'], deps);
 
     expect(deps.library.getSavedAlbumsPage).toHaveBeenCalledWith(undefined, 5);
     expect(deps.messages[0]).toContain('Saved albums — page 1 · 1-1 of 1');
@@ -1912,7 +1981,7 @@ describe('CLI application', () => {
       .mockResolvedValueOnce({ type: 'next' })
       .mockResolvedValueOnce({ type: 'select', index: 0 });
 
-    await run(['following', '-l', '1'], deps);
+    await run(['library', 'artists', '-l', '1'], deps);
 
     expect(deps.library.getFollowedArtistsPage).toHaveBeenNthCalledWith(1, undefined, 1);
     expect(deps.library.getFollowedArtistsPage).toHaveBeenNthCalledWith(2, { after: 'artist-1' }, 1);
@@ -2051,7 +2120,7 @@ describe('CLI application', () => {
       nextToken: null,
     });
 
-    await run(['recent', '--limit', '5'], deps);
+    await run(['library', 'recent', '--limit', '5'], deps);
 
     expect(deps.recent.getRecentlyPlayedPage).toHaveBeenCalledWith(undefined, 5);
     expect(deps.messages[0]).toContain('played 2026-09-05T00:00:00Z');
@@ -2066,7 +2135,7 @@ describe('CLI application', () => {
     });
     deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
 
-    await run(['recent'], deps);
+    await run(['library', 'recent'], deps);
 
     expect(deps.recent.getRecentlyPlayedPage).toHaveBeenCalledWith(undefined, 20);
     expect(deps.player.playTrack).toHaveBeenCalledWith(track.uri);

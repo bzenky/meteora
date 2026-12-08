@@ -18,6 +18,7 @@ import {
 import { savableItem } from './services/models.js';
 import { FileConfigStore } from './storage/config.js';
 import { FileLastRemovalStore } from './storage/last-removal.js';
+import { FileShownHintsStore } from './storage/shown-hints.js';
 import { FileUpdateCacheStore, type UpdateCache } from './storage/update-cache.js';
 import {
   FileVersionHistoryStore,
@@ -62,6 +63,7 @@ const dependencies: AppDependencies = {
   config,
   versionHistory,
   lastRemoval,
+  shownHints: new FileShownHintsStore(),
   countSuccessfulSpotifyRequests: () => spotify.successfulRequests,
   output: consoleOutput,
   openExternal,

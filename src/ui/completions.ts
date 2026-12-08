@@ -6,7 +6,7 @@ _spoti_completion() {
   cur="\${COMP_WORDS[COMP_CWORD]}"
   command="\${COMP_WORDS[1]}"
 
-  local commands="setup login logout status config interactive now open launch lyrics pause resume next previous device seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove undo add playlist liked like unlike albums following podcast podcasts episodes audiobook audiobooks save unsave follow unfollow recent top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol devices dev devs pl pls rep rec n prev sk rst app alb art pod"
+  local commands="setup login logout status config interactive now open launch lyrics pause resume next previous device seek restart volume queue shuffle repeat album artist playlist library like unlike podcast audiobook save unsave follow unfollow top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol devices dev devs pl rep n prev sk rst app alb art pod"
   local global_options="-h --help -V --version"
 
   if (( COMP_CWORD == 1 )); then
@@ -30,25 +30,32 @@ _spoti_completion() {
     now|np)
       COMPREPLY=( $(compgen -W "-w --watch --short -h --help" -- "$cur") )
       ;;
-    queue|q|album|alb|artist|art|playlist|pl|lyrics|ly|podcast|pod|audiobook)
+    queue|q|album|alb|artist|art|lyrics|ly|podcast|pod|audiobook)
       COMPREPLY=( $(compgen -W "--first -h --help" -- "$cur") )
       ;;
-    add)
-      COMPREPLY=( $(compgen -W "--search --first -h --help" -- "$cur") )
+    playlist|pl)
+      if (( COMP_CWORD == 2 )); then
+        COMPREPLY=( $(compgen -W "list show create edit move remove undo add --first -h --help" -- "$cur") )
+        return
+      fi
+      case "\${COMP_WORDS[2]}" in
+        list) COMPREPLY=( $(compgen -W "-l --limit -h --help" -- "$cur") ) ;;
+        create) COMPREPLY=( $(compgen -W "--public -h --help" -- "$cur") ) ;;
+        edit) COMPREPLY=( $(compgen -W "--name --description --public --private -h --help" -- "$cur") ) ;;
+        remove) COMPREPLY=( $(compgen -W "--yes -h --help" -- "$cur") ) ;;
+        add) COMPREPLY=( $(compgen -W "--search --first -h --help" -- "$cur") ) ;;
+        move|undo) COMPREPLY=( $(compgen -W "-h --help" -- "$cur") ) ;;
+        *) COMPREPLY=( $(compgen -W "--first -h --help" -- "$cur") ) ;;
+      esac
       ;;
-    playlist-create)
-      COMPREPLY=( $(compgen -W "--public -h --help" -- "$cur") )
+    library)
+      if (( COMP_CWORD == 2 )); then
+        COMPREPLY=( $(compgen -W "tracks albums artists podcasts episodes audiobooks recent -h --help" -- "$cur") )
+      else
+        COMPREPLY=( $(compgen -W "-l --limit -h --help" -- "$cur") )
+      fi
       ;;
-    playlist-edit)
-      COMPREPLY=( $(compgen -W "--name --description --public --private -h --help" -- "$cur") )
-      ;;
-    playlist-move)
-      COMPREPLY=( $(compgen -W "-h --help" -- "$cur") )
-      ;;
-    playlist-remove)
-      COMPREPLY=( $(compgen -W "--yes -h --help" -- "$cur") )
-      ;;
-    playlists|pls|liked|albums|following|podcasts|episodes|audiobooks|recent|rec|search|s)
+    search|s)
       COMPREPLY=( $(compgen -W "-l --limit -h --help" -- "$cur") )
       ;;
     save|unsave)
@@ -121,30 +128,17 @@ _spoti() {
     'alb:alias for album'
     'artist:search for and show an artist'
     'art:alias for artist'
-    'playlists:browse and optionally play your Spotify playlists'
-    'playlist-create:create a Spotify playlist'
-    'playlist-edit:edit the details of a playlist you own'
-    'playlist-move:move a track within a playlist you own'
-    'playlist-remove:remove a track from a playlist you own'
-    'undo:put back the last track you removed from a playlist'
-    'add:add the current or a searched track to a playlist'
-    'playlist:show one of your Spotify playlists'
-    'liked:browse and optionally play your liked tracks'
+    'playlist:show, browse, create, edit, and add to your playlists'
+    'library:browse and play your liked tracks, saved items, followed artists, and recent tracks'
     'like:add the current track to your Spotify library'
     'unlike:remove the current track from your Spotify library'
-    'albums:browse and optionally play your saved albums'
-    'following:browse and optionally play the artists you follow'
     'podcast:search for a podcast and play one of its episodes'
     'pod:alias for podcast'
-    'podcasts:browse your saved podcasts and play one of their episodes'
-    'episodes:browse and optionally play your saved episodes'
     'audiobook:search for an audiobook and play one of its chapters'
-    'audiobooks:browse your saved audiobooks and play one of their chapters'
     'save:save a searched album, podcast, or audiobook to your library'
     'unsave:remove a searched album, podcast, or audiobook from your library'
     'follow:follow a searched artist or playlist'
     'unfollow:unfollow an artist or a playlist you follow'
-    'recent:browse and optionally play recently played tracks'
     'top:browse and optionally play your top tracks or artists'
     'tt:browse and optionally play your top tracks'
     'ta:browse and optionally play your top artists'
@@ -169,9 +163,7 @@ _spoti() {
     'devices:alias for device'
     'devs:alias for device'
     'pl:alias for playlist'
-    'pls:alias for playlists'
     'rep:alias for repeat'
-    'rec:alias for recent'
     'n:alias for next'
     'prev:alias for previous'
   )
@@ -187,7 +179,7 @@ _spoti() {
       _describe 'spoti command' commands
       ;;
     arguments)
-      case "$words[2]" in
+      case "$words[1]" in
         config)
           local -a config_commands
           config_commands=(
@@ -197,9 +189,9 @@ _spoti() {
             'path:show the configuration file path'
             'unset:remove a configuration value'
           )
-          if (( CURRENT == 3 )); then
+          if (( CURRENT == 2 )); then
             _describe 'config command' config_commands
-          elif [[ "$words[3]" == get || "$words[3]" == set || "$words[3]" == unset ]]; then
+          elif [[ "$words[2]" == get || "$words[2]" == set || "$words[2]" == unset ]]; then
             _values 'configuration key' spotifyClientId defaultDevice watchAfterPlay refreshIntervalMs
           fi
           ;;
@@ -209,26 +201,56 @@ _spoti() {
         now|np)
           _arguments '(-w --watch)'{-w,--watch}'[continuously refresh playback information]' '--short[print one compact line]'
           ;;
-        queue|q|album|alb|artist|art|playlist|pl|lyrics|ly|podcast|pod|audiobook)
+        queue|q|album|alb|artist|art|lyrics|ly|podcast|pod|audiobook)
           _arguments '--first[select the first result without prompting]' '*:query:'
           ;;
-        add)
-          _arguments '--search[search for a track to add]:query:' '--first[select first matches without prompting]' '*:playlist:'
+        playlist|pl)
+          local -a playlist_commands
+          playlist_commands=(
+            'list:browse and optionally play your playlists'
+            'show:show one of your playlists'
+            'create:create a Spotify playlist'
+            'edit:edit the details of a playlist you own'
+            'move:move a track within a playlist you own'
+            'remove:remove a track from a playlist you own'
+            'undo:put back the last track you removed from a playlist'
+            'add:add the current or a searched track to a playlist'
+          )
+          if (( CURRENT == 2 )); then
+            _describe 'playlist command' playlist_commands
+          else
+            shift words
+            (( CURRENT-- ))
+            case "$words[1]" in
+              list) _arguments '(-l --limit)'{-l,--limit}'[number of items per page]:number:' ;;
+              create) _arguments '--public[make the playlist public]' '*:playlist name:' ;;
+              edit) _arguments '--name[set the playlist name]:name:' '--description[set the playlist description]:description:' '(--public --private)--public[make the playlist public]' '(--public --private)--private[make the playlist private]' '*:playlist:' ;;
+              move) _arguments '1:playlist:' '2:current position:' '3:new position:' ;;
+              remove) _arguments '--yes[skip the confirmation prompt]' '1:playlist:' '2:position:' ;;
+              add) _arguments '--search[search for a track to add]:query:' '--first[select first matches without prompting]' '*:playlist:' ;;
+              undo) ;;
+              *) _arguments '--first[select the first match without prompting]' '*:playlist:' ;;
+            esac
+          fi
           ;;
-        playlist-create)
-          _arguments '--public[make the playlist public]' '1:playlist name:'
-          ;;
-        playlist-edit)
-          _arguments '--name[set the playlist name]:name:' '--description[set the playlist description]:description:' '(--public --private)'--public[make the playlist public]' '(--public --private)'--private[make the playlist private]' '*:playlist:'
-          ;;
-        playlist-move)
-          _arguments '1:playlist:' '2:current position:' '3:new position:'
-          ;;
-        playlist-remove)
-          _arguments '--yes[skip the confirmation prompt]' '1:playlist:' '2:position:'
-          ;;
-        playlists|pls|liked|albums|following|podcasts|episodes|audiobooks|recent|rec)
-          _arguments '(-l --limit)'{-l,--limit}'[number of items per page]:number:'
+        library)
+          local -a library_commands
+          library_commands=(
+            'tracks:browse and optionally play your liked tracks'
+            'albums:browse and optionally play your saved albums'
+            'artists:browse and optionally play the artists you follow'
+            'podcasts:browse your saved podcasts and play one of their episodes'
+            'episodes:browse and optionally play your saved episodes'
+            'audiobooks:browse your saved audiobooks and play one of their chapters'
+            'recent:browse and optionally play recently played tracks'
+          )
+          if (( CURRENT == 2 )); then
+            _describe 'library command' library_commands
+          else
+            shift words
+            (( CURRENT-- ))
+            _arguments '(-l --limit)'{-l,--limit}'[number of items per page]:number:'
+          fi
           ;;
         save|unsave)
           _arguments '--first[select the first result without prompting]' '1:type:(album podcast audiobook)' '*:query:'
@@ -274,7 +296,7 @@ complete -c spoti -s h -l help -d 'Display help'
 complete -c spoti -s V -l version -d 'Display version'
 
 function __spoti_needs_command
-  not __fish_seen_subcommand_from setup login logout status config interactive now open launch lyrics pause resume next previous device devices seek restart volume queue shuffle repeat album artist playlists playlist-create playlist-edit playlist-move playlist-remove undo add playlist liked like unlike albums following podcast podcasts episodes audiobook audiobooks save unsave follow unfollow recent top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol dev devs pl pls rep rec n prev sk rst app alb art pod
+  not __fish_seen_subcommand_from setup login logout status config interactive now open launch lyrics pause resume next previous device devices seek restart volume queue shuffle repeat album artist playlist library like unlike podcast audiobook save unsave follow unfollow top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol dev devs pl rep n prev sk rst app alb art pod
 end
 complete -c spoti -n __spoti_needs_command -a setup -d 'Save your Spotify application client ID'
 complete -c spoti -n __spoti_needs_command -a login -d 'Log in to Spotify'
@@ -299,29 +321,16 @@ complete -c spoti -n __spoti_needs_command -a shuffle -d 'Show or change playbac
 complete -c spoti -n __spoti_needs_command -a repeat -d 'Show or change playback repeat mode'
 complete -c spoti -n __spoti_needs_command -a album -d 'Search for an album'
 complete -c spoti -n __spoti_needs_command -a artist -d 'Search for an artist'
-complete -c spoti -n __spoti_needs_command -a playlists -d 'Browse and optionally play your playlists'
-complete -c spoti -n __spoti_needs_command -a playlist-create -d 'Create a Spotify playlist'
-complete -c spoti -n __spoti_needs_command -a playlist-edit -d 'Edit the details of a playlist you own'
-complete -c spoti -n __spoti_needs_command -a playlist-move -d 'Move a track within a playlist you own'
-complete -c spoti -n __spoti_needs_command -a playlist-remove -d 'Remove a track from a playlist you own'
-complete -c spoti -n __spoti_needs_command -a undo -d 'Put back the last track you removed from a playlist'
-complete -c spoti -n __spoti_needs_command -a add -d 'Add the current or a searched track to a playlist'
-complete -c spoti -n __spoti_needs_command -a playlist -d 'Show a playlist'
-complete -c spoti -n __spoti_needs_command -a liked -d 'Browse and optionally play liked tracks'
+complete -c spoti -n __spoti_needs_command -a playlist -d 'Show, browse, create, edit, and add to your playlists'
+complete -c spoti -n __spoti_needs_command -a library -d 'Browse and play your liked tracks, saved items, followed artists, and recent tracks'
 complete -c spoti -n __spoti_needs_command -a like -d 'Like the current track'
 complete -c spoti -n __spoti_needs_command -a unlike -d 'Unlike the current track'
-complete -c spoti -n __spoti_needs_command -a albums -d 'Browse and optionally play your saved albums'
-complete -c spoti -n __spoti_needs_command -a following -d 'Browse and optionally play the artists you follow'
 complete -c spoti -n __spoti_needs_command -a podcast -d 'Search for a podcast and play one of its episodes'
-complete -c spoti -n __spoti_needs_command -a podcasts -d 'Browse your saved podcasts and play one of their episodes'
-complete -c spoti -n __spoti_needs_command -a episodes -d 'Browse and optionally play your saved episodes'
 complete -c spoti -n __spoti_needs_command -a audiobook -d 'Search for an audiobook and play one of its chapters'
-complete -c spoti -n __spoti_needs_command -a audiobooks -d 'Browse your saved audiobooks and play one of their chapters'
 complete -c spoti -n __spoti_needs_command -a save -d 'Save a searched album, podcast, or audiobook to your library'
 complete -c spoti -n __spoti_needs_command -a unsave -d 'Remove a searched album, podcast, or audiobook from your library'
 complete -c spoti -n __spoti_needs_command -a follow -d 'Follow a searched artist or playlist'
 complete -c spoti -n __spoti_needs_command -a unfollow -d 'Unfollow an artist or a playlist you follow'
-complete -c spoti -n __spoti_needs_command -a recent -d 'Browse and optionally play recently played tracks'
 complete -c spoti -n __spoti_needs_command -a top -d 'Browse and optionally play your top tracks or artists'
 complete -c spoti -n __spoti_needs_command -a tt -d 'Browse and optionally play your top tracks'
 complete -c spoti -n __spoti_needs_command -a ta -d 'Browse and optionally play your top artists'
@@ -332,26 +341,30 @@ complete -c spoti -n __spoti_needs_command -a whats-new -d 'Show what is new in 
 complete -c spoti -n __spoti_needs_command -a search -d 'Search Spotify tracks'
 complete -c spoti -n __spoti_needs_command -a play -d 'Play a track, album, artist, playlist, podcast, episode, or audiobook'
 complete -c spoti -n __spoti_needs_command -a completion -d 'Print a shell completion script'
-complete -c spoti -n __spoti_needs_command -a 'i app p pa r np ly q s vol dev devices devs pl pls rep rec n prev sk rst alb art pod tt ta' -d 'Command alias'
+complete -c spoti -n __spoti_needs_command -a 'i app p pa r np ly q s vol dev devices devs pl rep n prev sk rst alb art pod tt ta' -d 'Command alias'
 
 complete -c spoti -n '__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from get set reset path unset' -a 'get set reset path unset'
 complete -c spoti -n '__fish_seen_subcommand_from config; and __fish_seen_subcommand_from get set unset' -a 'spotifyClientId defaultDevice watchAfterPlay refreshIntervalMs'
 complete -c spoti -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'
 complete -c spoti -n '__fish_seen_subcommand_from now np' -s w -l watch -d 'Continuously refresh playback information'
 complete -c spoti -n '__fish_seen_subcommand_from now np' -l short -d 'Print one compact line'
-complete -c spoti -n '__fish_seen_subcommand_from queue q album alb artist art playlist pl podcast pod audiobook' -l first -d 'Select the first result without prompting'
-complete -c spoti -n '__fish_seen_subcommand_from add' -l first -d 'Select first matches without prompting'
-complete -c spoti -n '__fish_seen_subcommand_from add' -l search -r -d 'Search for a track to add'
-complete -c spoti -n '__fish_seen_subcommand_from playlist-create' -l public -d 'Make the playlist public'
-complete -c spoti -n '__fish_seen_subcommand_from playlist-edit' -l name -r -d 'Set the playlist name'
-complete -c spoti -n '__fish_seen_subcommand_from playlist-edit' -l description -r -d 'Set the playlist description'
-complete -c spoti -n '__fish_seen_subcommand_from playlist-edit' -l public -d 'Make the playlist public'
-complete -c spoti -n '__fish_seen_subcommand_from playlist-edit' -l private -d 'Make the playlist private'
-complete -c spoti -n '__fish_seen_subcommand_from playlist-remove' -l yes -d 'Skip the confirmation prompt'
+complete -c spoti -n '__fish_seen_subcommand_from queue q album alb artist art podcast pod audiobook' -l first -d 'Select the first result without prompting'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and not __fish_seen_subcommand_from list show create edit move remove undo add' -a 'list show create edit move remove undo add'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and not __fish_seen_subcommand_from list create edit move remove undo add' -l first -d 'Select the first match without prompting'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from list' -s l -l limit -r -d 'Number of items per page'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from add' -l first -d 'Select first matches without prompting'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from add' -l search -r -d 'Search for a track to add'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -l public -d 'Make the playlist public'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l name -r -d 'Set the playlist name'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l description -r -d 'Set the playlist description'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l public -d 'Make the playlist public'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l private -d 'Make the playlist private'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from remove' -l yes -d 'Skip the confirmation prompt'
+complete -c spoti -n '__fish_seen_subcommand_from library; and not __fish_seen_subcommand_from tracks albums artists podcasts episodes audiobooks recent' -a 'tracks albums artists podcasts episodes audiobooks recent'
+complete -c spoti -n '__fish_seen_subcommand_from library; and __fish_seen_subcommand_from tracks albums artists podcasts episodes audiobooks recent' -s l -l limit -r -d 'Number of items per page'
 complete -c spoti -n '__fish_seen_subcommand_from save unsave follow unfollow' -l first -d 'Select the first result without prompting'
 complete -c spoti -n '__fish_seen_subcommand_from save unsave' -a 'album podcast audiobook'
 complete -c spoti -n '__fish_seen_subcommand_from follow unfollow' -a 'artist playlist'
-complete -c spoti -n '__fish_seen_subcommand_from playlists pls liked albums following podcasts episodes audiobooks recent rec' -s l -l limit -r -d 'Number of items per page'
 complete -c spoti -n '__fish_seen_subcommand_from search s' -s l -l limit -r -d 'Maximum number of results'
 complete -c spoti -n '__fish_seen_subcommand_from top' -a 'tracks artists'
 complete -c spoti -n '__fish_seen_subcommand_from top' -s r -l range -r -d 'short, medium, or long term'

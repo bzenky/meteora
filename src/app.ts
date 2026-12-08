@@ -56,6 +56,7 @@ import {
   type ConfigStore,
 } from './storage/config.js';
 import type { LastRemovalStore } from './storage/last-removal.js';
+import type { ShownHintsStore } from './storage/shown-hints.js';
 import { recordVersion, type VersionHistoryStore } from './storage/version-history.js';
 import {
   describeNowPlaying,
@@ -140,6 +141,7 @@ export interface AppDependencies {
   environment?: NodeJS.ProcessEnv;
   versionHistory?: VersionHistoryStore;
   lastRemoval?: LastRemovalStore;
+  shownHints?: ShownHintsStore;
   readChangelog?: () => Promise<string>;
   confirmLogin?: typeof confirmLogin;
   isCallbackPortFree?: typeof isCallbackPortFree;
@@ -156,7 +158,48 @@ export interface AppDependencies {
 
 const COMMANDS_WITHOUT_LOGIN_RETRY = new Set(['login', 'logout', 'setup', 'status', 'interactive', 'i']);
 
-export async function runCli(argv: readonly string[], dependencies: AppDependencies): Promise<void> {
+/** Commands from before 1.20.0, and the words that replace them. They keep working, hidden from help. */
+export const LEGACY_COMMANDS: Readonly<Record<string, readonly [string, string]>> = {
+  playlists: ['playlist', 'list'],
+  pls: ['playlist', 'list'],
+  'playlist-create': ['playlist', 'create'],
+  'playlist-edit': ['playlist', 'edit'],
+  'playlist-move': ['playlist', 'move'],
+  'playlist-remove': ['playlist', 'remove'],
+  undo: ['playlist', 'undo'],
+  add: ['playlist', 'add'],
+  liked: ['library', 'tracks'],
+  albums: ['library', 'albums'],
+  following: ['library', 'artists'],
+  podcasts: ['library', 'podcasts'],
+  episodes: ['library', 'episodes'],
+  audiobooks: ['library', 'audiobooks'],
+  recent: ['library', 'recent'],
+  rec: ['library', 'recent'],
+};
+
+/** Runs an old command as its new one, and names the new one the first time each old name is used. */
+async function translateLegacyCommand(
+  argv: readonly string[],
+  dependencies: AppDependencies,
+): Promise<readonly string[]> {
+  const name = argv[2] ?? '';
+  const replacement = Object.hasOwn(LEGACY_COMMANDS, name) ? LEGACY_COMMANDS[name] : undefined;
+  if (!replacement) return argv;
+
+  const hints = dependencies.shownHints;
+  const shown = (await hints?.read().catch(() => undefined)) ?? new Set<string>();
+  if (!shown.has(name)) {
+    dependencies.output.error(
+      `spoti ${name} is now spoti ${replacement.join(' ')}. The old name keeps working.`,
+    );
+    await hints?.add(name).catch(() => undefined);
+  }
+  return [...argv.slice(0, 2), ...replacement, ...argv.slice(3)];
+}
+
+export async function runCli(originalArgv: readonly string[], dependencies: AppDependencies): Promise<void> {
+  const argv = await translateLegacyCommand(originalArgv, dependencies);
   try {
     await createProgram(dependencies).parseAsync([...argv]);
   } catch (error) {
@@ -845,9 +888,13 @@ export function createProgram(dependencies: AppDependencies): Command {
       }
     });
 
-  program
-    .command('playlists')
-    .alias('pls')
+  const playlistGroup = program
+    .command('playlist')
+    .alias('pl')
+    .description('Show, browse, create, edit, and add to your Spotify playlists');
+
+  playlistGroup
+    .command('list')
     .description('Browse and optionally play your Spotify playlists')
     .option('-l, --limit <number>', 'number of playlists per page', parseCollectionLimit, 20)
     .action(async (options: { limit: number }) => {
@@ -865,8 +912,8 @@ export function createProgram(dependencies: AppDependencies): Command {
       dependencies.output.log(`▶ Playing playlist ${safe(selected.name)}`);
     });
 
-  program
-    .command('playlist-create')
+  playlistGroup
+    .command('create')
     .description('Create a Spotify playlist')
     .argument('<name...>', 'playlist name')
     .option('--public', 'make the playlist public')
@@ -905,8 +952,8 @@ export function createProgram(dependencies: AppDependencies): Command {
     return playlist;
   };
 
-  program
-    .command('playlist-edit')
+  playlistGroup
+    .command('edit')
     .description('Edit the details of a playlist you own')
     .argument('<query...>', 'playlist number or name')
     .option('--name <name>', 'set the playlist name')
@@ -972,8 +1019,8 @@ export function createProgram(dependencies: AppDependencies): Command {
       },
     );
 
-  program
-    .command('playlist-move')
+  playlistGroup
+    .command('move')
     .description('Move a track within a playlist you own')
     .argument('<playlist>', 'playlist number or quoted name')
     .argument('<from>', 'current one-based track position')
@@ -993,8 +1040,8 @@ export function createProgram(dependencies: AppDependencies): Command {
       dependencies.output.log(`✓ Moved item ${from} to ${to} in ${safe(playlist.name)}`);
     });
 
-  program
-    .command('playlist-remove')
+  playlistGroup
+    .command('remove')
     .description('Remove a track from a playlist you own')
     .argument('<playlist>', 'playlist number or quoted name')
     .argument('<position>', 'one-based track position')
@@ -1037,11 +1084,11 @@ export function createProgram(dependencies: AppDependencies): Command {
         })
         .catch(() => undefined);
       dependencies.output.log(
-        `✓ Removed ${trackLabel} from ${safe(playlist.name)}. Run spoti undo to put it back.`,
+        `✓ Removed ${trackLabel} from ${safe(playlist.name)}. Run spoti playlist undo to put it back.`,
       );
     });
 
-  program
+  playlistGroup
     .command('undo')
     .description('Put back the last track you removed from a playlist')
     .action(async () => {
@@ -1059,7 +1106,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       );
     });
 
-  program
+  playlistGroup
     .command('add')
     .description('Add the current or a searched track to one of your playlists')
     .argument('[playlist...]', 'playlist number or name')
@@ -1099,7 +1146,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       if (!query) {
         if (!isInteractive) {
           throw new ConfigurationError(
-            'A playlist number or name is required outside an interactive terminal.\n\nRun: spoti playlists',
+            'A playlist number or name is required outside an interactive terminal.\n\nRun: spoti playlist list',
           );
         }
         selected = await createCollectionBrowser<Playlist, OffsetToken>({
@@ -1144,14 +1191,17 @@ export function createProgram(dependencies: AppDependencies): Command {
       );
     });
 
-  program
-    .command('playlist')
-    .alias('pl')
-    .description('Show one of your Spotify playlists')
-    .argument('<query...>', 'playlist name')
+  playlistGroup
+    .command('show', { isDefault: true })
+    .description('Show one of your Spotify playlists, also run as spoti playlist <query>')
+    .argument('[query...]', 'playlist number or name')
     .option('--first', 'select the first match without prompting')
     .action(async (queryParts: string[], options: { first?: boolean }) => {
       const query = queryParts.join(' ').trim();
+      if (!query) {
+        playlistGroup.outputHelp();
+        return;
+      }
       let playlist: Playlist | null | undefined;
       if (/^\d+$/.test(query)) {
         playlist = await runTask('Loading playlist…', () =>
@@ -1200,8 +1250,13 @@ export function createProgram(dependencies: AppDependencies): Command {
       }
     });
 
-  program
-    .command('liked')
+  const libraryGroup = program
+    .command('library')
+    .description('Browse and play your liked tracks, saved items, followed artists, and recent tracks')
+    .action(() => libraryGroup.outputHelp());
+
+  libraryGroup
+    .command('tracks')
     .description('Browse and optionally play your liked tracks')
     .option('-l, --limit <number>', 'number of tracks per page', parseCollectionLimit, 20)
     .action(async (options: { limit: number }) => {
@@ -1245,7 +1300,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       );
     });
 
-  program
+  libraryGroup
     .command('albums')
     .description('Browse and optionally play your saved albums')
     .option('-l, --limit <number>', 'number of albums per page', parseCollectionLimit, 20)
@@ -1294,7 +1349,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       if (selection?.type === 'show') await browseShowEpisodes(selection.show);
     });
 
-  program
+  libraryGroup
     .command('podcasts')
     .addHelpText('after', helpNotes(RESUME_NOTE, VIDEO_PODCAST_NOTE, DOCS_NOTE))
     .description('Browse your saved podcasts and play one of their episodes')
@@ -1312,7 +1367,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       if (show) await browseShowEpisodes(show);
     });
 
-  program
+  libraryGroup
     .command('episodes')
     .addHelpText('after', helpNotes(RESUME_NOTE, VIDEO_PODCAST_NOTE, DOCS_NOTE))
     .description('Browse and optionally play the episodes saved to Your Episodes')
@@ -1361,7 +1416,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       if (selection?.type === 'audiobook') await browseAudiobookChapters(selection.audiobook);
     });
 
-  program
+  libraryGroup
     .command('audiobooks')
     .addHelpText('after', helpNotes(CHAPTER_NOTE, DOCS_NOTE))
     .description('Browse your saved audiobooks and play one of their chapters')
@@ -1379,8 +1434,8 @@ export function createProgram(dependencies: AppDependencies): Command {
       if (audiobook) await browseAudiobookChapters(audiobook);
     });
 
-  program
-    .command('following')
+  libraryGroup
+    .command('artists')
     .description('Browse and optionally play the artists you follow')
     .option('-l, --limit <number>', 'number of artists per page', parseCollectionLimit, 20)
     .action(async (options: { limit: number }) => {
@@ -1493,9 +1548,8 @@ export function createProgram(dependencies: AppDependencies): Command {
       });
   }
 
-  program
+  libraryGroup
     .command('recent')
-    .alias('rec')
     .description('Browse and optionally play recently played tracks')
     .option('-l, --limit <number>', 'number of tracks per page', parseCollectionLimit, 20)
     .action(async (options: { limit: number }) => {
@@ -1931,7 +1985,7 @@ type SearchNoun = 'tracks' | 'albums' | 'artists' | 'playlists' | 'podcasts' | '
 
 function playlistNumberOutOfRange(number: string): ConfigurationError {
   return new ConfigurationError(
-    `Playlist number ${number} is out of range. Run: spoti playlists`,
+    `Playlist number ${number} is out of range. Run: spoti playlist list`,
   );
 }
 

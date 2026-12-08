@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createProgram, type AppDependencies } from '../src/app.js';
+import { createProgram, LEGACY_COMMANDS, type AppDependencies } from '../src/app.js';
 import {
   generateCompletionScript,
   type CompletionShell,
@@ -29,29 +29,16 @@ const commands = [
   'repeat',
   'album',
   'artist',
-  'playlists',
-  'playlist-create',
-  'playlist-edit',
-  'playlist-move',
-  'playlist-remove',
-  'undo',
-  'add',
   'playlist',
-  'liked',
+  'library',
   'like',
   'unlike',
-  'albums',
-  'following',
   'podcast',
-  'podcasts',
-  'episodes',
   'audiobook',
-  'audiobooks',
   'save',
   'unsave',
   'follow',
   'unfollow',
-  'recent',
   'top',
   'update',
   'search',
@@ -73,9 +60,7 @@ const aliases = [
   'devices',
   'devs',
   'pl',
-  'pls',
   'rep',
-  'rec',
   'n',
   'prev',
   'sk',
@@ -95,6 +80,17 @@ function expectWords(script: string, words: readonly string[]): void {
       new RegExp(`(^|[^A-Za-z0-9-])${word}([^A-Za-z0-9-]|$)`, 'm'),
     );
   }
+}
+
+/** The words each script offers right after `spoti`. */
+function topLevelWords(shell: CompletionShell, script: string): string[] {
+  if (shell === 'bash') return /local commands="([^"]+)"/.exec(script)?.[1]?.split(' ') ?? [];
+  if (shell === 'fish') {
+    return [...script.matchAll(/-n __spoti_needs_command -a '?([^' ]+(?: [^' -][^' ]*)*)'?/g)]
+      .flatMap((match) => match[1]?.split(' ') ?? []);
+  }
+  const block = /commands=\(\n([\s\S]*?)\n {2}\)/.exec(script)?.[1] ?? '';
+  return [...block.matchAll(/'([^':]+):/g)].map((match) => match[1] ?? '');
 }
 
 describe('generateCompletionScript', () => {
@@ -137,7 +133,11 @@ describe('generateCompletionScript', () => {
     'completes every command and alias the %s CLI defines',
     (shell) => {
       const program = createProgram({ output: { log: () => undefined, error: () => undefined } } as unknown as AppDependencies);
-      const words = program.commands.flatMap((command) => [command.name(), ...command.aliases()]);
+      const words = program.commands.flatMap((command) => [
+        command.name(),
+        ...command.aliases(),
+        ...command.commands.map((subcommand) => subcommand.name()),
+      ]);
 
       expect(words.length).toBeGreaterThan(40);
       expectWords(generateCompletionScript(shell), words);
@@ -150,8 +150,6 @@ describe('generateCompletionScript', () => {
 
       expectWords(script, ['spotifyClientId', 'defaultDevice', 'watchAfterPlay', 'refreshIntervalMs']);
       expectWords(script, ['on', 'off', 'track', 'context']);
-      expectWords(script, ['playlist-create']);
-      expectWords(script, ['playlist-remove']);
       expect(script).toMatch(/(?:--yes|-l yes)/);
       expect(script).toMatch(/(?:--search|-l search)/);
       expect(script).toMatch(/(?:--public|-l public)/);
@@ -162,12 +160,17 @@ describe('generateCompletionScript', () => {
     }
   });
 
-  it('offers the library commands where each shell lists commands', () => {
-    const words = 'albums following podcast podcasts episodes audiobook audiobooks save unsave follow unfollow';
-    expect(generateCompletionScript('bash')).toContain(`unlike ${words} recent`);
-    expect(generateCompletionScript('fish')).toContain(`unlike ${words} recent`);
-    for (const word of words.split(' ')) {
-      expect(generateCompletionScript('zsh')).toContain(`'${word}:`);
+  it('offers the grouped commands without the old names they replace', () => {
+    for (const shell of ['bash', 'zsh', 'fish'] satisfies CompletionShell[]) {
+      const script = generateCompletionScript(shell);
+
+      expectWords(script, ['list', 'show', 'create', 'edit', 'move', 'remove', 'undo', 'add']);
+      expectWords(script, ['tracks', 'albums', 'artists', 'podcasts', 'episodes', 'audiobooks', 'recent']);
+      const topLevel = topLevelWords(shell, script);
+      expect(topLevel).toEqual(expect.arrayContaining(['playlist', 'library', 'pl']));
+      for (const legacy of Object.keys(LEGACY_COMMANDS)) {
+        expect(topLevel, `offers the old name ${legacy}`).not.toContain(legacy);
+      }
     }
   });
 
