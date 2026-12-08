@@ -312,21 +312,21 @@ Search, inspect, and play Spotify contexts:
 ```bash
 spoti album "Meteora"
 spoti artist "Linkin Park"
-spoti playlists
+spoti playlist list
 spoti playlist 1
 spoti playlist "Workout"
-spoti playlist-create "Road trip"
-spoti playlist-create "Release radar" --public
-spoti playlist-edit "Road trip" --name "Road trip 2026"
-spoti playlist-edit "Road trip" --description "Songs for the drive" --private
-spoti playlist-move "Road trip" 12 3
-spoti playlist-remove "Road trip" 12
-spoti undo
-spoti add
-spoti add 1
-spoti add "Workout" --search "Numb"
-spoti add "Workout" --search "Numb" --first
-spoti add "Workout" --first
+spoti playlist create "Road trip"
+spoti playlist create "Release radar" --public
+spoti playlist edit "Road trip" --name "Road trip 2026"
+spoti playlist edit "Road trip" --description "Songs for the drive" --private
+spoti playlist move "Road trip" 12 3
+spoti playlist remove "Road trip" 12
+spoti playlist undo
+spoti playlist add
+spoti playlist add 1
+spoti playlist add "Workout" --search "Numb"
+spoti playlist add "Workout" --search "Numb" --first
+spoti playlist add "Workout" --first
 spoti play track "Numb"
 spoti play album "Meteora"
 spoti play album "Meteora" --track 5
@@ -340,7 +340,7 @@ spoti play audiobook "The Alaskans"
 spoti play audiobook "The Alaskans" --track 4
 ```
 
-`spoti playlist-create <name>` creates a private playlist by default; pass `--public` to create a public one. `spoti playlist-edit <playlist>` updates a playlist you own: provide `--name`, `--description`, `--public`, or `--private` (the visibility options cannot be combined). `spoti playlist-move <playlist> <from> <to>` moves an item between one-based positions in a playlist you own; quote playlist names containing spaces. `spoti playlist-remove <playlist> <position>` removes the track at a one-based position from a playlist you own after a confirmation prompt; pass `--yes` to skip it (required without a terminal). Spotify removes every copy of that track from the playlist. `spoti undo` puts the last removed track back at its old position, or at the end if the playlist has shrunk; it remembers one removal at a time, and the TUI shares it. Undo restores one copy, so a track that appeared more than once in the playlist comes back once. The TUI offers the same operation from Library: open a playlist, select a track, press `e`, then `m`, and enter its destination position, or press `e`, then `r`, to remove it. `spoti add` adds the currently playing track to an existing playlist. Pass `--search <query>` to select a searched track instead; `--first` chooses the first track and matching playlist without prompting. In an interactive terminal, omit the playlist to browse lazily loaded pages; otherwise pass a displayed number or playlist name. The TUI offers the same flow with `a` from Player or for a selected track in Search. These features require Spotify playlist-modification scopes. If your saved credentials lack those permissions, run `spoti login` again when prompted.
+`spoti playlist create <name>` creates a private playlist by default; pass `--public` to create a public one. `spoti playlist edit <playlist>` updates a playlist you own: provide `--name`, `--description`, `--public`, or `--private` (the visibility options cannot be combined). `spoti playlist move <playlist> <from> <to>` moves an item between one-based positions in a playlist you own; quote playlist names containing spaces. `spoti playlist remove <playlist> <position>` removes the track at a one-based position from a playlist you own after a confirmation prompt; pass `--yes` to skip it (required without a terminal). Spotify removes every copy of that track from the playlist. `spoti playlist undo` puts the last removed track back at its old position, or at the end if the playlist has shrunk; it remembers one removal at a time, and the TUI shares it. Undo restores one copy, so a track that appeared more than once in the playlist comes back once. The TUI offers the same operation from Library: open a playlist, select a track, press `e`, then `m`, and enter its destination position, or press `e`, then `r`, to remove it. `spoti playlist add` adds the currently playing track to an existing playlist. Pass `--search <query>` to select a searched track instead; `--first` chooses the first track and matching playlist without prompting. In an interactive terminal, omit the playlist to browse lazily loaded pages; otherwise pass a displayed number or playlist name. The TUI offers the same flow with `a` from Player or for a selected track in Search. These features require Spotify playlist-modification scopes. If your saved credentials lack those permissions, run `spoti login` again when prompted.
 
 User playlists preserve Spotify’s order so their global displayed numbers remain stable across pages. A displayed number can be reused with `spoti playlist <number>` or `spoti play playlist <number>`, including numbers beyond the first page.
 
@@ -355,17 +355,17 @@ too.
 Manage and inspect your Spotify library:
 
 ```bash
-spoti liked
-spoti liked --limit 10
+spoti library tracks
+spoti library tracks --limit 10
 spoti like
 spoti unlike
-spoti albums
-spoti following
+spoti library albums
+spoti library artists
 spoti podcast "The Rest Is History"
-spoti podcasts
-spoti episodes
+spoti library podcasts
+spoti library episodes
 spoti audiobook "The Alaskans"
-spoti audiobooks
+spoti library audiobooks
 spoti save album "Meteora"
 spoti unsave album Meteora --first
 spoti save podcast "The Rest Is History" --first
@@ -374,13 +374,13 @@ spoti follow artist "Linkin Park"
 spoti follow playlist "Deep Focus" --first
 spoti unfollow artist "Linkin Park"
 spoti unfollow playlist Focus
-spoti recent
-spoti recent --limit 10
+spoti library recent
+spoti library recent --limit 10
 spoti top tracks
 spoti top artists --range short
 ```
 
-`spoti like` and `spoti unlike` operate on the currently playing track. While a podcast or audiobook plays, they work as described in [Podcasts and audiobooks](#podcasts-and-audiobooks). Advertisements, local files, and unavailable items are ignored safely. `spoti albums` and `spoti following` browse your saved albums and the artists you follow, and selecting one plays it. For `spoti podcast`, `spoti podcasts`, `spoti episodes`, `spoti audiobook`, and `spoti audiobooks`, see [Podcasts and audiobooks](#podcasts-and-audiobooks). `spoti save album <query>` and `spoti unsave album <query>` change your saved albums. `spoti follow artist|playlist <query>` and `spoti unfollow artist|playlist <query>` follow or unfollow an artist or playlist; follow searches Spotify, while `unfollow playlist` takes a displayed number from `spoti playlists` or a name among your own playlists. Pass `--first` to skip the choice among search results. `spoti unfollow playlist` refuses playlists you own, because Spotify deletes a playlist when its owner unfollows it. Following and unfollowing need Spotify's follow scopes. If your saved credentials lack them, run `spoti login` again when prompted. `spoti top tracks|artists` browses Spotify's affinity rankings, which estimate your top items over a time window rather than report exact play counts. Use `--range short|medium|long` (default `medium`): short covers about 4 weeks, medium about 6 months, and long about 1 year. The CLI page title shows the selected range. Artist albums, podcast episodes, `spoti playlists`, `spoti liked`, `spoti albums`, `spoti following`, `spoti podcasts`, `spoti episodes`, `spoti audiobooks`, audiobook chapters, `spoti recent`, and `spoti top` use paginated browsers: enter a displayed number to select it, `n` for the next page, `p` for the previous page, or press Enter to go back or leave playback unchanged. Pages are requested only when needed, and previously visited pages are cached for the duration of the command. Short Spotify rate limits are retried automatically with bounded backoff; when `Retry-After` exceeds five seconds, `spoti` exits immediately with a human-readable retry time instead of holding the terminal on a spinner. For collection commands, `--limit` controls the page size from 1 to 50; artist album pages use Spotify’s maximum of 10. Non-interactive runs display only the first page and never start playback implicitly.
+`spoti like` and `spoti unlike` operate on the currently playing track. While a podcast or audiobook plays, they work as described in [Podcasts and audiobooks](#podcasts-and-audiobooks). Advertisements, local files, and unavailable items are ignored safely. `spoti library albums` and `spoti library artists` browse your saved albums and the artists you follow, and selecting one plays it. For `spoti podcast`, `spoti library podcasts`, `spoti library episodes`, `spoti audiobook`, and `spoti library audiobooks`, see [Podcasts and audiobooks](#podcasts-and-audiobooks). `spoti save album <query>` and `spoti unsave album <query>` change your saved albums. `spoti follow artist|playlist <query>` and `spoti unfollow artist|playlist <query>` follow or unfollow an artist or playlist; follow searches Spotify, while `unfollow playlist` takes a displayed number from `spoti playlist list` or a name among your own playlists. Pass `--first` to skip the choice among search results. `spoti unfollow playlist` refuses playlists you own, because Spotify deletes a playlist when its owner unfollows it. Following and unfollowing need Spotify's follow scopes. If your saved credentials lack them, run `spoti login` again when prompted. `spoti top tracks|artists` browses Spotify's affinity rankings, which estimate your top items over a time window rather than report exact play counts. Use `--range short|medium|long` (default `medium`): short covers about 4 weeks, medium about 6 months, and long about 1 year. The CLI page title shows the selected range. Artist albums, podcast episodes, `spoti playlist list`, `spoti library tracks`, `spoti library albums`, `spoti library artists`, `spoti library podcasts`, `spoti library episodes`, `spoti library audiobooks`, audiobook chapters, `spoti library recent`, and `spoti top` use paginated browsers: enter a displayed number to select it, `n` for the next page, `p` for the previous page, or press Enter to go back or leave playback unchanged. Pages are requested only when needed, and previously visited pages are cached for the duration of the command. Short Spotify rate limits are retried automatically with bounded backoff; when `Retry-After` exceeds five seconds, `spoti` exits immediately with a human-readable retry time instead of holding the terminal on a spinner. For collection commands, `--limit` controls the page size from 1 to 50; artist album pages use Spotify’s maximum of 10. Non-interactive runs display only the first page and never start playback implicitly.
 
 Check for updates or install the latest npm release:
 
@@ -432,10 +432,10 @@ spoti play audiobook "The Alaskans" --track 4  # chapter 4
 
 ```bash
 spoti podcast "Flow Podcast"    # list its episodes, then play one
-spoti podcasts                  # your saved podcasts, then their episodes
-spoti episodes                  # the episodes saved to Your Episodes
+spoti library podcasts          # your saved podcasts, then their episodes
+spoti library episodes          # the episodes saved to Your Episodes
 spoti audiobook "The Alaskans"  # list its chapters, then play one
-spoti audiobooks                # your saved audiobooks, then their chapters
+spoti library audiobooks        # your saved audiobooks, then their chapters
 ```
 
 Each list shows the length and how far you listened: `stopped at 10:00` or `played`. Episode lists also show the release date. Podcast lists mark video podcasts with `video`, as in `Flow Podcast · video · 1516 episodes`.
@@ -469,7 +469,7 @@ These commands work as they do for songs: `spoti now`, `spoti now --watch`, `spo
 Some commands do not apply to podcasts and audiobooks:
 
 - `spoti lyrics` reports that podcasts and audiobooks have no lyrics.
-- `spoti add`, and `a` on **Player**, add only songs to playlists.
+- `spoti playlist add`, and `a` on **Player**, add only songs to playlists.
 - Spotify does not repeat one episode or a whole podcast. `spoti repeat track` and `spoti repeat context` explain this.
 - Spotify does not go back from the first episode of a podcast or from an episode that plays alone. `spoti previous` explains this.
 
@@ -509,12 +509,35 @@ i     interactive  p     play       pa    pause
 ly    lyrics       r     resume       np    now        q     queue      s     search
 vol   volume       sk    seek        rst  restart     alb   album
 art   artist       dev   device     app   launch
-pl    playlist     pls   playlists   rep   repeat
-rec   recent       n     next        prev  previous
-tt    top tracks   ta    top artists  pod   podcast
+pl    playlist     rep   repeat      n     next
+prev  previous     tt    top tracks  ta    top artists
+pod   podcast
 ```
 
 `devices` and `devs` also remain aliases for `device`.
+
+### Commands renamed in 1.20.0
+
+spoti 1.20.0 groups the playlist and library commands under `spoti playlist` and `spoti library`. Run either one alone to list its commands. The old names still work, but `--help` and shell completions no longer show them. The first time you run an old name, spoti prints its new name to stderr.
+
+| Before 1.20.0 | Now |
+| --- | --- |
+| `spoti playlists`, `spoti pls` | `spoti playlist list` |
+| `spoti playlist-create` | `spoti playlist create` |
+| `spoti playlist-edit` | `spoti playlist edit` |
+| `spoti playlist-move` | `spoti playlist move` |
+| `spoti playlist-remove` | `spoti playlist remove` |
+| `spoti undo` | `spoti playlist undo` |
+| `spoti add` | `spoti playlist add` |
+| `spoti liked` | `spoti library tracks` |
+| `spoti albums` | `spoti library albums` |
+| `spoti following` | `spoti library artists` |
+| `spoti podcasts` | `spoti library podcasts` |
+| `spoti episodes` | `spoti library episodes` |
+| `spoti audiobooks` | `spoti library audiobooks` |
+| `spoti recent`, `spoti rec` | `spoti library recent` |
+
+`spoti playlist <name>` still shows a playlist, as `spoti playlist show <name>` does. To show a playlist whose name starts with one of the playlist commands, such as "list" or "create", use `spoti playlist show`.
 
 ### Shell completions
 

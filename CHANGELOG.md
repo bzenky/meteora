@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Playlist commands are grouped under `spoti playlist`: `list`, `show`, `create`, `edit`, `move`, `remove`, `undo`, and `add`. Library commands are grouped under `spoti library`: `tracks`, `albums`, `artists`, `podcasts`, `episodes`, `audiobooks`, and `recent`. Run `spoti playlist` or `spoti library` alone to list them. `spoti playlist <name>` still shows a playlist.
+- The old names, such as `spoti liked`, `spoti playlists`, and `spoti playlist-create`, still work, but `--help` and shell completions no longer show them. The first time you run an old name, spoti prints its new name. The README lists every old name and its replacement.
+
+### Fixed
+
+- The interactive Lyrics screen no longer shows the previous song's lyrics after you play something from Search or Library. It shows "Loading the next song…" until Spotify reports the new song, and asks LRCLIB only for the new song's lyrics.
+- zsh completion now completes after the first word, such as `spoti config set` keys and the options of each command. Before, it completed only command names.
+
 ## [1.19.0] - 2026-12-05
 
 ### Added
