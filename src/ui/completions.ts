@@ -40,7 +40,13 @@ _spoti_completion() {
       fi
       case "\${COMP_WORDS[2]}" in
         list) COMPREPLY=( $(compgen -W "-l --limit -h --help" -- "$cur") ) ;;
-        create) COMPREPLY=( $(compgen -W "--public -h --help" -- "$cur") ) ;;
+        create)
+          case "\${COMP_WORDS[COMP_CWORD-1]}" in
+            --from) COMPREPLY=( $(compgen -W "top recent liked" -- "$cur") ) ;;
+            --range|-r) COMPREPLY=( $(compgen -W "short medium long" -- "$cur") ) ;;
+            *) COMPREPLY=( $(compgen -W "--public --from --limit -l --range -r -h --help" -- "$cur") ) ;;
+          esac
+          ;;
         edit) COMPREPLY=( $(compgen -W "--name --description --public --private -h --help" -- "$cur") ) ;;
         remove) COMPREPLY=( $(compgen -W "--yes -h --help" -- "$cur") ) ;;
         add) COMPREPLY=( $(compgen -W "--search --first -h --help" -- "$cur") ) ;;
@@ -223,7 +229,7 @@ _spoti() {
             (( CURRENT-- ))
             case "$words[1]" in
               list) _arguments '(-l --limit)'{-l,--limit}'[number of items per page]:number:' ;;
-              create) _arguments '--public[make the playlist public]' '*:playlist name:' ;;
+              create) _arguments '--public[make the playlist public]' '--from[add your top, recent, or liked tracks]:source:(top recent liked)' '(-l --limit)'{-l,--limit}'[with --from, how many tracks to add]:number:' '(-r --range)'{-r,--range}'[with --from top, short, medium, or long term]:range:(short medium long)' '*:playlist name:' ;;
               edit) _arguments '--name[set the playlist name]:name:' '--description[set the playlist description]:description:' '(--public --private)--public[make the playlist public]' '(--public --private)--private[make the playlist private]' '*:playlist:' ;;
               move) _arguments '1:playlist:' '2:current position:' '3:new position:' ;;
               remove) _arguments '--yes[skip the confirmation prompt]' '1:playlist:' '2:position:' ;;
@@ -355,6 +361,9 @@ complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_s
 complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from add' -l first -d 'Select first matches without prompting'
 complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from add' -l search -r -d 'Search for a track to add'
 complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -l public -d 'Make the playlist public'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -l from -x -a 'top recent liked' -d 'Add your top, recent, or liked tracks'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -s l -l limit -r -d 'With --from, how many tracks to add'
+complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -s r -l range -x -a 'short medium long' -d 'With --from top, the time range'
 complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l name -r -d 'Set the playlist name'
 complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l description -r -d 'Set the playlist description'
 complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l public -d 'Make the playlist public'

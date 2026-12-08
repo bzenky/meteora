@@ -155,6 +155,8 @@ describe('generateCompletionScript', () => {
       expect(script).toMatch(/(?:--public|-l public)/);
       expect(script).toMatch(/(?:--private|-l private)/);
       expect(script).toMatch(/(?:--description|-l description)/);
+      expect(script).toMatch(/(?:--from|-l from)/);
+      expectWords(script, ['recent', 'liked', 'short', 'medium', 'long']);
       expectWords(script, ['bash', 'zsh', 'fish']);
       expect(script).not.toContain('--json');
     }

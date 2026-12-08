@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `spoti playlist create <name> --from top|recent|liked` creates a playlist from your top tracks, your recently played tracks, or your newest liked tracks. It adds 50 tracks by default; `--limit` takes 1 to 100. `--from top` covers the last 4 weeks, and `--range medium` or `--range long` covers about 6 months or a year. Each song is added once, local files are skipped, and nothing is created when the source has no tracks.
+
 ### Changed
 
 - Playlist commands are grouped under `spoti playlist`: `list`, `show`, `create`, `edit`, `move`, `remove`, `undo`, and `add`. Library commands are grouped under `spoti library`: `tracks`, `albums`, `artists`, `podcasts`, `episodes`, `audiobooks`, and `recent`. Run `spoti playlist` or `spoti library` alone to list them. `spoti playlist <name>` still shows a playlist.

@@ -912,17 +912,95 @@ export function createProgram(dependencies: AppDependencies): Command {
       dependencies.output.log(`▶ Playing playlist ${safe(selected.name)}`);
     });
 
+  /** Pages through a source until `limit` distinct Spotify tracks are found or the source ends. */
+  const collectTracks = async <Token>(
+    loadPage: (token?: Token) => Promise<Page<Track, Token>>,
+    limit: number,
+  ): Promise<Track[]> => {
+    const tracks = new Map<string, Track>();
+    let token: Token | undefined;
+    do {
+      const page = await loadPage(token);
+      for (const track of page.items) {
+        if (tracks.size < limit && track.uri.startsWith('spotify:track:')) tracks.set(track.uri, track);
+      }
+      token = page.nextToken ?? undefined;
+    } while (tracks.size < limit && token !== undefined);
+    return [...tracks.values()];
+  };
+
+  const loadSourceTracks = (source: PlaylistSource, limit: number, range: TopRange): Promise<Track[]> => {
+    const pageSize = 50;
+    switch (source) {
+      case 'top':
+        return collectTracks(
+          (token?: OffsetToken) => dependencies.library.getTopTracksPage(token, TOP_RANGES[range].value, pageSize),
+          limit,
+        );
+      case 'recent':
+        return collectTracks(async (token?: RecentCursorToken) => {
+          const page = await dependencies.recent.getRecentlyPlayedPage(token, pageSize);
+          return { ...page, items: page.items.map((item) => item.track) };
+        }, limit);
+      case 'liked':
+        return collectTracks(async (token?: OffsetToken) => {
+          const page = await dependencies.library.getLikedTracksPage(token, pageSize);
+          return { ...page, items: page.items.map((item) => item.track) };
+        }, limit);
+    }
+  };
+
   playlistGroup
     .command('create')
-    .description('Create a Spotify playlist')
+    .description('Create a Spotify playlist, empty or from your top, recent, or liked tracks')
     .argument('<name...>', 'playlist name')
     .option('--public', 'make the playlist public')
-    .action(async (nameParts: string[], options: { public?: boolean }) => {
-      const playlist = await dependencies.playlist.createPlaylist(nameParts.join(' '), options.public);
-      dependencies.output.log(
-        `✓ Created ${options.public ? 'public' : 'private'} playlist ${safe(playlist.name)}`,
-      );
-    });
+    .option('--from <source>', 'add your top, recent, or liked tracks')
+    .option('-l, --limit <number>', `with --from, how many tracks to add, up to 100 (default ${PLAYLIST_FILL_DEFAULT})`, parsePlaylistFillLimit)
+    .option('-r, --range <range>', 'with --from top: short (~4 weeks, the default), medium (~6 months), or long (~1 year)')
+    .action(
+      async (
+        nameParts: string[],
+        options: { public?: boolean; from?: string; limit?: number; range?: string },
+      ) => {
+        const source = options.from === undefined ? undefined : parsePlaylistSource(options.from);
+        if (!source && (options.limit !== undefined || options.range !== undefined)) {
+          throw new ConfigurationError('--limit and --range need --from top, recent, or liked.');
+        }
+        if (options.range !== undefined && source !== 'top') {
+          throw new ConfigurationError('--range works only with --from top.');
+        }
+        const range = options.range === undefined ? 'short' : parseTopRange(options.range);
+        const sourceLabel = source === 'top' ? `top tracks of the last ${TOP_RANGES[range].since}`
+          : source === 'recent' ? 'recently played tracks' : 'liked tracks';
+
+        const tracks = source
+          ? await runTask(`Loading your ${sourceLabel}…`, () =>
+            loadSourceTracks(source, options.limit ?? PLAYLIST_FILL_DEFAULT, range))
+          : [];
+        if (source && tracks.length === 0) {
+          throw new AppError(`You have no ${sourceLabel} to add, so spoti did not create the playlist.`);
+        }
+
+        const visibility = options.public ? 'public' : 'private';
+        const playlist = await dependencies.playlist.createPlaylist(nameParts.join(' '), options.public);
+        if (tracks.length === 0) {
+          dependencies.output.log(`✓ Created ${visibility} playlist ${safe(playlist.name)}`);
+          return;
+        }
+        try {
+          await runTask('Adding tracks…', () =>
+            dependencies.playlist.addItems(playlist.id, tracks.map((track) => track.uri)));
+        } catch (error) {
+          throw new AppError(
+            `Created ${visibility} playlist ${safe(playlist.name)}, but adding its tracks failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+        dependencies.output.log(
+          `✓ Created ${visibility} playlist ${safe(playlist.name)} with ${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'} from your ${sourceLabel}`,
+        );
+      },
+    );
 
   const resolveOwnedPlaylist = async (query: string): Promise<Playlist | null> => {
     let playlist: Playlist | null | undefined;
@@ -1572,24 +1650,13 @@ export function createProgram(dependencies: AppDependencies): Command {
   const browseTopItems =
     (type: 'tracks' | 'artists') =>
     async (options: { range: string; limit: number }) => {
-      const ranges: Record<string, TopItemsRange> = {
-        short: 'short_term',
-        medium: 'medium_term',
-        long: 'long_term',
-      };
-      const rangeLabels: Record<string, string> = {
-        short: 'short term (~4 weeks)',
-        medium: 'medium term (~6 months)',
-        long: 'long term (~1 year)',
-      };
-      const range = ranges[options.range.toLocaleLowerCase()];
-      if (!range) {
-        throw new ConfigurationError('Choose a top-items range: short, medium, or long.');
-      }
+      const rangeKey = parseTopRange(options.range);
+      const range = TOP_RANGES[rangeKey].value;
+      const rangeLabel = TOP_RANGES[rangeKey].title;
 
       if (type === 'tracks') {
         const browser = createCollectionBrowser<Track, OffsetToken>({
-          title: `Top tracks · ${rangeLabels[options.range.toLocaleLowerCase()]}`,
+          title: `Top tracks · ${rangeLabel}`,
           loadPage: (token) =>
             runTask('Loading top tracks…', () =>
               dependencies.library.getTopTracksPage(token, range, options.limit),
@@ -1604,7 +1671,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       }
 
       const browser = createCollectionBrowser<Artist, OffsetToken>({
-        title: `Top artists · ${rangeLabels[options.range.toLocaleLowerCase()]}`,
+        title: `Top artists · ${rangeLabel}`,
         loadPage: (token) =>
           runTask('Loading top artists…', () =>
             dependencies.library.getTopArtistsPage(token, range, options.limit),
@@ -2116,6 +2183,38 @@ function parseTrackNumber(value: string): number {
     throw new Error('Track number must be a whole number from 1.');
   }
   return track;
+}
+
+type PlaylistSource = 'top' | 'recent' | 'liked';
+type TopRange = 'short' | 'medium' | 'long';
+
+const PLAYLIST_FILL_DEFAULT = 50;
+
+/** `title` labels `spoti top` pages; `since` ends "your top tracks of the last …". */
+const TOP_RANGES: Readonly<Record<TopRange, { value: TopItemsRange; title: string; since: string }>> = {
+  short: { value: 'short_term', title: 'short term (~4 weeks)', since: '4 weeks' },
+  medium: { value: 'medium_term', title: 'medium term (~6 months)', since: '6 months' },
+  long: { value: 'long_term', title: 'long term (~1 year)', since: 'year' },
+};
+
+function parseTopRange(value: string): TopRange {
+  const range = value.toLocaleLowerCase();
+  if (range === 'short' || range === 'medium' || range === 'long') return range;
+  throw new ConfigurationError('Choose a top-items range: short, medium, or long.');
+}
+
+function parsePlaylistSource(value: string): PlaylistSource {
+  const source = value.toLocaleLowerCase();
+  if (source === 'top' || source === 'recent' || source === 'liked') return source;
+  throw new ConfigurationError('Choose what to fill the playlist with: --from top, recent, or liked.');
+}
+
+function parsePlaylistFillLimit(value: string): number {
+  const limit = /^\d+$/.test(value) ? Number(value) : Number.NaN;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error('Limit must be an integer between 1 and 100.');
+  }
+  return limit;
 }
 
 function parseCollectionLimit(value: string): number {

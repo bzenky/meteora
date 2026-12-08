@@ -128,6 +128,8 @@ function dependencies() {
     library: {
       getLikedTracks: vi.fn(),
       getLikedTracksPage: vi.fn(),
+      getTopTracksPage: vi.fn(),
+      getTopArtistsPage: vi.fn(),
       getSavedAlbumsPage: vi.fn(),
       getFollowedArtistsPage: vi.fn(),
       getSavedShowsPage: vi.fn(),
@@ -808,6 +810,129 @@ describe('CLI application', () => {
 
     expect(deps.playlist.createPlaylist).toHaveBeenCalledWith('Road trip', true);
     expect(deps.messages).toContain('✓ Created public playlist Road trip');
+  });
+
+  describe('playlist create --from', () => {
+    const numbered = (count: number, from = 1): Track[] =>
+      Array.from({ length: count }, (_, index) => ({
+        ...track,
+        id: `t${from + index}`,
+        uri: `spotify:track:t${from + index}`,
+        name: `Song ${from + index}`,
+      }));
+
+    function created(deps: ReturnType<typeof dependencies>, name = 'Dec 2026') {
+      vi.mocked(deps.playlist.createPlaylist).mockResolvedValue({ ...playlist, id: 'new', name });
+    }
+
+    it('adds your top 50 tracks of the last 4 weeks by default', async () => {
+      const deps = dependencies();
+      created(deps);
+      vi.mocked(deps.library.getTopTracksPage).mockResolvedValue({ items: numbered(50), nextToken: { offset: 50 }, total: 99 });
+
+      await run(['playlist', 'create', 'Dec', '2026', '--from', 'top'], deps);
+
+      expect(deps.library.getTopTracksPage).toHaveBeenCalledExactlyOnceWith(undefined, 'short_term', 50);
+      expect(deps.playlist.createPlaylist).toHaveBeenCalledWith('Dec 2026', undefined);
+      expect(deps.playlist.addItems).toHaveBeenCalledWith('new', numbered(50).map((item) => item.uri));
+      expect(deps.messages).toContain(
+        '✓ Created private playlist Dec 2026 with 50 tracks from your top tracks of the last 4 weeks',
+      );
+    });
+
+    it('takes another range and limit for top tracks, paging past 50', async () => {
+      const deps = dependencies();
+      created(deps);
+      vi.mocked(deps.library.getTopTracksPage)
+        .mockResolvedValueOnce({ items: numbered(50), nextToken: { offset: 50 }, total: 99 })
+        .mockResolvedValueOnce({ items: numbered(49, 51), nextToken: null, total: 99 });
+
+      await run(['playlist', 'create', 'Year', '--from', 'top', '--range', 'long', '--limit', '70', '--public'], deps);
+
+      expect(deps.library.getTopTracksPage).toHaveBeenNthCalledWith(2, { offset: 50 }, 'long_term', 50);
+      expect(vi.mocked(deps.playlist.addItems).mock.calls[0]?.[1]).toHaveLength(70);
+      expect(deps.messages).toContain(
+        '✓ Created public playlist Dec 2026 with 70 tracks from your top tracks of the last year',
+      );
+    });
+
+    it('adds each recently played song once and skips local files', async () => {
+      const deps = dependencies();
+      created(deps);
+      const [first, second] = numbered(2);
+      const local = { ...track, uri: 'spotify:local:Artist:Album:Song:180' };
+      vi.mocked(deps.recent.getRecentlyPlayedPage).mockResolvedValue({
+        items: [first, second, first, local].map((item) => ({ playedAt: '2026-12-08T10:00:00Z', track: item! })),
+        nextToken: null,
+      });
+
+      await run(['playlist', 'create', 'Dec', '2026', '--from', 'recent'], deps);
+
+      expect(deps.playlist.addItems).toHaveBeenCalledWith('new', [first!.uri, second!.uri]);
+      expect(deps.messages).toContain('✓ Created private playlist Dec 2026 with 2 tracks from your recently played tracks');
+    });
+
+    it('stops loading liked tracks once it has enough', async () => {
+      const deps = dependencies();
+      created(deps);
+      vi.mocked(deps.library.getLikedTracksPage).mockResolvedValue({
+        items: numbered(50).map((item) => ({ addedAt: '2026-12-01T00:00:00Z', track: item })),
+        nextToken: { offset: 50 },
+        total: 400,
+      });
+
+      await run(['playlist', 'create', 'Liked', '--from', 'liked', '-l', '3'], deps);
+
+      expect(deps.library.getLikedTracksPage).toHaveBeenCalledOnce();
+      expect(deps.playlist.addItems).toHaveBeenCalledWith('new', numbered(3).map((item) => item.uri));
+    });
+
+    it('does not create a playlist when the source has no tracks', async () => {
+      const deps = dependencies();
+      vi.mocked(deps.recent.getRecentlyPlayedPage).mockResolvedValue({ items: [], nextToken: null });
+
+      await expect(run(['playlist', 'create', 'Empty', '--from', 'recent'], deps)).rejects.toThrow(
+        'You have no recently played tracks to add, so spoti did not create the playlist.',
+      );
+      expect(deps.playlist.createPlaylist).not.toHaveBeenCalled();
+    });
+
+    it('names the created playlist when adding its tracks fails', async () => {
+      const deps = dependencies();
+      created(deps);
+      vi.mocked(deps.library.getTopTracksPage).mockResolvedValue({ items: numbered(2), nextToken: null, total: 2 });
+      vi.mocked(deps.playlist.addItems).mockRejectedValue(new Error('Spotify is down'));
+
+      await expect(run(['playlist', 'create', 'Dec', '2026', '--from', 'top'], deps)).rejects.toThrow(
+        'Created private playlist Dec 2026, but adding its tracks failed: Spotify is down',
+      );
+    });
+
+    it.each([
+      [['--from', 'saved'], 'Choose what to fill the playlist with: --from top, recent, or liked.'],
+      [['--limit', '10'], '--limit and --range need --from top, recent, or liked.'],
+      [['--from', 'liked', '--range', 'long'], '--range works only with --from top.'],
+      [['--from', 'top', '--range', 'forever'], 'Choose a top-items range: short, medium, or long.'],
+      [['--from', 'top', '--limit', '101'], 'Limit must be an integer between 1 and 100.'],
+    ])('rejects %j before creating anything', async (options, message) => {
+      const deps = dependencies();
+
+      await expect(run(['playlist', 'create', 'Mix', ...options], deps)).rejects.toThrow(message);
+      expect(deps.playlist.createPlaylist).not.toHaveBeenCalled();
+    });
+  });
+
+  it.each([
+    ['short', 'Top tracks · short term (~4 weeks)'],
+    ['long', 'Top tracks · long term (~1 year)'],
+  ])('titles top tracks for the %s range', async (range, title) => {
+    const deps = dependencies();
+    vi.mocked(deps.library.getTopTracksPage).mockResolvedValue({ items: [track], nextToken: null, total: 1 });
+    deps.choosePageAction.mockResolvedValue({ type: 'empty' });
+
+    await run(['top', 'tracks', '--range', range], deps);
+
+    expect(deps.messages.join('\n')).toContain(title);
   });
 
   it('edits an owned playlist selected by its numeric position', async () => {
