@@ -2,7 +2,7 @@
 
 A local-first command-line client for controlling Spotify through Spotify Connect.
 
-[Website](https://spoti.bzenky.dev/) · [npm](https://www.npmjs.com/package/@bzenky/meteora) · [Releases](https://github.com/bzenky/meteora/releases)
+[Website](https://meteora.bzenky.dev/) · [npm](https://www.npmjs.com/package/@bzenky/meteora) · [Releases](https://github.com/bzenky/meteora/releases)
 
 > **Goodbye for now.** Meteora (formerly spoti) is resting. Spotify's updated Developer Terms, in effect from January 7, 2027, took away lyrics and the old name, so 2.0.0 is the last release for now. It still works, and issues stay open to read, but no new features are planned. Thank you for every play, search, and bug report. Maybe one day we come back to it.
 
