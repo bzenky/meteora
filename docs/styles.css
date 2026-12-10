@@ -103,7 +103,13 @@ h1 span { color: var(--green); }
 
 .terminal-wrap, .mini-terminal { position: relative; z-index: 1; margin: 0; border: 1px solid #344139; border-radius: .65rem; background: #080b09; box-shadow: 0 35px 80px rgba(0, 0, 0, .45), 0 0 0 1px rgba(84, 229, 133, .035); overflow: hidden; }
 .terminal-wrap { transform: perspective(1200px) rotateY(-1.5deg) rotateX(1deg); }
-.tui-screenshot { display: block; width: 100%; height: auto; background: #0c0013; }
+.player-screen { font: clamp(.62rem, 1vw, .76rem)/1.6 var(--mono); }
+.player-now { display: flex; gap: 1.1rem; align-items: center; margin: 1.4rem 0 1.6rem; }
+.player-now p { margin: 0 0 .2rem; }
+.player-art { flex: none; width: 6.5rem; aspect-ratio: 1; border-radius: .2rem; background: radial-gradient(circle at 30% 30%, #74f39a 0, #2c8f55 30%, #0c301a 65%), #0c301a; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.player-progress { display: flex; gap: .6rem; align-items: center; margin-top: .8rem !important; color: #d5dcd7; }
+.player-progress .bar { width: clamp(6rem, 16vw, 12rem); height: 2px; background: #344139; }
+.player-progress .bar span { display: block; width: 36%; height: 100%; background: var(--green); }
 .terminal-bar { position: relative; display: flex; gap: .46rem; align-items: center; height: 42px; padding: 0 1rem; border-bottom: 1px solid #29332d; background: #131a16; }
 .terminal-bar span { width: .64rem; height: .64rem; border-radius: 50%; background: #526058; }
 .terminal-bar span:first-child { background: #d76b61; }

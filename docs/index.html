@@ -71,13 +71,27 @@
         </div>
 
         <figure class="terminal-wrap" aria-labelledby="player-caption">
-          <img
-            class="tui-screenshot"
-            src="images/meteora-interactive.png"
-            alt="meteora Player playing Born and Raised - Reprise by John Mayer, with album artwork, playback progress, saved-track status, and keyboard controls"
-            width="1022"
-            height="554"
-          >
+          <div class="terminal-bar" aria-hidden="true">
+            <span></span><span></span><span></span>
+            <p>meteora — player</p>
+          </div>
+          <div class="mini-screen player-screen" role="img" aria-label="Illustrative meteora Player playing Night Drive by Example Artist, with album artwork, playback progress, liked status, and keyboard controls">
+            <b class="tui-brand">meteora</b>
+            <p class="tui-nav"><b>[1] Player</b> <span>[/] Search</span> <span>[q] Queue</span> <span>[d] Devices</span> <span>[l] Library</span> <span>[?] Help</span></p>
+            <div class="player-now">
+              <div class="player-art" aria-hidden="true"></div>
+              <div>
+                <p><b class="current-line">▶ Night Drive</b></p>
+                <p class="dim">Example Artist · Open Window</p>
+                <p class="player-progress">1:24 <span class="bar"><span></span></span> 3:56</p>
+                <p class="current-line">♥ Liked</p>
+              </div>
+            </div>
+            <p class="dim">Volume: 65% · Shuffle: Off · Repeat: Off</p>
+            <p class="dim">Device: My Computer</p>
+            <p class="dim shortcut footer">[space] Play/Pause · [n/p] Track · [←/→] Seek · [-/+] Volume</p>
+            <p class="dim shortcut">[s] Shuffle · [r] Repeat · [h] Unlike · [a] Add · [?] Help · [x] Exit</p>
+          </div>
           <figcaption id="player-caption">The interactive Player, with album artwork in supported terminals.</figcaption>
         </figure>
       </div>
