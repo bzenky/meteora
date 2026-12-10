@@ -1,10 +1,10 @@
 {
-  "name": "@bzenky/spoti",
-  "version": "1.20.0",
+  "name": "@bzenky/meteora",
+  "version": "2.0.0",
   "description": "A local-first command-line client for controlling Spotify",
   "type": "module",
   "bin": {
-    "spoti": "dist/cli.js"
+    "meteora": "dist/cli.js"
   },
   "files": [
     "dist",
@@ -19,11 +19,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bzenky/spoti.git"
+    "url": "git+https://github.com/bzenky/meteora.git"
   },
   "homepage": "https://spoti.bzenky.dev/",
   "bugs": {
-    "url": "https://github.com/bzenky/spoti/issues"
+    "url": "https://github.com/bzenky/meteora/issues"
   },
   "scripts": {
     "dev": "tsx src/cli.ts",

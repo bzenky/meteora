@@ -12,6 +12,6 @@ Only the latest published version receives security fixes. After `1.0.0`, securi
 
 ## Credential model
 
-`spoti` uses Authorization Code with PKCE and does not use or accept a Spotify client secret. Each user saves a public Spotify application client ID with `spoti setup`; `SPOTIFY_CLIENT_ID` remains available as an explicit environment override.
+`meteora` uses Authorization Code with PKCE and does not use or accept a Spotify client secret. Each user saves a public Spotify application client ID with `meteora setup`; `SPOTIFY_CLIENT_ID` remains available as an explicit environment override.
 
-Tokens are stored outside the project directory. On POSIX systems, the credential directory and file are created with user-only permissions. Run `spoti config path` to locate the adjacent configuration directory on the active platform. Never include the credential file or an npm authentication token in a report.
+Tokens are stored outside the project directory. On POSIX systems, the credential directory and file are created with user-only permissions. Run `meteora config path` to locate the adjacent configuration directory on the active platform. Never include the credential file or an npm authentication token in a report.

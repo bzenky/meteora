@@ -11,7 +11,7 @@ import type { DeviceService } from './device.service.js';
 import { mapNowPlaying } from './mappers.js';
 import { resumePositionMs, type CurrentPlayback, type Episode, type RepeatMode } from './models.js';
 
-/** How long after starting an episode spoti checks that the device really started it. */
+/** How long after starting an episode meteora checks that the device really started it. */
 export const EPISODE_START_CHECK_MS = 4_000;
 
 const sleep = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));

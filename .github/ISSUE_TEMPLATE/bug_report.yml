@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible spoti problem
+description: Report a reproducible meteora problem
 title: "[Bug]: "
 labels: [bug]
 body:
@@ -9,8 +9,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: spoti version
-      placeholder: Output of spoti --version
+      label: meteora version
+      placeholder: Output of meteora --version
     validations:
       required: true
   - type: input

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { hasOnlyKeys, isIntegerInRange, isNonEmptyString, isRecord } from '../utils/validate.js';
 import { getConfigDirectory } from './credentials.js';
 
-/** The one playlist track removal that `spoti playlist undo` and the TUI's `u` key can put back. */
+/** The one playlist track removal that `meteora playlist undo` and the TUI's `u` key can put back. */
 export interface PlaylistRemoval {
   version: 1;
   playlistId: string;

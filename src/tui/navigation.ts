@@ -1,6 +1,5 @@
 export type TuiScreen =
   | 'player'
-  | 'lyrics'
   | 'search'
   | 'queue'
   | 'devices'
@@ -21,7 +20,6 @@ export interface ShortcutHelp {
 
 export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { screen: 'player', key: '1', label: 'Player' },
-  { screen: 'lyrics', key: 'y', label: 'Lyrics' },
   { screen: 'search', key: '/', label: 'Search' },
   { screen: 'queue', key: 'q', label: 'Queue' },
   { screen: 'devices', key: 'd', label: 'Devices' },
@@ -40,14 +38,6 @@ export const PLAYER_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: 'h', description: 'Like or unlike the current track, or save or remove the current episode' },
   { keys: 'a', description: 'Add the current track to a playlist' },
   { keys: 'Ctrl+R', description: 'Refresh playback' },
-];
-
-export const LYRICS_SHORTCUTS: readonly ShortcutHelp[] = [
-  { keys: '↑ / ↓', description: 'Scroll lyrics manually' },
-  { keys: 'f', description: 'Resume following synced lyrics' },
-  { keys: 'Enter', description: 'Retry after an LRCLIB error' },
-  { keys: 'Esc', description: 'Return to Player' },
-  ...PLAYER_SHORTCUTS.filter((shortcut) => shortcut.keys !== 'a'),
 ];
 
 export const SEARCH_SHORTCUTS: readonly ShortcutHelp[] = [
@@ -111,9 +101,9 @@ export const HELP_SHORTCUTS: readonly ShortcutHelp[] = [
 
 export const GLOBAL_SHORTCUTS: readonly ShortcutHelp[] = [
   { keys: 'Esc', description: 'Back, or exit from Player' },
-  { keys: 'x', description: 'Exit spoti from Player or Help' },
-  { keys: 'Ctrl+X', description: 'Exit spoti from any other screen' },
-  { keys: 'Ctrl+C', description: 'Exit spoti' },
+  { keys: 'x', description: 'Exit meteora from Player or Help' },
+  { keys: 'Ctrl+X', description: 'Exit meteora from any other screen' },
+  { keys: 'Ctrl+C', description: 'Exit meteora' },
 ];
 
 export function getNavigationScreen(input: string): TuiScreen | undefined {

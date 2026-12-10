@@ -1,12 +1,12 @@
 export type CompletionShell = 'bash' | 'zsh' | 'fish';
 
-const bashCompletion = `# bash completion for spoti
-_spoti_completion() {
+const bashCompletion = `# bash completion for meteora
+_meteora_completion() {
   local cur command
   cur="\${COMP_WORDS[COMP_CWORD]}"
   command="\${COMP_WORDS[1]}"
 
-  local commands="setup login logout status config interactive now open launch lyrics pause resume next previous device seek restart volume queue shuffle repeat album artist playlist library like unlike podcast audiobook save unsave follow unfollow top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol devices dev devs pl rep n prev sk rst app alb art pod"
+  local commands="setup login logout status config interactive now open launch pause resume next previous device seek restart volume queue shuffle repeat album artist playlist library like unlike podcast audiobook save unsave follow unfollow top tt ta update changelog whats-new doctor search play completion i p pa r np q s vol devices dev devs pl rep n prev sk rst app alb art pod"
   local global_options="-h --help -V --version"
 
   if (( COMP_CWORD == 1 )); then
@@ -30,7 +30,7 @@ _spoti_completion() {
     now|np)
       COMPREPLY=( $(compgen -W "-w --watch --short -h --help" -- "$cur") )
       ;;
-    queue|q|album|alb|artist|art|lyrics|ly|podcast|pod|audiobook)
+    queue|q|album|alb|artist|art|podcast|pod|audiobook)
       COMPREPLY=( $(compgen -W "--first -h --help" -- "$cur") )
       ;;
     playlist|pl)
@@ -97,13 +97,13 @@ _spoti_completion() {
   esac
 }
 
-complete -F _spoti_completion spoti
+complete -F _meteora_completion meteora
 `;
 
-const zshCompletion = `#compdef spoti
-# zsh completion for spoti
+const zshCompletion = `#compdef meteora
+# zsh completion for meteora
 
-_spoti() {
+_meteora() {
   local context state line
   local -a commands
   commands=(
@@ -111,12 +111,11 @@ _spoti() {
     'login:log in to Spotify'
     'logout:remove locally stored Spotify credentials'
     'status:show authentication status'
-    'config:view and update spoti configuration'
-    'interactive:open the interactive spoti TUI'
+    'config:view and update meteora configuration'
+    'interactive:open the interactive meteora TUI'
     'now:show the current Spotify playback'
     'open:open the current track in Spotify'
     'launch:open the local Spotify app'
-    'lyrics:show lyrics for the current track or a searched track'
     'pause:pause playback'
     'resume:resume playback'
     'next:skip to the next track'
@@ -148,10 +147,10 @@ _spoti() {
     'top:browse and optionally play your top tracks or artists'
     'tt:browse and optionally play your top tracks'
     'ta:browse and optionally play your top artists'
-    'update:check for or install the latest spoti version'
-    'changelog:show what is new in spoti'
-    'doctor:check the spoti setup, login, and Spotify connection'
-    'whats-new:show what is new in spoti'
+    'update:check for or install the latest meteora version'
+    'changelog:show what is new in meteora'
+    'doctor:check the meteora setup, login, and Spotify connection'
+    'whats-new:show what is new in meteora'
     'search:search Spotify tracks'
     'play:play a track, album, artist, playlist, podcast, episode, or audiobook'
     'completion:print a static shell completion script'
@@ -161,7 +160,6 @@ _spoti() {
     'pa:alias for pause'
     'r:alias for resume'
     'np:alias for now'
-    'ly:alias for lyrics'
     'q:alias for queue'
     's:alias for search'
     'vol:alias for volume'
@@ -182,7 +180,7 @@ _spoti() {
 
   case "$state" in
     command)
-      _describe 'spoti command' commands
+      _describe 'meteora command' commands
       ;;
     arguments)
       case "$words[1]" in
@@ -207,7 +205,7 @@ _spoti() {
         now|np)
           _arguments '(-w --watch)'{-w,--watch}'[continuously refresh playback information]' '--short[print one compact line]'
           ;;
-        queue|q|album|alb|artist|art|lyrics|ly|podcast|pod|audiobook)
+        queue|q|album|alb|artist|art|podcast|pod|audiobook)
           _arguments '--first[select the first result without prompting]' '*:query:'
           ;;
         playlist|pl)
@@ -293,105 +291,104 @@ _spoti() {
   esac
 }
 
-_spoti "$@"
+_meteora "$@"
 `;
 
-const fishCompletion = `# fish completion for spoti
-complete -c spoti -f
-complete -c spoti -s h -l help -d 'Display help'
-complete -c spoti -s V -l version -d 'Display version'
+const fishCompletion = `# fish completion for meteora
+complete -c meteora -f
+complete -c meteora -s h -l help -d 'Display help'
+complete -c meteora -s V -l version -d 'Display version'
 
-function __spoti_needs_command
-  not __fish_seen_subcommand_from setup login logout status config interactive now open launch lyrics pause resume next previous device devices seek restart volume queue shuffle repeat album artist playlist library like unlike podcast audiobook save unsave follow unfollow top tt ta update changelog whats-new doctor search play completion i p pa r np ly q s vol dev devs pl rep n prev sk rst app alb art pod
+function __meteora_needs_command
+  not __fish_seen_subcommand_from setup login logout status config interactive now open launch pause resume next previous device devices seek restart volume queue shuffle repeat album artist playlist library like unlike podcast audiobook save unsave follow unfollow top tt ta update changelog whats-new doctor search play completion i p pa r np q s vol dev devs pl rep n prev sk rst app alb art pod
 end
-complete -c spoti -n __spoti_needs_command -a setup -d 'Save your Spotify application client ID'
-complete -c spoti -n __spoti_needs_command -a login -d 'Log in to Spotify'
-complete -c spoti -n __spoti_needs_command -a logout -d 'Remove locally stored Spotify credentials'
-complete -c spoti -n __spoti_needs_command -a status -d 'Show authentication status'
-complete -c spoti -n __spoti_needs_command -a config -d 'View and update configuration'
-complete -c spoti -n __spoti_needs_command -a interactive -d 'Open the interactive spoti TUI'
-complete -c spoti -n __spoti_needs_command -a now -d 'Show current playback'
-complete -c spoti -n __spoti_needs_command -a open -d 'Open the current track in Spotify'
-complete -c spoti -n __spoti_needs_command -a launch -d 'Open the local Spotify app'
-complete -c spoti -n __spoti_needs_command -a lyrics -d 'Show lyrics for the current or a searched track'
-complete -c spoti -n __spoti_needs_command -a pause -d 'Pause playback'
-complete -c spoti -n __spoti_needs_command -a resume -d 'Resume playback'
-complete -c spoti -n __spoti_needs_command -a next -d 'Skip to the next track'
-complete -c spoti -n __spoti_needs_command -a previous -d 'Return to the previous track'
-complete -c spoti -n __spoti_needs_command -a device -d 'List devices or transfer playback to one'
-complete -c spoti -n __spoti_needs_command -a seek -d 'Seek within the current track'
-complete -c spoti -n __spoti_needs_command -a restart -d 'Restart the current track from the beginning'
-complete -c spoti -n __spoti_needs_command -a volume -d 'Show, set, or adjust volume'
-complete -c spoti -n __spoti_needs_command -a queue -d 'Show or add to the queue'
-complete -c spoti -n __spoti_needs_command -a shuffle -d 'Show or change playback shuffle state'
-complete -c spoti -n __spoti_needs_command -a repeat -d 'Show or change playback repeat mode'
-complete -c spoti -n __spoti_needs_command -a album -d 'Search for an album'
-complete -c spoti -n __spoti_needs_command -a artist -d 'Search for an artist'
-complete -c spoti -n __spoti_needs_command -a playlist -d 'Show, browse, create, edit, and add to your playlists'
-complete -c spoti -n __spoti_needs_command -a library -d 'Browse and play your liked tracks, saved items, followed artists, and recent tracks'
-complete -c spoti -n __spoti_needs_command -a like -d 'Like the current track'
-complete -c spoti -n __spoti_needs_command -a unlike -d 'Unlike the current track'
-complete -c spoti -n __spoti_needs_command -a podcast -d 'Search for a podcast and play one of its episodes'
-complete -c spoti -n __spoti_needs_command -a audiobook -d 'Search for an audiobook and play one of its chapters'
-complete -c spoti -n __spoti_needs_command -a save -d 'Save a searched album, podcast, or audiobook to your library'
-complete -c spoti -n __spoti_needs_command -a unsave -d 'Remove a searched album, podcast, or audiobook from your library'
-complete -c spoti -n __spoti_needs_command -a follow -d 'Follow a searched artist or playlist'
-complete -c spoti -n __spoti_needs_command -a unfollow -d 'Unfollow an artist or a playlist you follow'
-complete -c spoti -n __spoti_needs_command -a top -d 'Browse and optionally play your top tracks or artists'
-complete -c spoti -n __spoti_needs_command -a tt -d 'Browse and optionally play your top tracks'
-complete -c spoti -n __spoti_needs_command -a ta -d 'Browse and optionally play your top artists'
-complete -c spoti -n __spoti_needs_command -a update -d 'Check for or install updates'
-complete -c spoti -n __spoti_needs_command -a changelog -d 'Show what is new in spoti'
-complete -c spoti -n __spoti_needs_command -a doctor -d 'Check setup, login, and connection'
-complete -c spoti -n __spoti_needs_command -a whats-new -d 'Show what is new in spoti'
-complete -c spoti -n __spoti_needs_command -a search -d 'Search Spotify tracks'
-complete -c spoti -n __spoti_needs_command -a play -d 'Play a track, album, artist, playlist, podcast, episode, or audiobook'
-complete -c spoti -n __spoti_needs_command -a completion -d 'Print a shell completion script'
-complete -c spoti -n __spoti_needs_command -a 'i app p pa r np ly q s vol dev devices devs pl rep n prev sk rst alb art pod tt ta' -d 'Command alias'
+complete -c meteora -n __meteora_needs_command -a setup -d 'Save your Spotify application client ID'
+complete -c meteora -n __meteora_needs_command -a login -d 'Log in to Spotify'
+complete -c meteora -n __meteora_needs_command -a logout -d 'Remove locally stored Spotify credentials'
+complete -c meteora -n __meteora_needs_command -a status -d 'Show authentication status'
+complete -c meteora -n __meteora_needs_command -a config -d 'View and update configuration'
+complete -c meteora -n __meteora_needs_command -a interactive -d 'Open the interactive meteora TUI'
+complete -c meteora -n __meteora_needs_command -a now -d 'Show current playback'
+complete -c meteora -n __meteora_needs_command -a open -d 'Open the current track in Spotify'
+complete -c meteora -n __meteora_needs_command -a launch -d 'Open the local Spotify app'
+complete -c meteora -n __meteora_needs_command -a pause -d 'Pause playback'
+complete -c meteora -n __meteora_needs_command -a resume -d 'Resume playback'
+complete -c meteora -n __meteora_needs_command -a next -d 'Skip to the next track'
+complete -c meteora -n __meteora_needs_command -a previous -d 'Return to the previous track'
+complete -c meteora -n __meteora_needs_command -a device -d 'List devices or transfer playback to one'
+complete -c meteora -n __meteora_needs_command -a seek -d 'Seek within the current track'
+complete -c meteora -n __meteora_needs_command -a restart -d 'Restart the current track from the beginning'
+complete -c meteora -n __meteora_needs_command -a volume -d 'Show, set, or adjust volume'
+complete -c meteora -n __meteora_needs_command -a queue -d 'Show or add to the queue'
+complete -c meteora -n __meteora_needs_command -a shuffle -d 'Show or change playback shuffle state'
+complete -c meteora -n __meteora_needs_command -a repeat -d 'Show or change playback repeat mode'
+complete -c meteora -n __meteora_needs_command -a album -d 'Search for an album'
+complete -c meteora -n __meteora_needs_command -a artist -d 'Search for an artist'
+complete -c meteora -n __meteora_needs_command -a playlist -d 'Show, browse, create, edit, and add to your playlists'
+complete -c meteora -n __meteora_needs_command -a library -d 'Browse and play your liked tracks, saved items, followed artists, and recent tracks'
+complete -c meteora -n __meteora_needs_command -a like -d 'Like the current track'
+complete -c meteora -n __meteora_needs_command -a unlike -d 'Unlike the current track'
+complete -c meteora -n __meteora_needs_command -a podcast -d 'Search for a podcast and play one of its episodes'
+complete -c meteora -n __meteora_needs_command -a audiobook -d 'Search for an audiobook and play one of its chapters'
+complete -c meteora -n __meteora_needs_command -a save -d 'Save a searched album, podcast, or audiobook to your library'
+complete -c meteora -n __meteora_needs_command -a unsave -d 'Remove a searched album, podcast, or audiobook from your library'
+complete -c meteora -n __meteora_needs_command -a follow -d 'Follow a searched artist or playlist'
+complete -c meteora -n __meteora_needs_command -a unfollow -d 'Unfollow an artist or a playlist you follow'
+complete -c meteora -n __meteora_needs_command -a top -d 'Browse and optionally play your top tracks or artists'
+complete -c meteora -n __meteora_needs_command -a tt -d 'Browse and optionally play your top tracks'
+complete -c meteora -n __meteora_needs_command -a ta -d 'Browse and optionally play your top artists'
+complete -c meteora -n __meteora_needs_command -a update -d 'Check for or install updates'
+complete -c meteora -n __meteora_needs_command -a changelog -d 'Show what is new in meteora'
+complete -c meteora -n __meteora_needs_command -a doctor -d 'Check setup, login, and connection'
+complete -c meteora -n __meteora_needs_command -a whats-new -d 'Show what is new in meteora'
+complete -c meteora -n __meteora_needs_command -a search -d 'Search Spotify tracks'
+complete -c meteora -n __meteora_needs_command -a play -d 'Play a track, album, artist, playlist, podcast, episode, or audiobook'
+complete -c meteora -n __meteora_needs_command -a completion -d 'Print a shell completion script'
+complete -c meteora -n __meteora_needs_command -a 'i app p pa r np q s vol dev devices devs pl rep n prev sk rst alb art pod tt ta' -d 'Command alias'
 
-complete -c spoti -n '__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from get set reset path unset' -a 'get set reset path unset'
-complete -c spoti -n '__fish_seen_subcommand_from config; and __fish_seen_subcommand_from get set unset' -a 'spotifyClientId defaultDevice watchAfterPlay refreshIntervalMs'
-complete -c spoti -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'
-complete -c spoti -n '__fish_seen_subcommand_from now np' -s w -l watch -d 'Continuously refresh playback information'
-complete -c spoti -n '__fish_seen_subcommand_from now np' -l short -d 'Print one compact line'
-complete -c spoti -n '__fish_seen_subcommand_from queue q album alb artist art podcast pod audiobook' -l first -d 'Select the first result without prompting'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and not __fish_seen_subcommand_from list show create edit move remove undo add' -a 'list show create edit move remove undo add'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and not __fish_seen_subcommand_from list create edit move remove undo add' -l first -d 'Select the first match without prompting'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from list' -s l -l limit -r -d 'Number of items per page'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from add' -l first -d 'Select first matches without prompting'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from add' -l search -r -d 'Search for a track to add'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -l public -d 'Make the playlist public'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -l from -x -a 'top recent liked' -d 'Add your top, recent, or liked tracks'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -s l -l limit -r -d 'With --from, how many tracks to add'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -s r -l range -x -a 'short medium long' -d 'With --from top, the time range'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l name -r -d 'Set the playlist name'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l description -r -d 'Set the playlist description'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l public -d 'Make the playlist public'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l private -d 'Make the playlist private'
-complete -c spoti -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from remove' -l yes -d 'Skip the confirmation prompt'
-complete -c spoti -n '__fish_seen_subcommand_from library; and not __fish_seen_subcommand_from tracks albums artists podcasts episodes audiobooks recent' -a 'tracks albums artists podcasts episodes audiobooks recent'
-complete -c spoti -n '__fish_seen_subcommand_from library; and __fish_seen_subcommand_from tracks albums artists podcasts episodes audiobooks recent' -s l -l limit -r -d 'Number of items per page'
-complete -c spoti -n '__fish_seen_subcommand_from save unsave follow unfollow' -l first -d 'Select the first result without prompting'
-complete -c spoti -n '__fish_seen_subcommand_from save unsave' -a 'album podcast audiobook'
-complete -c spoti -n '__fish_seen_subcommand_from follow unfollow' -a 'artist playlist'
-complete -c spoti -n '__fish_seen_subcommand_from search s' -s l -l limit -r -d 'Maximum number of results'
-complete -c spoti -n '__fish_seen_subcommand_from top' -a 'tracks artists'
-complete -c spoti -n '__fish_seen_subcommand_from top' -s r -l range -r -d 'short, medium, or long term'
-complete -c spoti -n '__fish_seen_subcommand_from top' -s l -l limit -r -d 'Number of items per page'
-complete -c spoti -n '__fish_seen_subcommand_from tt ta' -s r -l range -r -d 'short, medium, or long term'
-complete -c spoti -n '__fish_seen_subcommand_from tt ta' -s l -l limit -r -d 'Number of items per page'
-complete -c spoti -n '__fish_seen_subcommand_from device devices dev devs' -l default -d 'Save this device as the playback fallback'
-complete -c spoti -n '__fish_seen_subcommand_from update' -l check -d 'Check without installing'
-complete -c spoti -n '__fish_seen_subcommand_from play p' -l first -d 'Play the first result without prompting'
-complete -c spoti -n '__fish_seen_subcommand_from play p' -l watch -d 'Continuously refresh playback information'
-complete -c spoti -n '__fish_seen_subcommand_from play p' -l no-watch -d 'Return after starting playback'
-complete -c spoti -n '__fish_seen_subcommand_from play p' -l track -r -d 'Start an album or playlist at this track number, a podcast at this episode, or an audiobook at this chapter'
-complete -c spoti -n '__fish_seen_subcommand_from play p' -a 'track album artist playlist show podcast episode audiobook'
-complete -c spoti -n '__fish_seen_subcommand_from shuffle' -a 'on off'
-complete -c spoti -n '__fish_seen_subcommand_from repeat rep' -a 'off track context'
+complete -c meteora -n '__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from get set reset path unset' -a 'get set reset path unset'
+complete -c meteora -n '__fish_seen_subcommand_from config; and __fish_seen_subcommand_from get set unset' -a 'spotifyClientId defaultDevice watchAfterPlay refreshIntervalMs'
+complete -c meteora -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'
+complete -c meteora -n '__fish_seen_subcommand_from now np' -s w -l watch -d 'Continuously refresh playback information'
+complete -c meteora -n '__fish_seen_subcommand_from now np' -l short -d 'Print one compact line'
+complete -c meteora -n '__fish_seen_subcommand_from queue q album alb artist art podcast pod audiobook' -l first -d 'Select the first result without prompting'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and not __fish_seen_subcommand_from list show create edit move remove undo add' -a 'list show create edit move remove undo add'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and not __fish_seen_subcommand_from list create edit move remove undo add' -l first -d 'Select the first match without prompting'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from list' -s l -l limit -r -d 'Number of items per page'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from add' -l first -d 'Select first matches without prompting'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from add' -l search -r -d 'Search for a track to add'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -l public -d 'Make the playlist public'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -l from -x -a 'top recent liked' -d 'Add your top, recent, or liked tracks'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -s l -l limit -r -d 'With --from, how many tracks to add'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from create' -s r -l range -x -a 'short medium long' -d 'With --from top, the time range'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l name -r -d 'Set the playlist name'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l description -r -d 'Set the playlist description'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l public -d 'Make the playlist public'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from edit' -l private -d 'Make the playlist private'
+complete -c meteora -n '__fish_seen_subcommand_from playlist pl; and __fish_seen_subcommand_from remove' -l yes -d 'Skip the confirmation prompt'
+complete -c meteora -n '__fish_seen_subcommand_from library; and not __fish_seen_subcommand_from tracks albums artists podcasts episodes audiobooks recent' -a 'tracks albums artists podcasts episodes audiobooks recent'
+complete -c meteora -n '__fish_seen_subcommand_from library; and __fish_seen_subcommand_from tracks albums artists podcasts episodes audiobooks recent' -s l -l limit -r -d 'Number of items per page'
+complete -c meteora -n '__fish_seen_subcommand_from save unsave follow unfollow' -l first -d 'Select the first result without prompting'
+complete -c meteora -n '__fish_seen_subcommand_from save unsave' -a 'album podcast audiobook'
+complete -c meteora -n '__fish_seen_subcommand_from follow unfollow' -a 'artist playlist'
+complete -c meteora -n '__fish_seen_subcommand_from search s' -s l -l limit -r -d 'Maximum number of results'
+complete -c meteora -n '__fish_seen_subcommand_from top' -a 'tracks artists'
+complete -c meteora -n '__fish_seen_subcommand_from top' -s r -l range -r -d 'short, medium, or long term'
+complete -c meteora -n '__fish_seen_subcommand_from top' -s l -l limit -r -d 'Number of items per page'
+complete -c meteora -n '__fish_seen_subcommand_from tt ta' -s r -l range -r -d 'short, medium, or long term'
+complete -c meteora -n '__fish_seen_subcommand_from tt ta' -s l -l limit -r -d 'Number of items per page'
+complete -c meteora -n '__fish_seen_subcommand_from device devices dev devs' -l default -d 'Save this device as the playback fallback'
+complete -c meteora -n '__fish_seen_subcommand_from update' -l check -d 'Check without installing'
+complete -c meteora -n '__fish_seen_subcommand_from play p' -l first -d 'Play the first result without prompting'
+complete -c meteora -n '__fish_seen_subcommand_from play p' -l watch -d 'Continuously refresh playback information'
+complete -c meteora -n '__fish_seen_subcommand_from play p' -l no-watch -d 'Return after starting playback'
+complete -c meteora -n '__fish_seen_subcommand_from play p' -l track -r -d 'Start an album or playlist at this track number, a podcast at this episode, or an audiobook at this chapter'
+complete -c meteora -n '__fish_seen_subcommand_from play p' -a 'track album artist playlist show podcast episode audiobook'
+complete -c meteora -n '__fish_seen_subcommand_from shuffle' -a 'on off'
+complete -c meteora -n '__fish_seen_subcommand_from repeat rep' -a 'off track context'
 `;
 
-/** Return a self-contained completion definition without running the spoti CLI. */
+/** Return a self-contained completion definition without running the meteora CLI. */
 export function generateCompletionScript(shell: CompletionShell): string {
   switch (shell) {
     case 'bash':

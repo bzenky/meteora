@@ -7,11 +7,11 @@ import {
   type UpdateCacheStore,
 } from '../storage/update-cache.js';
 
-export const SPOTI_PACKAGE_NAME = '@bzenky/spoti';
-export const NPM_REGISTRY_URL = 'https://registry.npmjs.org/%40bzenky%2Fspoti';
+export const METEORA_PACKAGE_NAME = '@bzenky/meteora';
+export const NPM_REGISTRY_URL = 'https://registry.npmjs.org/%40bzenky%2Fmeteora';
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1_000;
 export const UPDATE_CHECK_TIMEOUT_MS = 3_000;
-export const UPDATE_COMMAND = 'npm install -g @bzenky/spoti@latest';
+export const UPDATE_COMMAND = 'npm install -g @bzenky/meteora@latest';
 
 export type UpdateStatus = 'current' | 'update-available';
 export type UpdateCheckSource = 'cache' | 'registry';
@@ -83,7 +83,7 @@ export class UpdateService implements UpdateChecker {
     }
   }
 
-  /** Always contacts npm and reports actionable failures. Intended for `spoti update --check`. */
+  /** Always contacts npm and reports actionable failures. Intended for `meteora update --check`. */
   async checkForeground(): Promise<UpdateCheckResult> {
     const checkedAt = this.clock();
     try {
@@ -148,11 +148,11 @@ export class UpdateService implements UpdateChecker {
       await this.commandRunner.run('npm', [
         'install',
         '--global',
-        `${SPOTI_PACKAGE_NAME}@${version}`,
+        `${METEORA_PACKAGE_NAME}@${version}`,
       ]);
     } catch (error) {
       throw new UpdateInstallError(
-        `Unable to install the latest spoti version: ${errorMessage(error)}\n\nRun manually: ${UPDATE_COMMAND}`,
+        `Unable to install the latest meteora version: ${errorMessage(error)}\n\nRun manually: ${UPDATE_COMMAND}`,
         { cause: error },
       );
     }

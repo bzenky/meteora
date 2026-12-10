@@ -317,7 +317,7 @@ describe('PlaylistService', () => {
     vi.mocked(api.get)
       .mockResolvedValueOnce(playlist)
       .mockResolvedValueOnce(page([{ item: null }]));
-    await expect(service.getItemAt('playlist', 1)).rejects.toThrow("can't be removed by spoti");
+    await expect(service.getItemAt('playlist', 1)).rejects.toThrow("can't be removed by meteora");
   });
 
   it('removes the item by URI without a snapshot, which Spotify would ignore', async () => {

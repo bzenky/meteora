@@ -25,7 +25,7 @@ if (!body) {
 
 const previous = sections[index + 1]?.match(/^## \[([^\]]+)\]/)?.[1];
 const compare = previous
-  ? `**Full Changelog**: https://github.com/bzenky/spoti/compare/v${previous}...v${version}`
-  : `**Full Changelog**: https://github.com/bzenky/spoti/commits/v${version}`;
+  ? `**Full Changelog**: https://github.com/bzenky/meteora/compare/v${previous}...v${version}`
+  : `**Full Changelog**: https://github.com/bzenky/meteora/commits/v${version}`;
 
 console.log(`${body}\n\n${compare}`);

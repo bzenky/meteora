@@ -59,4 +59,4 @@ jobs:
           release/SHA256SUMS
           --verify-tag
           --notes-file "$RUNNER_TEMP/release-notes.md"
-          --title "spoti $GITHUB_REF_NAME"
+          --title "meteora $GITHUB_REF_NAME"

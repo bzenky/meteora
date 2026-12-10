@@ -774,7 +774,7 @@ describe('LibraryScreen', () => {
       view.stdin.write('h');
 
       await vi.waitFor(() => expect(view.lastFrame()).toContain('You own Workout.'));
-      expect(view.lastFrame()).toContain('spoti does not unfollow playlists you own');
+      expect(view.lastFrame()).toContain('meteora does not unfollow playlists you own');
       expect(view.lastFrame()).toContain('Workout — Zenky · 2 tracks');
       expect(deps.library.toggleSaved).not.toHaveBeenCalled();
       expect(deps.playlists.listPlaylistsPage).toHaveBeenCalledOnce();

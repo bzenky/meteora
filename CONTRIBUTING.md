@@ -1,4 +1,4 @@
-# Contributing to spoti
+# Contributing to meteora
 
 ## Local setup
 
@@ -24,7 +24,7 @@ npm run dev -- login
 
 For temporary sessions or CI, `SPOTIFY_CLIENT_ID` remains available as an explicit environment override.
 
-Never commit client IDs, client secrets, access tokens, refresh tokens, authorization codes, or local credential files. `spoti` is a public PKCE client and does not use a client secret.
+Never commit client IDs, client secrets, access tokens, refresh tokens, authorization codes, or local credential files. `meteora` is a public PKCE client and does not use a client secret.
 
 ## Spotify API requirements
 

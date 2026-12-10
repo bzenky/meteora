@@ -255,13 +255,13 @@ describe('NodeUpdateCommandRunner', () => {
       >,
     });
 
-    const result = runner.run('npm', ['install', '--global', '@bzenky/spoti@0.3.0']);
+    const result = runner.run('npm', ['install', '--global', '@bzenky/meteora@0.3.0']);
     child.emit('exit', 0, null);
 
     await expect(result).resolves.toBeUndefined();
     expect(spawnImplementation).toHaveBeenCalledWith(
       executable,
-      ['install', '--global', '@bzenky/spoti@0.3.0'],
+      ['install', '--global', '@bzenky/meteora@0.3.0'],
       { stdio: 'inherit', shell: false },
     );
   });
@@ -286,7 +286,7 @@ describe('confirmed update installation', () => {
     expect(commandRunner.run).toHaveBeenCalledWith('npm', [
       'install',
       '--global',
-      '@bzenky/spoti@0.3.0',
+      '@bzenky/meteora@0.3.0',
     ]);
   });
 });

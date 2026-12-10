@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -39,8 +40,27 @@ export function getConfigDirectory(
   environment: NodeJS.ProcessEnv = process.env,
   homeDirectory = homedir(),
 ): string {
-  const xdgConfigHome = environment.XDG_CONFIG_HOME?.trim();
-  return join(xdgConfigHome || join(homeDirectory, '.config'), 'spoti');
+  return join(configHome(environment, homeDirectory), 'meteora');
+}
+
+function configHome(environment: NodeJS.ProcessEnv, homeDirectory: string): string {
+  return environment.XDG_CONFIG_HOME?.trim() || join(homeDirectory, '.config');
+}
+
+/** Moves settings and login from the folder used before the rename to Meteora, once. */
+export async function migrateLegacyConfigDirectory(
+  environment: NodeJS.ProcessEnv = process.env,
+  homeDirectory = homedir(),
+): Promise<void> {
+  const legacy = join(configHome(environment, homeDirectory), 'spoti');
+  const current = getConfigDirectory(environment, homeDirectory);
+  if (existsSync(current) || !existsSync(legacy)) return;
+  try {
+    await rename(legacy, current);
+  } catch (error) {
+    // Another meteora process may have moved it first.
+    if (!existsSync(current)) throw error;
+  }
 }
 
 export function isTokenExpired(

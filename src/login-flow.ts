@@ -42,7 +42,7 @@ export function createLoginFlow(dependencies: AppDependencies) {
       ));
     if (!clientId) {
       throw new ConfigurationError(
-        'A Spotify client ID is required.\n\nRun: spoti setup <client-id>',
+        'A Spotify client ID is required.\n\nRun: meteora setup <client-id>',
       );
     }
     const validatedClientId = parseConfigValue('spotifyClientId', clientId);
@@ -66,7 +66,7 @@ export function createLoginFlow(dependencies: AppDependencies) {
       await login(options);
     } catch (error) {
       if (!(error instanceof ClientIdRequiredError) || !isInteractive) throw error;
-      output.log('spoti is not connected to a Spotify app yet.\n');
+      output.log('meteora is not connected to a Spotify app yet.\n');
       await saveClientId();
       output.log('');
       await login(options);

@@ -41,7 +41,7 @@ export interface Show {
   uri: string;
   name: string;
   totalEpisodes: number;
-  /** A video podcast. Spotify's desktop app will not start one for spoti until the listener has played one there. */
+  /** A video podcast. Spotify's desktop app will not start one for meteora until the listener has played one there. */
   hasVideo: boolean;
   imageUrl?: string;
   externalUrl?: string;

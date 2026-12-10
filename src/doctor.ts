@@ -29,7 +29,7 @@ const CLIENT_ID_PATTERN = /^[0-9a-f]{32}$/i;
 
 export async function runDoctorChecks(context: DoctorContext): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = [
-    { label: 'spoti', status: 'ok', detail: `${context.version} on Node ${context.nodeVersion}` },
+    { label: 'meteora', status: 'ok', detail: `${context.version} on Node ${context.nodeVersion}` },
   ];
   try {
     checks.push(checkClientId(context.environment, (await context.config.read()).spotifyClientId));
@@ -38,7 +38,7 @@ export async function runDoctorChecks(context: DoctorContext): Promise<DoctorChe
       label: 'Client ID',
       status: 'fail',
       detail: toError(error).message,
-      fix: 'Run spoti config path to find the file, then fix or delete it and run: spoti setup',
+      fix: 'Run meteora config path to find the file, then fix or delete it and run: meteora setup',
     });
   }
 
@@ -57,12 +57,12 @@ export async function runDoctorChecks(context: DoctorContext): Promise<DoctorChe
   });
   checks.push(
     (await context.isCallbackPortFree(redirectUri))
-      ? { label: 'Callback port', status: 'ok', detail: 'free for spoti login' }
+      ? { label: 'Callback port', status: 'ok', detail: 'free for meteora login' }
       : {
           label: 'Callback port',
           status: 'warn',
           detail: 'in use by another program',
-          fix: 'Close any other spoti login, or set SPOTIFY_REDIRECT_URI to another registered port.',
+          fix: 'Close any other meteora login, or set SPOTIFY_REDIRECT_URI to another registered port.',
         },
   );
 
@@ -74,12 +74,12 @@ export async function runDoctorChecks(context: DoctorContext): Promise<DoctorChe
       label: 'Login',
       status: 'fail',
       detail: toError(error).message,
-      fix: 'Run: spoti logout, then: spoti login',
+      fix: 'Run: meteora logout, then: meteora login',
     });
     return checks;
   }
   if (credentials.state === 'logged-out') {
-    checks.push({ label: 'Login', status: 'fail', detail: 'not logged in', fix: 'Run: spoti login' });
+    checks.push({ label: 'Login', status: 'fail', detail: 'not logged in', fix: 'Run: meteora login' });
     return checks;
   }
   if (credentials.state === 'missing-scopes') {
@@ -87,7 +87,7 @@ export async function runDoctorChecks(context: DoctorContext): Promise<DoctorChe
       label: 'Login',
       status: 'fail',
       detail: `missing permissions: ${credentials.missingScopes.join(', ')}`,
-      fix: 'Run: spoti login',
+      fix: 'Run: meteora login',
     });
     return checks;
   }
@@ -127,7 +127,7 @@ function checkClientId(environment: NodeJS.ProcessEnv, savedClientId: string | n
   const environmentClientId = environment.SPOTIFY_CLIENT_ID?.trim() || null;
   const clientId = environmentClientId ?? savedClientId;
   if (!clientId) {
-    return { label: 'Client ID', status: 'fail', detail: 'not configured', fix: 'Run: spoti setup' };
+    return { label: 'Client ID', status: 'fail', detail: 'not configured', fix: 'Run: meteora setup' };
   }
   const source = environmentClientId ? 'from SPOTIFY_CLIENT_ID' : 'saved';
   const detail = `${source} (${clientId.slice(0, 4)}…${clientId.slice(-4)})`;
@@ -136,7 +136,7 @@ function checkClientId(environment: NodeJS.ProcessEnv, savedClientId: string | n
       label: 'Client ID',
       status: 'fail',
       detail,
-      fix: 'A Spotify client ID has 32 hexadecimal characters. Run: spoti setup',
+      fix: 'A Spotify client ID has 32 hexadecimal characters. Run: meteora setup',
     };
   }
   if (environmentClientId && savedClientId && environmentClientId !== savedClientId) {

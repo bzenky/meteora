@@ -13,13 +13,13 @@ export class ConfigurationError extends AppError {}
 export class ClientIdRequiredError extends ConfigurationError {
   constructor() {
     super(
-      'A Spotify client ID is required.\n\nRun: spoti setup\nOr set SPOTIFY_CLIENT_ID in your environment.',
+      'A Spotify client ID is required.\n\nRun: meteora setup\nOr set SPOTIFY_CLIENT_ID in your environment.',
     );
   }
 }
 
 export class AuthenticationRequiredError extends AppError {
-  constructor(message = 'You are not logged in.\n\nRun: spoti login') {
+  constructor(message = 'You are not logged in.\n\nRun: meteora login') {
     super(message);
   }
 }
@@ -38,7 +38,7 @@ export class NoActiveDeviceError extends AppError {
 export class DeviceChoiceRequiredError extends AppError {
   constructor() {
     super(
-      'Multiple Spotify devices are available, but none is active.\n\nRun: spoti device\nThen select one with: spoti device <number>',
+      'Multiple Spotify devices are available, but none is active.\n\nRun: meteora device\nThen select one with: meteora device <number>',
     );
   }
 }

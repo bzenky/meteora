@@ -1,4 +1,4 @@
-// Hand-written checks for the few JSON shapes spoti reads. A schema library cost ~35 ms of startup.
+// Hand-written checks for the few JSON shapes meteora reads. A schema library cost ~35 ms of startup.
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

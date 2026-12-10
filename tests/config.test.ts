@@ -16,7 +16,7 @@ import {
 const temporaryDirectories: string[] = [];
 
 async function createTemporaryDirectory(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 'spoti-config-'));
+  const directory = await mkdtemp(join(tmpdir(), 'meteora-config-'));
   temporaryDirectories.push(directory);
   return directory;
 }
@@ -57,7 +57,7 @@ describe('FileConfigStore', () => {
 
   it('round-trips configuration with private directory and file permissions', async () => {
     const root = await createTemporaryDirectory();
-    const directory = join(root, 'nested', 'spoti');
+    const directory = join(root, 'nested', 'meteora');
     const store = new FileConfigStore({ directory });
     const config: AppConfig = {
       spotifyClientId: 'client123',

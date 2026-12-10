@@ -12,7 +12,7 @@ import {
 const temporaryDirectories: string[] = [];
 
 async function createTemporaryDirectory(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 'spoti-update-cache-'));
+  const directory = await mkdtemp(join(tmpdir(), 'meteora-update-cache-'));
   temporaryDirectories.push(directory);
   return directory;
 }
@@ -44,7 +44,7 @@ describe('FileUpdateCacheStore', () => {
 
   it('writes atomically with private directory and file permissions', async () => {
     const root = await createTemporaryDirectory();
-    const directory = join(root, 'nested', 'spoti');
+    const directory = join(root, 'nested', 'meteora');
     const store = new FileUpdateCacheStore({ directory });
 
     await store.write(successfulCache);

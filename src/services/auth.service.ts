@@ -137,7 +137,7 @@ export class AuthService {
     const missingScopes = findMissingScopes(credentials);
     if (missingScopes.length > 0) {
       throw new AuthenticationRequiredError(
-        `spoti needs new Spotify permissions (${missingScopes.join(', ')}).\n\nRun: spoti login`,
+        `meteora needs new Spotify permissions (${missingScopes.join(', ')}).\n\nRun: meteora login`,
       );
     }
     if (!isTokenExpired(credentials, this.clock())) return credentials.accessToken;
@@ -208,7 +208,7 @@ export class AuthService {
         await this.credentialStore.delete();
         this.credentialsCache = null;
         throw new AuthenticationRequiredError(
-          'Your Spotify session has expired or was revoked.\n\nRun: spoti login',
+          'Your Spotify session has expired or was revoked.\n\nRun: meteora login',
         );
       }
       throw error;

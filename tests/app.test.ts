@@ -5,7 +5,6 @@ import type { AuthService } from '../src/services/auth.service.js';
 import type { CatalogService } from '../src/services/catalog.service.js';
 import type { DeviceService } from '../src/services/device.service.js';
 import type { LibraryService } from '../src/services/library.service.js';
-import type { LyricsService } from '../src/services/lyrics.service.js';
 import type { Album, Artist, Audiobook, CurrentPlayback, Episode, Playlist, Show, Track } from '../src/services/models.js';
 import type { PlayerService } from '../src/services/player.service.js';
 import type { PlaylistService } from '../src/services/playlist.service.js';
@@ -140,9 +139,6 @@ function dependencies() {
       saveCurrentItem: vi.fn(),
       removeCurrentItem: vi.fn(),
     } as unknown as LibraryService,
-    lyrics: {
-      getLyrics: vi.fn(),
-    } as unknown as LyricsService,
     recent: {
       getRecentlyPlayed: vi.fn(),
       getRecentlyPlayedPage: vi.fn(),
@@ -163,7 +159,7 @@ function dependencies() {
     config: {
       read: vi.fn().mockResolvedValue({ ...DEFAULT_CONFIG }),
       write: vi.fn(),
-      path: '/tmp/spoti/config.json',
+      path: '/tmp/meteora/config.json',
       set: vi.fn(),
       resetKey: vi.fn(),
       reset: vi.fn(),
@@ -207,7 +203,7 @@ function fakeLastRemoval(initial: PlaylistRemoval | null = null) {
 }
 
 async function run(args: string[], deps: ReturnType<typeof dependencies>): Promise<void> {
-  await createProgram(deps).exitOverride().parseAsync(['node', 'spoti', ...args]);
+  await createProgram(deps).exitOverride().parseAsync(['node', 'meteora', ...args]);
 }
 
 describe('CLI application', () => {
@@ -264,7 +260,7 @@ describe('CLI application', () => {
     const deps = dependencies();
 
     await expect(run(['stop'], deps)).rejects.toThrow(
-      'Unknown command "stop".\n\nRun: spoti --help',
+      'Unknown command "stop".\n\nRun: meteora --help',
     );
   });
 
@@ -273,12 +269,12 @@ describe('CLI application', () => {
     const deps = dependencies();
     await run(['setup', CLIENT_ID], deps);
     expect(deps.config.set).toHaveBeenNthCalledWith(1, 'spotifyClientId', CLIENT_ID);
-    expect(deps.messages).toEqual(['✓ Spotify client ID saved.', '\nNext: spoti login']);
+    expect(deps.messages).toEqual(['✓ Spotify client ID saved.', '\nNext: meteora login']);
 
     deps.requestSpotifyClientId.mockResolvedValue(` ${CLIENT_ID.toUpperCase()} `);
     await run(['setup'], deps);
     expect(deps.config.set).toHaveBeenNthCalledWith(2, 'spotifyClientId', CLIENT_ID.toUpperCase());
-    expect(deps.messages.slice(-2)).toEqual(['✓ Spotify client ID saved.', '\nNext: spoti login']);
+    expect(deps.messages.slice(-2)).toEqual(['✓ Spotify client ID saved.', '\nNext: meteora login']);
     expect(deps.auth.login).not.toHaveBeenCalled();
   });
 
@@ -311,7 +307,7 @@ describe('CLI application', () => {
     await run(['setup', CLIENT_ID], deps);
 
     expect(deps.config.set).toHaveBeenCalledWith('spotifyClientId', CLIENT_ID);
-    expect(deps.messages).toEqual(['✓ Spotify client ID saved.', '\nNext: spoti login']);
+    expect(deps.messages).toEqual(['✓ Spotify client ID saved.', '\nNext: meteora login']);
     expect(deps.auth.login).not.toHaveBeenCalled();
   });
 
@@ -362,7 +358,7 @@ describe('CLI application', () => {
     );
     expect(deps.messages[1]).toBe('✓ Logged in as Bruno');
     expect(deps.messages[2]).toContain('Devices online: Desk Speaker');
-    expect(deps.messages[2]).toContain('spoti i');
+    expect(deps.messages[2]).toContain('meteora i');
   });
 
   it('explains how to bring a device online after login', async () => {
@@ -398,8 +394,8 @@ describe('CLI application', () => {
 
     await run(['login'], deps);
 
-    expect(deps.messages[0]).toBe('spoti is not connected to a Spotify app yet.\n');
-    expect(deps.messages[1]).toContain('Connect spoti to Spotify');
+    expect(deps.messages[0]).toBe('meteora is not connected to a Spotify app yet.\n');
+    expect(deps.messages[1]).toContain('Connect meteora to Spotify');
     expect(deps.config.set).toHaveBeenCalledWith('spotifyClientId', CLIENT_ID);
     expect(deps.auth.login).toHaveBeenCalledTimes(2);
     expect(deps.messages).toContain('✓ Logged in as Bruno');
@@ -409,7 +405,7 @@ describe('CLI application', () => {
     const deps = dependencies();
     vi.mocked(deps.auth.login).mockRejectedValue(new ClientIdRequiredError());
 
-    await expect(run(['login'], deps)).rejects.toThrow('Run: spoti setup');
+    await expect(run(['login'], deps)).rejects.toThrow('Run: meteora setup');
     expect(deps.requestSpotifyClientId).not.toHaveBeenCalled();
   });
 
@@ -426,12 +422,12 @@ describe('CLI application', () => {
     });
 
     await run(['changelog'], deps);
-    expect(deps.messages[0]).toBe(`spoti ${VERSION} (2026-12-01)\n\nAdded\n\n- New.`);
+    expect(deps.messages[0]).toBe(`meteora ${VERSION} (2026-12-01)\n\nAdded\n\n- New.`);
 
     await run(['whats-new', `v${older}`], deps);
-    expect(deps.messages[1]).toBe(`spoti ${older} (2026-11-01)\n\n- Old.`);
+    expect(deps.messages[1]).toBe(`meteora ${older} (2026-11-01)\n\n- Old.`);
 
-    await expect(run(['changelog', '0.0.1'], deps)).rejects.toThrow('No changelog entry for spoti 0.0.1.');
+    await expect(run(['changelog', '0.0.1'], deps)).rejects.toThrow('No changelog entry for meteora 0.0.1.');
   });
 
   it('offers to log in and re-runs the command when credentials need renewing', async () => {
@@ -441,14 +437,14 @@ describe('CLI application', () => {
     Object.assign(deps, { confirmLogin });
     vi.mocked(deps.player.pause)
       .mockRejectedValueOnce(
-        new AuthenticationRequiredError('spoti needs new Spotify permissions (user-follow-read).\n\nRun: spoti login'),
+        new AuthenticationRequiredError('meteora needs new Spotify permissions (user-follow-read).\n\nRun: meteora login'),
       )
       .mockResolvedValueOnce(undefined);
     vi.mocked(deps.auth.login).mockResolvedValue({ id: 'user', displayName: 'Bruno' });
 
-    await runCli(['node', 'spoti', 'pause'], deps);
+    await runCli(['node', 'meteora', 'pause'], deps);
 
-    expect(confirmLogin).toHaveBeenCalledWith('spoti needs new Spotify permissions (user-follow-read).');
+    expect(confirmLogin).toHaveBeenCalledWith('meteora needs new Spotify permissions (user-follow-read).');
     expect(deps.auth.login).toHaveBeenCalledOnce();
     expect(deps.device.getDevices).not.toHaveBeenCalled();
     expect(deps.player.pause).toHaveBeenCalledTimes(2);
@@ -460,14 +456,14 @@ describe('CLI application', () => {
     declined.isInteractive = true;
     Object.assign(declined, { confirmLogin: vi.fn().mockResolvedValue(false) });
     vi.mocked(declined.player.pause).mockRejectedValue(authError);
-    await expect(runCli(['node', 'spoti', 'pause'], declined)).rejects.toBe(authError);
+    await expect(runCli(['node', 'meteora', 'pause'], declined)).rejects.toBe(authError);
     expect(declined.auth.login).not.toHaveBeenCalled();
 
     const piped = dependencies();
     const confirmLogin = vi.fn();
     Object.assign(piped, { confirmLogin });
     vi.mocked(piped.player.pause).mockRejectedValue(authError);
-    await expect(runCli(['node', 'spoti', 'pause'], piped)).rejects.toBe(authError);
+    await expect(runCli(['node', 'meteora', 'pause'], piped)).rejects.toBe(authError);
     expect(confirmLogin).not.toHaveBeenCalled();
   });
 
@@ -479,7 +475,7 @@ describe('CLI application', () => {
     const authError = new AuthenticationRequiredError();
     vi.mocked(deps.player.pause).mockRejectedValue(authError);
 
-    await expect(runCli(['node', 'spoti', 'pause'], deps)).rejects.toBe(authError);
+    await expect(runCli(['node', 'meteora', 'pause'], deps)).rejects.toBe(authError);
     expect(confirmLogin).not.toHaveBeenCalled();
     expect(deps.player.pause).toHaveBeenCalledOnce();
   });
@@ -492,13 +488,13 @@ describe('CLI application', () => {
     vi.mocked(deps.auth.isAuthenticated).mockResolvedValue(true);
     vi.mocked(deps.auth.getCurrentUser).mockRejectedValue(new AuthenticationRequiredError());
 
-    await expect(runCli(['node', 'spoti', 'status'], deps)).rejects.toBeInstanceOf(
+    await expect(runCli(['node', 'meteora', 'status'], deps)).rejects.toBeInstanceOf(
       AuthenticationRequiredError,
     );
     expect(confirmLogin).not.toHaveBeenCalled();
   });
 
-  it('fails spoti doctor when a check fails', async () => {
+  it('fails meteora doctor when a check fails', async () => {
     const deps = dependencies();
     Object.assign(deps, { isCallbackPortFree: vi.fn().mockResolvedValue(true) });
     vi.mocked(deps.config.read).mockResolvedValue({ ...DEFAULT_CONFIG });
@@ -523,7 +519,7 @@ describe('CLI application', () => {
     expect(deps.config.resetKey).toHaveBeenCalledWith('spotifyClientId');
 
     await run(['config', 'path'], deps);
-    expect(deps.messages).toContain('/tmp/spoti/config.json');
+    expect(deps.messages).toContain('/tmp/meteora/config.json');
   });
 
   it('watches after play when enabled in configuration', async () => {
@@ -609,7 +605,7 @@ describe('CLI application', () => {
     expect(deps.messages).toContain('✓ Opened Numb in Spotify');
   });
 
-  it('shows, opens, and saves a playing podcast episode, and refuses lyrics and playlists', async () => {
+  it('shows, opens, and saves a playing podcast episode, and refuses playlists', async () => {
     const episode = {
       id: 'ep-1',
       uri: 'spotify:episode:ep-1',
@@ -636,9 +632,7 @@ describe('CLI application', () => {
     expect(deps.openExternal).toHaveBeenCalledWith('https://open.spotify.com/episode/ep-1');
     expect(deps.messages).toContain('♥ Saved episode 727. Age of Extinction — The Rest Is History');
     expect(deps.messages).toContain('♡ Removed episode 727. Age of Extinction — The Rest Is History');
-    await expect(run(['lyrics'], deps)).rejects.toThrow('Podcasts and audiobooks have no lyrics.');
-    await expect(run(['playlist', 'add', '1'], deps)).rejects.toThrow('spoti adds only songs to playlists');
-    expect(deps.lyrics.getLyrics).not.toHaveBeenCalled();
+    await expect(run(['playlist', 'add', '1'], deps)).rejects.toThrow('meteora adds only songs to playlists');
   });
 
   it('saves and removes the audiobook of a playing chapter', async () => {
@@ -692,44 +686,6 @@ describe('CLI application', () => {
     expect(deps.openExternal).not.toHaveBeenCalled();
   });
 
-  it('shows LRCLIB lyrics for the current track', async () => {
-    const deps = dependencies();
-    vi.mocked(deps.player.getCurrentPlayback).mockResolvedValue({
-      kind: 'track',
-      isPlaying: true,
-      progressMs: 1_000,
-      track,
-    });
-    vi.mocked(deps.lyrics.getLyrics).mockResolvedValue({
-      id: 123,
-      trackName: 'Numb',
-      artistName: 'Linkin Park',
-      albumName: 'Meteora',
-      durationSeconds: 185,
-      instrumental: false,
-      plainLyrics: 'I have become so numb',
-      syncedLyrics: '[00:01.00]I have become so numb',
-    });
-
-    await run(['lyrics'], deps);
-
-    expect(deps.lyrics.getLyrics).toHaveBeenCalledWith(track);
-    expect(deps.messages[0]).toContain('I have become so numb');
-    expect(deps.messages[0]).toContain('Lyrics from LRCLIB: https://lrclib.net');
-  });
-
-  it('searches for lyrics and handles unavailable results', async () => {
-    const deps = dependencies();
-    vi.mocked(deps.search.searchTracks).mockResolvedValue([track]);
-    vi.mocked(deps.lyrics.getLyrics).mockResolvedValue(null);
-
-    await run(['lyrics', 'Numb', '--first'], deps);
-
-    expect(deps.search.searchTracks).toHaveBeenCalledWith('Numb', 10);
-    expect(deps.lyrics.getLyrics).toHaveBeenCalledWith(track);
-    expect(deps.messages).toContain('Lyrics not found for Numb — Linkin Park.');
-  });
-
   it('lists and selects playback devices', async () => {
     const deps = dependencies();
     const device = {
@@ -748,7 +704,7 @@ describe('CLI application', () => {
     await run(['device'], deps);
     expect(deps.messages[0]).toContain('1. Laptop · Computer · active · 50%');
     expect(deps.messages[0]).toContain(
-      'To switch playback, run: spoti device 1 (replace 1 with a listed number, name, or ID).',
+      'To switch playback, run: meteora device 1 (replace 1 with a listed number, name, or ID).',
     );
 
     await run(['device', 'Laptop', '--default'], deps);
@@ -767,8 +723,8 @@ describe('CLI application', () => {
     await run(['device'], deps);
 
     expect(deps.messages[0]).toContain('No Spotify Connect devices are available.');
-    expect(deps.messages[0]).toContain('spoti launch');
-    expect(deps.messages[0]).toContain('Then run spoti device again.');
+    expect(deps.messages[0]).toContain('meteora launch');
+    expect(deps.messages[0]).toContain('Then run meteora device again.');
   });
 
   it('stores a device ID as the default when selection used a numeric position', async () => {
@@ -892,7 +848,7 @@ describe('CLI application', () => {
       vi.mocked(deps.recent.getRecentlyPlayedPage).mockResolvedValue({ items: [], nextToken: null });
 
       await expect(run(['playlist', 'create', 'Empty', '--from', 'recent'], deps)).rejects.toThrow(
-        'You have no recently played tracks to add, so spoti did not create the playlist.',
+        'You have no recently played tracks to add, so meteora did not create the playlist.',
       );
       expect(deps.playlist.createPlaylist).not.toHaveBeenCalled();
     });
@@ -1095,7 +1051,7 @@ describe('CLI application', () => {
       expect(deps.confirmPlaylistRemoval).toHaveBeenCalledWith('Numb — Linkin Park', 'Workout');
       expect(deps.playlist.removeItem).toHaveBeenCalledWith(target);
       expect(deps.messages).toContain(
-        '✓ Removed Numb — Linkin Park from Workout. Run spoti playlist undo to put it back.',
+        '✓ Removed Numb — Linkin Park from Workout. Run meteora playlist undo to put it back.',
       );
     });
 
@@ -1369,7 +1325,7 @@ describe('CLI application', () => {
 
     await run(['completion', 'bash'], deps);
 
-    expect(deps.messages[0]).toContain('complete -F _spoti_completion spoti');
+    expect(deps.messages[0]).toContain('complete -F _meteora_completion meteora');
   });
 
   it('rejects malformed search limits', async () => {
@@ -1773,13 +1729,13 @@ describe('CLI application', () => {
       });
       deps.choosePageAction.mockResolvedValue({ type: 'select', index: 0 });
 
-      await runCli(['node', 'spoti', 'liked', '--limit', '5'], withHints);
-      await runCli(['node', 'spoti', 'liked', '--limit', '5'], withHints);
+      await runCli(['node', 'meteora', 'liked', '--limit', '5'], withHints);
+      await runCli(['node', 'meteora', 'liked', '--limit', '5'], withHints);
 
       expect(deps.library.getLikedTracksPage).toHaveBeenCalledTimes(2);
       expect(deps.library.getLikedTracksPage).toHaveBeenCalledWith(undefined, 5);
       expect(deps.output.error).toHaveBeenCalledExactlyOnceWith(
-        'spoti liked is now spoti library tracks. The old name keeps working.',
+        'meteora liked is now meteora library tracks. The old name keeps working.',
       );
     });
 
@@ -1795,7 +1751,7 @@ describe('CLI application', () => {
 
       vi.mocked(deps.playlist.createPlaylist).mockResolvedValue({ ...playlist, name: 'Road trip' });
 
-      await runCli(['node', 'spoti', 'playlist-create', 'Road', 'trip'], failing);
+      await runCli(['node', 'meteora', 'playlist-create', 'Road', 'trip'], failing);
 
       expect(deps.playlist.createPlaylist).toHaveBeenCalledWith('Road trip', undefined);
     });
@@ -1809,7 +1765,7 @@ describe('CLI application', () => {
     });
   });
 
-  it('prints the playlist commands for a bare spoti playlist', async () => {
+  it('prints the playlist commands for a bare meteora playlist', async () => {
     const deps = dependencies();
     const written: string[] = [];
     const program = createProgram(deps).exitOverride();
@@ -1817,9 +1773,9 @@ describe('CLI application', () => {
       command.configureOutput({ writeOut: (text) => written.push(text) });
     }
 
-    await program.parseAsync(['node', 'spoti', 'playlist']);
+    await program.parseAsync(['node', 'meteora', 'playlist']);
 
-    expect(written.join('')).toContain('Usage: spoti playlist|pl [options] [command]');
+    expect(written.join('')).toContain('Usage: meteora playlist|pl [options] [command]');
     expect(written.join('')).toMatch(/create \[options\] <name\.\.\.>/);
     expect(deps.playlist.listPlaylists).not.toHaveBeenCalled();
   });
@@ -1906,7 +1862,7 @@ describe('CLI application', () => {
       vi.mocked(deps.catalog.getShowEpisode).mockResolvedValue(null);
 
       await expect(run(['play', 'show', 'rest', '--first', '--track', '900'], deps)).rejects.toThrow(
-        '"The Rest Is History" has no episode 900. To list its episodes, run: spoti podcast The Rest Is History',
+        '"The Rest Is History" has no episode 900. To list its episodes, run: meteora podcast The Rest Is History',
       );
       expect(deps.player.playEpisode).not.toHaveBeenCalled();
     });
@@ -2023,7 +1979,7 @@ describe('CLI application', () => {
       vi.mocked(deps.catalog.getAudiobookChapter).mockResolvedValue(null);
 
       await expect(run(['play', 'audiobook', 'alaskans', '--first', '--track', '99'], deps)).rejects.toThrow(
-        '"The Alaskans" has no chapter 99. To list its chapters, run: spoti audiobook The Alaskans',
+        '"The Alaskans" has no chapter 99. To list its chapters, run: meteora audiobook The Alaskans',
       );
       expect(deps.player.playEpisode).not.toHaveBeenCalled();
     });
@@ -2187,7 +2143,7 @@ describe('CLI application', () => {
     vi.mocked(deps.playlist.listPlaylists).mockResolvedValue([playlist]);
 
     await expect(run(['unfollow', 'playlist', 'workout', '--first'], deps)).rejects.toThrow(
-      'You own Workout. spoti does not unfollow playlists you own, because Spotify treats that as deleting the playlist.',
+      'You own Workout. meteora does not unfollow playlists you own, because Spotify treats that as deleting the playlist.',
     );
     expect(deps.library.removeItem).not.toHaveBeenCalled();
   });
@@ -2297,7 +2253,7 @@ describe('CLI application', () => {
     await run(['update'], deps);
 
     expect(deps.update.installLatest).toHaveBeenCalledWith(true, '0.3.0');
-    expect(deps.messages).toContain("✓ Updated spoti to 0.3.0.\n\nSee what's new: spoti changelog");
+    expect(deps.messages).toContain("✓ Updated meteora to 0.3.0.\n\nSee what's new: meteora changelog");
   });
 
   it('records the update so the next run does not repeat the hint', async () => {

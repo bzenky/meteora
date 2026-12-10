@@ -31,12 +31,12 @@ function context(overrides: Partial<DoctorContext> = {}): DoctorContext {
 const summary = (checks: Awaited<ReturnType<typeof runDoctorChecks>>) =>
   checks.map((check) => `${check.status} ${check.label}`);
 
-describe('spoti doctor', () => {
+describe('meteora doctor', () => {
   it('reports a healthy setup', async () => {
     const checks = await runDoctorChecks(context());
 
     expect(summary(checks)).toEqual([
-      'ok spoti',
+      'ok meteora',
       'ok Client ID',
       'ok Redirect URI',
       'ok Callback port',
@@ -46,11 +46,11 @@ describe('spoti doctor', () => {
     ]);
     expect(formatDoctorChecks(checks, plainOutputStyles)).toBe(
       [
-        '✓ spoti           1.15.0 on Node 22.11.0',
+        '✓ meteora         1.15.0 on Node 22.11.0',
         '✓ Client ID       saved (0123…cdef)',
         '✓ Redirect URI    http://127.0.0.1:43821/callback',
         '                  It must be registered exactly like this in your Spotify app.',
-        '✓ Callback port   free for spoti login',
+        '✓ Callback port   free for meteora login',
         '✓ Login           saved credentials have every permission',
         '✓ Spotify account Bruno',
         '✓ Devices         Desk',
@@ -68,7 +68,7 @@ describe('spoti doctor', () => {
       }),
     );
     expect(summary(loggedOut).at(-1)).toBe('fail Login');
-    expect(loggedOut.at(-1)?.fix).toBe('Run: spoti login');
+    expect(loggedOut.at(-1)?.fix).toBe('Run: meteora login');
 
     const missing = await runDoctorChecks(
       context({
@@ -113,7 +113,7 @@ describe('spoti doctor', () => {
       }),
     );
     expect(summary(checks)).toEqual([
-      'ok spoti',
+      'ok meteora',
       'warn Client ID',
       'ok Redirect URI',
       'warn Callback port',
@@ -128,7 +128,7 @@ describe('spoti doctor', () => {
     const noClient = await runDoctorChecks(
       context({ config: { read: vi.fn().mockResolvedValue({ ...DEFAULT_CONFIG }) } }),
     );
-    expect(noClient[1]).toMatchObject({ status: 'fail', fix: 'Run: spoti setup' });
+    expect(noClient[1]).toMatchObject({ status: 'fail', fix: 'Run: meteora setup' });
 
     const malformed = await runDoctorChecks(context({ environment: { SPOTIFY_CLIENT_ID: 'abc123' } }));
     expect(malformed[1]?.status).toBe('fail');
@@ -153,14 +153,14 @@ describe('spoti doctor', () => {
     );
 
     expect(summary(checks)).toEqual([
-      'ok spoti',
+      'ok meteora',
       'fail Client ID',
       'ok Redirect URI',
       'ok Callback port',
       'fail Login',
     ]);
     expect(checks[1]?.detail).toBe('Application configuration is not valid JSON.');
-    expect(checks.at(-1)?.fix).toBe('Run: spoti logout, then: spoti login');
+    expect(checks.at(-1)?.fix).toBe('Run: meteora logout, then: meteora login');
   });
 
   it('detects whether the callback port is free', async () => {

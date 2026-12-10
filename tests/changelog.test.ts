@@ -72,7 +72,7 @@ describe('changelog', () => {
   it('formats sections with a title and plain headings', () => {
     const [section] = parseChangelog(CHANGELOG);
     expect(formatChangelogSections([section!], plainOutputStyles)).toBe(
-      'spoti 1.3.0 (2026-03-01)\n\nAdded\n\n- Third.',
+      'meteora 1.3.0 (2026-03-01)\n\nAdded\n\n- Third.',
     );
   });
 
@@ -98,12 +98,12 @@ describe('version history', () => {
     expect(getUpgradeHint({ lastRunVersion: '1.3.0' }, '1.3.0')).toBeNull();
     expect(getUpgradeHint({ lastRunVersion: '1.4.0' }, '1.3.0')).toBeNull();
     expect(getUpgradeHint({ lastRunVersion: '1.2.0' }, '1.3.0')).toBe(
-      "spoti updated to 1.3.0. See what's new: spoti changelog",
+      "meteora updated to 1.3.0. See what's new: meteora changelog",
     );
   });
 
   it('round-trips the history file and treats bad data as missing', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'spoti-history-'));
+    const directory = await mkdtemp(join(tmpdir(), 'meteora-history-'));
     directories.push(directory);
     const store = new FileVersionHistoryStore(directory);
 

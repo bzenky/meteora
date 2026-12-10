@@ -13,7 +13,7 @@ const FORBIDDEN_RULES: readonly ForbiddenRule[] = [
     toError: () =>
       new AppError(
         'Spotify requires the owner of your developer app to have an active Premium subscription.\n\n' +
-          'spoti signs in through an app you own, so your account needs Premium.\n' +
+          'meteora signs in through an app you own, so your account needs Premium.\n' +
           'If you subscribed recently, Spotify can take a few hours to apply it.',
       ),
   },

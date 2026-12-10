@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-10
+
+This is the last release for now. Spotify's updated Developer Terms and Developer Policy take effect on January 7, 2027, and they no longer allow parts of what this project was. spoti becomes Meteora, loses its lyrics, and goes to rest. Thank you for listening with it.
+
+### Changed
+
+- spoti is now Meteora. Spotify's updated Developer Policy does not allow app names that begin with "Spot". Install `@bzenky/meteora` and run `meteora` instead of `spoti`. Every command, option, and alias is otherwise the same.
+- The first time you run `meteora`, it moves your settings and login from `~/.config/spoti` to `~/.config/meteora`, so you do not need to set up or log in again. If you set `XDG_CONFIG_HOME`, the move happens there.
+- Run `meteora completion bash|zsh|fish` again to install shell completions for the new name.
+- The browser page shown after `meteora login` uses Meteora's own colors instead of Spotify's.
+
+### Removed
+
+- `spoti lyrics`, its `ly` alias, and the interactive Lyrics screen (`y`). Spotify's updated Developer Policy does not allow apps to combine Spotify with content from another service, and names song lyrics as an example. Meteora no longer contacts LRCLIB.
+
 ## [1.20.0] - 2026-12-08
 
 ### Added

@@ -16,7 +16,6 @@ import {
   type LibraryItemKind,
   type LibraryService,
 } from './services/library.service.js';
-import { EPISODE_LYRICS_MESSAGE, type LyricsService } from './services/lyrics.service.js';
 import {
   nowPlayingItem,
   savableItem,
@@ -66,7 +65,6 @@ import {
   formatArtist,
   formatAudiobook,
   formatEpisode,
-  formatLyrics,
   formatPlayback,
   formatPlaybackShort,
   formatPlaylist,
@@ -119,7 +117,6 @@ export interface AppDependencies {
   search: SearchService;
   playlist: PlaylistService;
   library: LibraryService;
-  lyrics: LyricsService;
   recent: RecentService;
   device: DeviceService;
   queue: QueueService;
@@ -191,7 +188,7 @@ async function translateLegacyCommand(
   const shown = (await hints?.read().catch(() => undefined)) ?? new Set<string>();
   if (!shown.has(name)) {
     dependencies.output.error(
-      `spoti ${name} is now spoti ${replacement.join(' ')}. The old name keeps working.`,
+      `meteora ${name} is now meteora ${replacement.join(' ')}. The old name keeps working.`,
     );
     await hints?.add(name).catch(() => undefined);
   }
@@ -299,7 +296,7 @@ export function createProgram(dependencies: AppDependencies): Command {
           throw new ConfigurationError(
             number === 1
               ? `"${selection.label}" has no episodes to play.`
-              : `"${selection.label}" has no episode ${number}. To list its episodes, run: spoti podcast ${selection.label}`,
+              : `"${selection.label}" has no episode ${number}. To list its episodes, run: meteora podcast ${selection.label}`,
           );
         }
         return `${await playEpisode(episode)}${startNumber === undefined ? '' : `, episode ${number}`}`;
@@ -317,7 +314,7 @@ export function createProgram(dependencies: AppDependencies): Command {
           throw new ConfigurationError(
             startNumber === undefined
               ? `"${selection.label}" has no chapters to play.`
-              : `"${selection.label}" has no chapter ${startNumber}. To list its chapters, run: spoti audiobook ${selection.label}`,
+              : `"${selection.label}" has no chapter ${startNumber}. To list its chapters, run: meteora audiobook ${selection.label}`,
           );
         }
         return `${await playEpisode(found.chapter)}, chapter ${found.number}`;
@@ -364,7 +361,7 @@ export function createProgram(dependencies: AppDependencies): Command {
   };
 
   program
-    .name('spoti')
+    .name('meteora')
     .description('Control Spotify from your terminal')
     .version(VERSION)
     .allowExcessArguments()
@@ -372,7 +369,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       const unknownCommand = program.args[0];
       if (unknownCommand) {
         throw new ConfigurationError(
-          `Unknown command "${sanitizeOneLineText(unknownCommand)}".\n\nRun: spoti --help`,
+          `Unknown command "${sanitizeOneLineText(unknownCommand)}".\n\nRun: meteora --help`,
         );
       }
       program.outputHelp();
@@ -383,7 +380,7 @@ export function createProgram(dependencies: AppDependencies): Command {
   const interactiveCommand = program
     .command('interactive')
     .alias('i')
-    .description('Open the interactive spoti TUI')
+    .description('Open the interactive meteora TUI')
     .action(async () => {
       if (!isInteractive || !dependencies.startTui) {
         interactiveCommand.outputHelp();
@@ -398,12 +395,12 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   program
     .command('setup')
-    .description('Connect spoti to your Spotify developer app and log in')
+    .description('Connect meteora to your Spotify developer app and log in')
     .argument('[client-id]', 'Spotify application client ID')
     .action(async (providedClientId?: string) => {
       await saveClientId(providedClientId);
       if (providedClientId !== undefined || !isInteractive) {
-        dependencies.output.log('\nNext: spoti login');
+        dependencies.output.log('\nNext: meteora login');
         return;
       }
       dependencies.output.log('');
@@ -428,7 +425,7 @@ export function createProgram(dependencies: AppDependencies): Command {
     .description('Show authentication status')
     .action(async () => {
       if (!(await dependencies.auth.isAuthenticated())) {
-        dependencies.output.log('Not logged in.\n\nRun: spoti login');
+        dependencies.output.log('Not logged in.\n\nRun: meteora login');
         return;
       }
       const user = await dependencies.auth.getCurrentUser();
@@ -437,7 +434,7 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   const configCommand = program
     .command('config')
-    .description('View and update spoti configuration')
+    .description('View and update meteora configuration')
     .action(async () => {
       const config = await dependencies.config.read();
       dependencies.output.log(formatConfig(config));
@@ -558,40 +555,6 @@ export function createProgram(dependencies: AppDependencies): Command {
     });
 
   program
-    .command('lyrics')
-    .alias('ly')
-    .description('Show lyrics for the current track or a searched track')
-    .argument('[query...]', 'optional track query')
-    .option('--first', 'use the first search result without prompting')
-    .action(async (queryParts: string[], options: { first?: boolean }) => {
-      const query = queryParts.join(' ').trim();
-      let track: Track | undefined;
-      if (query) {
-        const tracks = await runTask('Searching tracks…', () =>
-          dependencies.search.searchTracks(query, 10),
-        );
-        if (tracks.length === 0) {
-          dependencies.output.log(`No tracks found for "${safe(query)}".`);
-          return;
-        }
-        track = options.first || !isInteractive ? tracks[0] : (await chooseTrack(tracks)) ?? undefined;
-      } else {
-        const playback = await dependencies.player.getCurrentPlayback();
-        if (!playback) throw new AppError('Nothing is currently playing, so there are no lyrics to show.');
-        if (playback.kind === 'episode') throw new AppError(EPISODE_LYRICS_MESSAGE);
-        track = playback.track;
-      }
-      if (!track) return;
-
-      const lyrics = await runTask('Loading lyrics…', () => dependencies.lyrics.getLyrics(track));
-      if (!lyrics) {
-        dependencies.output.log(`Lyrics not found for ${safe(track.name)} — ${safeArtists(track.artists)}.`);
-        return;
-      }
-      dependencies.output.log(formatLyrics(lyrics, styles));
-    });
-
-  program
     .command('pause')
     .alias('pa')
     .description('Pause playback')
@@ -640,7 +603,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       if (!selection) {
         if (options.default) {
           throw new AppError(
-            'A device selection is required with --default. Run: spoti device <number-name-or-id> --default',
+            'A device selection is required with --default. Run: meteora device <number-name-or-id> --default',
           );
         }
 
@@ -651,7 +614,7 @@ export function createProgram(dependencies: AppDependencies): Command {
         const defaultDevice = config.defaultDevice?.toLocaleLowerCase();
         const formatted =
           devices.length === 0
-            ? 'No Spotify Connect devices are available.\n\nOpen Spotify on a device, or run spoti launch on this computer. Then run spoti device again.'
+            ? 'No Spotify Connect devices are available.\n\nOpen Spotify on a device, or run meteora launch on this computer. Then run meteora device again.'
             : devices
                 .map((device, index) => {
                   const states = [
@@ -674,7 +637,7 @@ export function createProgram(dependencies: AppDependencies): Command {
                   return `${index + 1}. ${name} · ${metadata}`;
                 })
                 .join('\n') +
-              '\n\nTo switch playback, run: spoti device 1 (replace 1 with a listed number, name, or ID).';
+              '\n\nTo switch playback, run: meteora device 1 (replace 1 with a listed number, name, or ID).';
         dependencies.output.log(formatted);
         return;
       }
@@ -979,7 +942,7 @@ export function createProgram(dependencies: AppDependencies): Command {
             loadSourceTracks(source, options.limit ?? PLAYLIST_FILL_DEFAULT, range))
           : [];
         if (source && tracks.length === 0) {
-          throw new AppError(`You have no ${sourceLabel} to add, so spoti did not create the playlist.`);
+          throw new AppError(`You have no ${sourceLabel} to add, so meteora did not create the playlist.`);
         }
 
         const visibility = options.public ? 'public' : 'private';
@@ -1162,7 +1125,7 @@ export function createProgram(dependencies: AppDependencies): Command {
         })
         .catch(() => undefined);
       dependencies.output.log(
-        `✓ Removed ${trackLabel} from ${safe(playlist.name)}. Run spoti playlist undo to put it back.`,
+        `✓ Removed ${trackLabel} from ${safe(playlist.name)}. Run meteora playlist undo to put it back.`,
       );
     });
 
@@ -1206,7 +1169,7 @@ export function createProgram(dependencies: AppDependencies): Command {
         const playback = await dependencies.player.getCurrentPlayback();
         if (playback?.kind === 'episode') {
           throw new AppError(
-            'A podcast or audiobook is playing. spoti adds only songs to playlists.',
+            'A podcast or audiobook is playing. meteora adds only songs to playlists.',
           );
         }
         track = playback?.track ?? null;
@@ -1224,7 +1187,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       if (!query) {
         if (!isInteractive) {
           throw new ConfigurationError(
-            'A playlist number or name is required outside an interactive terminal.\n\nRun: spoti playlist list',
+            'A playlist number or name is required outside an interactive terminal.\n\nRun: meteora playlist list',
           );
         }
         selected = await createCollectionBrowser<Playlist, OffsetToken>({
@@ -1271,7 +1234,7 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   playlistGroup
     .command('show', { isDefault: true })
-    .description('Show one of your Spotify playlists, also run as spoti playlist <query>')
+    .description('Show one of your Spotify playlists, also run as meteora playlist <query>')
     .argument('[query...]', 'playlist number or name')
     .option('--first', 'select the first match without prompting')
     .action(async (queryParts: string[], options: { first?: boolean }) => {
@@ -1716,12 +1679,12 @@ export function createProgram(dependencies: AppDependencies): Command {
 
   program
     .command('update')
-    .description('Check for or install the latest spoti version')
+    .description('Check for or install the latest meteora version')
     .option('--check', 'check without installing')
     .action(async (options: { check?: boolean }) => {
       const result = await dependencies.update.checkForeground();
       if (result.status === 'current') {
-        dependencies.output.log(`✓ spoti ${result.currentVersion} is up to date.`);
+        dependencies.output.log(`✓ meteora ${result.currentVersion} is up to date.`);
         return;
       }
 
@@ -1747,13 +1710,13 @@ export function createProgram(dependencies: AppDependencies): Command {
         ?.write(recordVersion(history ?? { lastRunVersion: result.currentVersion }, result.latestVersion))
         .catch(() => undefined);
       dependencies.output.log(
-        `✓ Updated spoti to ${result.latestVersion}.\n\nSee what's new: spoti changelog`,
+        `✓ Updated meteora to ${result.latestVersion}.\n\nSee what's new: meteora changelog`,
       );
     });
 
   program
     .command('doctor')
-    .description('Check the spoti setup, login, and Spotify connection')
+    .description('Check the meteora setup, login, and Spotify connection')
     .action(async () => {
       const checks = await runDoctorChecks({
         auth: dependencies.auth,
@@ -1772,7 +1735,7 @@ export function createProgram(dependencies: AppDependencies): Command {
   program
     .command('changelog')
     .alias('whats-new')
-    .description("Show what's new in spoti")
+    .description("Show what's new in meteora")
     .argument('[version]', 'show the notes for one version')
     .action(async (requestedVersion?: string) => {
       const sections = parseChangelog(await (dependencies.readChangelog ?? readBundledChangelog)());
@@ -1784,8 +1747,8 @@ export function createProgram(dependencies: AppDependencies): Command {
       if (selected.length === 0) {
         throw new AppError(
           version
-            ? `No changelog entry for spoti ${safe(version)}.`
-            : `No changelog entry for spoti ${VERSION}.`,
+            ? `No changelog entry for meteora ${safe(version)}.`
+            : `No changelog entry for meteora ${VERSION}.`,
         );
       }
       dependencies.output.log(formatChangelogSections(selected, styles));
@@ -1842,7 +1805,7 @@ export function createProgram(dependencies: AppDependencies): Command {
       const type = explicitType ?? 'track';
       if (options.track !== undefined && !TRACK_NUMBERED_TYPES.has(type)) {
         throw new ConfigurationError(
-          '--track works only with an album, playlist, podcast, or audiobook, for example: spoti play album "Meteora" --track 5',
+          '--track works only with an album, playlist, podcast, or audiobook, for example: meteora play album "Meteora" --track 5',
         );
       }
       if (!query) {
@@ -1923,14 +1886,14 @@ function formatCollectionPage<Item>(
 const RESUME_NOTE = 'Episodes start where you stopped listening, unless you finished them.';
 const VIDEO_PODCAST_NOTE = `Video podcasts: after you open the Spotify desktop app, it starts video for
 other apps only once you have played something in the app yourself. Until
-then, spoti reports that Spotify did not start the episode. Play any song or
+then, meteora reports that Spotify did not start the episode. Play any song or
 podcast in the Spotify app, then try again.`;
 const CHAPTER_NOTE = `Chapters start where you stopped listening, unless you finished them.
 Audiobooks are available only where Spotify sells them.`;
-const AUDIOBOOK_CONTINUE_NOTE = `spoti play audiobook without --track continues the book: from the furthest
+const AUDIOBOOK_CONTINUE_NOTE = `meteora play audiobook without --track continues the book: from the furthest
 chapter you started after the last one you finished, or from the chapter after
 the last finished one.`;
-const DOCS_NOTE = 'Details: https://github.com/bzenky/spoti#podcasts-and-audiobooks';
+const DOCS_NOTE = 'Details: https://github.com/bzenky/meteora#podcasts-and-audiobooks';
 
 /** Help text under --help: the given notes as paragraphs. */
 const helpNotes = (...notes: string[]): string => `\n${notes.join('\n\n')}`;
@@ -2052,7 +2015,7 @@ type SearchNoun = 'tracks' | 'albums' | 'artists' | 'playlists' | 'podcasts' | '
 
 function playlistNumberOutOfRange(number: string): ConfigurationError {
   return new ConfigurationError(
-    `Playlist number ${number} is out of range. Run: spoti playlist list`,
+    `Playlist number ${number} is out of range. Run: meteora playlist list`,
   );
 }
 
@@ -2190,7 +2153,7 @@ type TopRange = 'short' | 'medium' | 'long';
 
 const PLAYLIST_FILL_DEFAULT = 50;
 
-/** `title` labels `spoti top` pages; `since` ends "your top tracks of the last …". */
+/** `title` labels `meteora top` pages; `since` ends "your top tracks of the last …". */
 const TOP_RANGES: Readonly<Record<TopRange, { value: TopItemsRange; title: string; since: string }>> = {
   short: { value: 'short_term', title: 'short term (~4 weeks)', since: '4 weeks' },
   medium: { value: 'medium_term', title: 'medium term (~6 months)', since: '6 months' },

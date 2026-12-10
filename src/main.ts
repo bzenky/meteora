@@ -4,7 +4,6 @@ import { AuthService } from './services/auth.service.js';
 import { CatalogService } from './services/catalog.service.js';
 import { DeviceService } from './services/device.service.js';
 import { LibraryService } from './services/library.service.js';
-import { LyricsService } from './services/lyrics.service.js';
 import { PlayerService } from './services/player.service.js';
 import { PlaylistService } from './services/playlist.service.js';
 import { QueueService } from './services/queue.service.js';
@@ -17,6 +16,7 @@ import {
 } from './services/update.service.js';
 import { savableItem } from './services/models.js';
 import { FileConfigStore } from './storage/config.js';
+import { migrateLegacyConfigDirectory } from './storage/credentials.js';
 import { FileLastRemovalStore } from './storage/last-removal.js';
 import { FileShownHintsStore } from './storage/shown-hints.js';
 import { FileUpdateCacheStore, type UpdateCache } from './storage/update-cache.js';
@@ -43,7 +43,6 @@ const playlist = new PlaylistService(spotify);
 const library = new LibraryService(spotify);
 const queue = new QueueService(spotify);
 const recent = new RecentService(spotify);
-const lyrics = new LyricsService();
 const updateCache = new FileUpdateCacheStore();
 const versionHistory = new FileVersionHistoryStore();
 const lastRemoval = new FileLastRemovalStore();
@@ -53,7 +52,6 @@ const dependencies: AppDependencies = {
   catalog,
   device,
   library,
-  lyrics,
   player,
   playlist,
   queue,
@@ -83,10 +81,12 @@ const dependencies: AppDependencies = {
     await startTui({
       player: reuseFirstPlayback(player, firstPlayback),
       library: reuseFirstSavedStatus(library, firstSaved),
-      search, queue, device, config, playlists: playlist, lastRemoval, auth, recent, catalog, lyrics, openExternal,
+      search, queue, device, config, playlists: playlist, lastRemoval, auth, recent, catalog, openExternal,
     });
   },
 };
+
+await migrateLegacyConfigDirectory();
 
 const firstArgument = process.argv[2] ?? '';
 const tracksVersion =
@@ -177,6 +177,6 @@ function getCachedUpdateMessage(
   }
   return [
     `Update available: ${currentVersion} → ${successful.latestVersion}`,
-    'Run: spoti update',
+    'Run: meteora update',
   ].join('\n');
 }

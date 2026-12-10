@@ -141,7 +141,7 @@ export class PlaylistService {
     );
     const track = mapPlaybackItem(response.items[0]?.item ?? null);
     if (!track) {
-      throw new AppError(`The item at position ${position} can't be removed by spoti.`);
+      throw new AppError(`The item at position ${position} can't be removed by meteora.`);
     }
     return { playlistId, position, track };
   }

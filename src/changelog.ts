@@ -49,7 +49,7 @@ export function formatChangelogSections(
 ): string {
   return sections
     .map((section) => {
-      const title = `spoti ${section.version}${section.date ? ` (${section.date})` : ''}`;
+      const title = `meteora ${section.version}${section.date ? ` (${section.date})` : ''}`;
       const body = section.body.replace(/^### (.+)$/gm, (_line, heading: string) =>
         styles.heading(heading),
       );

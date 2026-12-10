@@ -27,7 +27,7 @@ import {
 const temporaryDirectories: string[] = [];
 
 async function createTemporaryDirectory(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 'spoti-auth-'));
+  const directory = await mkdtemp(join(tmpdir(), 'meteora-auth-'));
   temporaryDirectories.push(directory);
   return directory;
 }
@@ -42,7 +42,7 @@ afterEach(async () => {
 
 describe('authentication configuration', () => {
   it('uses the environment first, then the stored Spotify client ID', () => {
-    expect(() => loadAuthConfig({})).toThrow('spoti setup');
+    expect(() => loadAuthConfig({})).toThrow('meteora setup');
     expect(loadAuthConfig({}, 'stored-client').clientId).toBe('stored-client');
     expect(
       loadAuthConfig({ SPOTIFY_CLIENT_ID: 'environment-client' }, 'stored-client').clientId,
@@ -163,7 +163,7 @@ describe('OAuth callback', () => {
     const response = await callbackResponse!;
     expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
     const page = await response.text();
-    expect(page).toContain('spoti is connected');
+    expect(page).toContain('meteora is connected');
   });
 
   it('keeps waiting when the browser cannot be opened', async () => {
@@ -366,7 +366,7 @@ describe('AuthService refresh', () => {
     await expect(service.getAccessToken()).rejects.toThrow('playlist-read-private');
   });
 
-  it('asks for spoti login again when stored credentials predate the follow permissions', async () => {
+  it('asks for meteora login again when stored credentials predate the follow permissions', async () => {
     const store = new MemoryCredentialStore({
       accessToken: 'access',
       refreshToken: 'refresh',
@@ -376,7 +376,7 @@ describe('AuthService refresh', () => {
     const service = new AuthService({ credentialStore: store, now: () => 100_000 });
 
     await expect(service.getAccessToken()).rejects.toThrow(
-      'spoti needs new Spotify permissions (user-follow-read, user-follow-modify).\n\nRun: spoti login',
+      'meteora needs new Spotify permissions (user-follow-read, user-follow-modify).\n\nRun: meteora login',
     );
   });
 
@@ -448,7 +448,7 @@ describe('AuthService refresh', () => {
       now: () => 100_000,
     });
 
-    await expect(service.getAccessToken()).rejects.toThrow('Run: spoti login');
+    await expect(service.getAccessToken()).rejects.toThrow('Run: meteora login');
     expect(store.credentials).toBeNull();
   });
 });

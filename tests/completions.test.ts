@@ -82,11 +82,11 @@ function expectWords(script: string, words: readonly string[]): void {
   }
 }
 
-/** The words each script offers right after `spoti`. */
+/** The words each script offers right after `meteora`. */
 function topLevelWords(shell: CompletionShell, script: string): string[] {
   if (shell === 'bash') return /local commands="([^"]+)"/.exec(script)?.[1]?.split(' ') ?? [];
   if (shell === 'fish') {
-    return [...script.matchAll(/-n __spoti_needs_command -a '?([^' ]+(?: [^' -][^' ]*)*)'?/g)]
+    return [...script.matchAll(/-n __meteora_needs_command -a '?([^' ]+(?: [^' -][^' ]*)*)'?/g)]
       .flatMap((match) => match[1]?.split(' ') ?? []);
   }
   const block = /commands=\(\n([\s\S]*?)\n {2}\)/.exec(script)?.[1] ?? '';
@@ -97,20 +97,20 @@ describe('generateCompletionScript', () => {
   it.each([
     [
       'bash',
-      '# bash completion for spoti',
-      'complete -F _spoti_completion spoti',
+      '# bash completion for meteora',
+      'complete -F _meteora_completion meteora',
       ['--help', '--version', '--first', '--watch', '--no-watch', '--limit', '--check', '--short', '--default', '--name', '--description', '--public', '--private'],
     ],
     [
       'zsh',
-      '#compdef spoti',
-      `_spoti "$@"`,
+      '#compdef meteora',
+      `_meteora "$@"`,
       ['--help', '--version', '--first', '--watch', '--no-watch', '--limit', '--check', '--short', '--default', '--name', '--description', '--public', '--private'],
     ],
     [
       'fish',
-      '# fish completion for spoti',
-      'complete -c spoti',
+      '# fish completion for meteora',
+      'complete -c meteora',
       ['-l help', '-l version', '-l first', '-l watch', '-l no-watch', '-l limit', '-l check', '-l short', '-l default', '-l name', '-l description', '-l public', '-l private'],
     ],
   ] as const)(
@@ -124,7 +124,7 @@ describe('generateCompletionScript', () => {
       expectWords(script, aliases);
       expectWords(script, configSubcommands);
       for (const option of options) expect(script).toContain(option);
-      expect(script).not.toMatch(/\$\(\s*spoti\b/);
+      expect(script).not.toMatch(/\$\(\s*meteora\b/);
       expect(script).not.toMatch(/\b(?:curl|wget)\b/);
     },
   );

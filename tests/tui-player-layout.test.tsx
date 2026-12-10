@@ -35,7 +35,7 @@ function services(): TuiServices {
     library: { isSaved: vi.fn().mockResolvedValue(false), saveItem: resolved(), removeItem: resolved() },
     config: { read: vi.fn().mockResolvedValue({}), set: resolved(), resetKey: resolved() },
     search: anyService(), queue: anyService(), device: anyService(), playlists: anyService(),
-    auth: anyService(), recent: anyService(), catalog: anyService(), lyrics: anyService(),
+    auth: anyService(), recent: anyService(), catalog: anyService(),
   } as unknown as TuiServices;
 }
 

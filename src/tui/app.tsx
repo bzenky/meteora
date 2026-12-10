@@ -2,7 +2,6 @@ import { Box, Text, useApp, useBoxMetrics, useInput, useWindowSize, type DOMElem
 import Image, { useTerminalInfo, type ImageProtocolName } from 'ink-picture';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { EPISODE_LYRICS_MESSAGE } from '../services/lyrics.service.js';
 import {
   nowPlayingItem,
   savableItem,
@@ -30,7 +29,6 @@ import {
   type TuiRecentLibrary,
   type TuiSpokenCatalog,
 } from './library-screen.js';
-import { LyricsScreen, type TuiLyrics } from './lyrics-screen.js';
 import { LIBRARY_CACHE_KEYS } from './library-toggle.js';
 import { getNavigationScreen, type TuiScreen } from './navigation.js';
 import {
@@ -52,7 +50,7 @@ import {
 export const TUI_PLAYBACK_REFRESH_MS = 10_000;
 /** How often to ask Spotify for the next song while a skip or a song end is settling. */
 const TRACK_CHANGE_REFRESH_MS = 2_000;
-/** Stop waiting for a new song after this long, so Lyrics never stays on its loading state. */
+/** Stop asking for a new song after this long. */
 const TRACK_CHANGE_TIMEOUT_MS = 10_000;
 /** A reported position below this means the same song restarted (p, or repeat one). */
 const TRACK_RESTART_MS = 3_000;
@@ -93,7 +91,6 @@ export interface TuiAppProps {
   library: TuiLikedLibrary & Pick<LibraryService, 'isSaved' | 'saveItem' | 'removeItem'>;
   recent: TuiRecentLibrary;
   catalog: TuiSpokenCatalog;
-  lyrics: TuiLyrics;
   refreshIntervalMs?: number;
   terminalSize?: { columns: number; rows: number };
 }
@@ -113,7 +110,6 @@ export function TuiApp({
   library,
   recent,
   catalog,
-  lyrics,
   refreshIntervalMs = TUI_PLAYBACK_REFRESH_MS,
   terminalSize,
 }: TuiAppProps) {
@@ -202,7 +198,7 @@ export function TuiApp({
     return task;
   }, [player]);
 
-  const playbackPollingActive = activeScreen === 'player' || activeScreen === 'lyrics';
+  const playbackPollingActive = activeScreen === 'player';
   const playingItem = playback ? nowPlayingItem(playback) : null;
   const savable = playback ? savableItem(playback) : null;
   const trackUri = savable?.uri;
@@ -282,7 +278,7 @@ export function TuiApp({
   }, [activeScreen]);
 
   useEffect(() => {
-    if (activeScreen !== 'player' && activeScreen !== 'lyrics') return;
+    if (activeScreen !== 'player') return;
     setClock(Date.now());
     const clockTimer = setInterval(() => setClock(Date.now()), 1_000);
     return () => clearInterval(clockTimer);
@@ -346,11 +342,11 @@ export function TuiApp({
   }, [deviceRequest, runPlayerAction]);
 
   useInput((input, key) => {
-    if (input === 'x' && (terminalTooSmall || activeScreen !== 'lyrics')) {
+    if (input === 'x') {
       exit();
       return;
     }
-    if (key.escape && (terminalTooSmall || activeScreen !== 'lyrics')) {
+    if (key.escape) {
       if (activeScreen === 'player') exit();
       else setActiveScreen('player');
       return;
@@ -364,7 +360,7 @@ export function TuiApp({
     }
     if (key.ctrl || key.meta) return;
 
-    const destination = activeScreen === 'lyrics' ? undefined : getNavigationScreen(input);
+    const destination = getNavigationScreen(input);
     if (destination) {
       setActiveScreen(destination);
       return;
@@ -400,7 +396,7 @@ export function TuiApp({
       if (!playback) {
         setError('Nothing is currently playing to add.');
       } else if (playback.kind === 'episode') {
-        setError('A podcast or audiobook is playing. spoti adds only songs to playlists.');
+        setError('A podcast or audiobook is playing. meteora adds only songs to playlists.');
       } else {
         setPlaylistPickerTrack(playback.track);
         setPlaylistPickerReturnScreen('player');
@@ -508,7 +504,6 @@ export function TuiApp({
     playback?.isPlaying && playingItem && playingItem.durationMs > 0
       && progressMs >= playingItem.durationMs,
   );
-  const trackChanging = trackEnded || trackChange !== null;
   const waitingForTrack = trackChange !== null;
 
   useEffect(() => {
@@ -541,7 +536,7 @@ export function TuiApp({
     playingUriRef.current = playingUri;
   }, [playingUri]);
 
-  // Search and Library start playback without the player screen seeing it, so Lyrics waits for the new song.
+  // Search and Library start playback without the player screen seeing it, so Player asks for the new song.
   const startingPlayer = useMemo<LibraryPlayer>(() => {
     const started = <T,>(result: T): T => {
       const fromUri = playingUriRef.current;
@@ -583,7 +578,7 @@ export function TuiApp({
       overflow="hidden"
     >
       <Text bold color={ACCENT}>
-        spoti
+        meteora
       </Text>
       <Box marginTop={1}>
         <NavigationBar activeScreen={activeScreen} compact={columns < 78} />
@@ -642,22 +637,6 @@ export function TuiApp({
               setActiveScreen('player');
             }}
             onBack={() => setActiveScreen(playlistPickerReturnScreen)}
-            onExit={exit}
-          />
-        ) : activeScreen === 'lyrics' ? (
-          <LyricsScreen
-            lyrics={lyrics}
-            track={playback?.kind === 'track' ? playback.track : null}
-            {...(playback?.kind === 'episode' ? episodeLyricsProps(playback) : {})}
-            progressMs={progressMs}
-            playbackStatus={playback
-              ? `${likeStatus ? `${likeStatus} · ` : ''}${playback.isPlaying ? 'Playing' : 'Paused'} · ${formatDuration(progressMs)} / ${formatDuration(nowPlayingItem(playback).durationMs)} · Volume: ${playback.volumePercent ?? 'Unavailable'}${playback.volumePercent === undefined ? '' : '%'} · Shuffle: ${playback.shuffleState ? 'On' : 'Off'} · Repeat: ${formatRepeatMode(playback.repeatMode)}`
-              : 'Playback unavailable. Press Ctrl+R to refresh.'}
-            playbackAction={action}
-            playbackError={playbackError}
-            trackChanging={trackChanging}
-            availableRows={Math.max(1, rows - 8)}
-            onBack={() => setActiveScreen('player')}
             onExit={exit}
           />
         ) : activeScreen === 'help' ? (
@@ -743,17 +722,13 @@ export function TuiApp({
         <Text dimColor>
           {activeScreen === 'player'
             ? rows < 16
-              ? `[space] [h] ${likeHint} [a] [y] [?] [x]`
-              : `[space] Play/Pause  [n/p] Track  [←/→] Seek  [0] Restart  [-/+] Volume  [s] Shuffle  [r] Repeat  [h] ${likeHint}  [a] Add  [Ctrl+R] Refresh  [y] Lyrics  [?] Help  [x/Esc] Exit`
+              ? `[space] [h] ${likeHint} [a] [?] [x]`
+              : `[space] Play/Pause  [n/p] Track  [←/→] Seek  [0] Restart  [-/+] Volume  [s] Shuffle  [r] Repeat  [h] ${likeHint}  [a] Add  [Ctrl+R] Refresh  [?] Help  [x/Esc] Exit`
             : activeScreen === 'help'
               ? '[Esc] Back to Player  [x] Exit'
-              : activeScreen === 'lyrics'
-                ? rows < 16
-                  ? `[space] [n/p] [h] ${likeHint}`
-                  : `[space] Play/Pause  [n/p] Track  [←/→] Seek  [0] Restart  [-/+] Volume  [s] Shuffle  [r] Repeat  [h] ${likeHint}  [Ctrl+R] Refresh`
-                : activeScreen === 'add-to-playlist'
-                  ? '[↑/↓] Select  [Enter] Add  [n/p] Page  [Esc] Cancel  [Ctrl+X] Exit'
-                  : '[Esc] Back  [Ctrl+X] Exit'}
+              : activeScreen === 'add-to-playlist'
+                ? '[↑/↓] Select  [Enter] Add  [n/p] Page  [Esc] Cancel  [Ctrl+X] Exit'
+                : '[Esc] Back  [Ctrl+X] Exit'}
         </Text>
       </Box>
     </Box>
@@ -993,10 +968,6 @@ const SAVED_LIBRARY_KINDS = {
   audiobook: 'audiobook',
 } as const satisfies Record<SavableKind, LibraryItemKind>;
 
-function episodeLyricsProps(playback: CurrentPlayback): { notice: string; heading: string } {
-  const { name, byline } = describeNowPlaying(playback);
-  return { notice: EPISODE_LYRICS_MESSAGE, heading: `${name} — ${byline}` };
-}
 
 function preserveTrackReference(
   previous: CurrentPlayback | null,

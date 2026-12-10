@@ -41,7 +41,6 @@ function listedKeys(...sections: ReadonlyArray<readonly ShortcutHelp[]>): Set<st
 
 const SCREENS: Array<[file: string, sections: () => ReadonlyArray<readonly ShortcutHelp[]>]> = [
   ['app.tsx', () => [navigation.PLAYER_SHORTCUTS]],
-  ['lyrics-screen.tsx', () => [navigation.LYRICS_SHORTCUTS]],
   ['search-screen.tsx', () => [navigation.SEARCH_SHORTCUTS]],
   ['queue-screen.tsx', () => [navigation.QUEUE_SHORTCUTS]],
   ['devices-screen.tsx', () => [navigation.DEVICE_SHORTCUTS]],

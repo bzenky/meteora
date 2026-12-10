@@ -76,5 +76,5 @@ export function getUpgradeHint(
   } catch {
     return null;
   }
-  return `spoti updated to ${currentVersion}. See what's new: spoti changelog`;
+  return `meteora updated to ${currentVersion}. See what's new: meteora changelog`;
 }

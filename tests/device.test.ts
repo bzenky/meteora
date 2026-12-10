@@ -168,7 +168,7 @@ describe('DeviceService', () => {
       name: 'Echo Pop de Bruno',
     });
     await expect(service.findDevice('3')).rejects.toThrow(
-      'No device is listed as number 3. Run: spoti device, then choose a number shown.',
+      'No device is listed as number 3. Run: meteora device, then choose a number shown.',
     );
   });
 
@@ -177,7 +177,7 @@ describe('DeviceService', () => {
     vi.mocked(api.get).mockResolvedValue({ devices: [] });
 
     await expect(new DeviceService(api).findDevice('1')).rejects.toThrow(
-      /No Spotify Connect devices are available to select.*spoti launch.*spoti device/s,
+      /No Spotify Connect devices are available to select.*meteora launch.*meteora device/s,
     );
   });
 

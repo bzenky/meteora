@@ -5,9 +5,9 @@ export const SPOTIFY_DASHBOARD_URL = 'https://developer.spotify.com/dashboard';
 
 export function formatSetupGuide(redirectUri: string): string {
   return [
-    'Connect spoti to Spotify',
+    'Connect meteora to Spotify',
     '',
-    'spoti signs in through your own Spotify developer app. This takes about a minute.',
+    'meteora signs in through your own Spotify developer app. This takes about a minute.',
     'You need Spotify Premium: Spotify developer apps only work for Premium accounts.',
     '',
     `  1. Create an app at ${SPOTIFY_DASHBOARD_URL}`,
@@ -40,7 +40,7 @@ export function formatLoginNextSteps(devices: readonly Device[] | null): string 
     sections.push(
       devices.length === 0
         ? 'No Spotify devices are online. Open Spotify on your phone or computer, or at\n' +
-            'https://open.spotify.com, then run: spoti devices'
+            'https://open.spotify.com, then run: meteora devices'
         : `Devices online: ${devices
             .map((device) => sanitizeOneLineText(device.name))
             .join(', ')}`,
@@ -50,9 +50,9 @@ export function formatLoginNextSteps(devices: readonly Device[] | null): string 
   sections.push(
     [
       'Try:',
-      '  spoti i                open the interactive player',
-      '  spoti play <query>     search for a track and play it',
-      '  spoti --help           see every command',
+      '  meteora i                open the interactive player',
+      '  meteora play <query>     search for a track and play it',
+      '  meteora --help           see every command',
     ].join('\n'),
   );
 

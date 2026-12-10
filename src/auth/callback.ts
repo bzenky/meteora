@@ -144,11 +144,11 @@ function timeoutError(
       'Redirect URI in your app settings at https://developer.spotify.com/dashboard:',
       `  ${redirectUri}`,
       '',
-      'If it showed "INVALID_CLIENT: Invalid client", check the client ID with: spoti setup',
+      'If it showed "INVALID_CLIENT: Invalid client", check the client ID with: meteora setup',
       '',
       `Over SSH, forward the callback port before logging in: ssh -L ${port}:127.0.0.1:${port} <host>`,
       '',
-      'Then run: spoti login',
+      'Then run: meteora login',
     ].join('\n'),
   );
 }
@@ -156,9 +156,9 @@ function timeoutError(
 function portInUseError(redirectUri: string, port: number): ConfigurationError {
   return new ConfigurationError(
     [
-      `spoti could not receive the Spotify callback: port ${port} on 127.0.0.1 is already in use.`,
+      `meteora could not receive the Spotify callback: port ${port} on 127.0.0.1 is already in use.`,
       '',
-      'Close any other running spoti login and try again.',
+      'Close any other running meteora login and try again.',
       `To use another port, register it as a Redirect URI in your Spotify app (currently ${redirectUri})`,
       'and set SPOTIFY_REDIRECT_URI, for example:',
       '  export SPOTIFY_REDIRECT_URI="http://127.0.0.1:43822/callback"',

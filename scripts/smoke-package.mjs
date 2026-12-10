@@ -9,7 +9,7 @@ const projectRoot = dirname(fileURLToPath(new URL('../package.json', import.meta
 const packageJson = JSON.parse(
   await readFile(new URL('../package.json', import.meta.url), 'utf8'),
 );
-const temporaryRoot = await mkdtemp(join(tmpdir(), 'spoti-package-smoke-'));
+const temporaryRoot = await mkdtemp(join(tmpdir(), 'meteora-package-smoke-'));
 const packDirectory = join(temporaryRoot, 'pack');
 const installPrefix = join(temporaryRoot, 'prefix');
 const npmCliPath = process.env.npm_execpath;
@@ -33,7 +33,7 @@ try {
     ['root', '--global', '--prefix', installPrefix],
     projectRoot,
   ).trim();
-  const cliPath = join(npmRoot, '@bzenky', 'spoti', 'dist', 'cli.js');
+  const cliPath = join(npmRoot, '@bzenky', 'meteora', 'dist', 'cli.js');
 
   const version = run(process.execPath, [cliPath, '--version'], projectRoot).trim();
   if (version !== packageJson.version) {
@@ -46,12 +46,12 @@ try {
   }
 
   const completion = run(process.execPath, [cliPath, 'completion', 'bash'], projectRoot);
-  if (!completion.includes('complete -F _spoti_completion spoti')) {
+  if (!completion.includes('complete -F _meteora_completion meteora')) {
     throw new Error('Installed CLI did not generate the expected Bash completion.');
   }
 
   const nonInteractiveTui = run(process.execPath, [cliPath, 'interactive'], projectRoot);
-  if (!nonInteractiveTui.includes('Usage: spoti interactive')) {
+  if (!nonInteractiveTui.includes('Usage: meteora interactive')) {
     throw new Error('Installed CLI did not handle non-interactive TUI startup safely.');
   }
 

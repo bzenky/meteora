@@ -3,31 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Control Spotify from your terminal. Search, play, manage your queue, and follow synced lyrics with spoti’s keyboard-driven TUI and scriptable CLI.">
+  <meta name="description" content="Control Spotify from your terminal. Search, play, manage your queue, and build playlists with meteora’s keyboard-driven TUI and scriptable CLI.">
   <meta name="theme-color" content="#090d0b">
-  <meta property="og:title" content="spoti — Spotify control from your terminal">
-  <meta property="og:description" content="Control Spotify from your terminal. Search, play, manage your queue, and follow synced lyrics with spoti’s keyboard-driven TUI and scriptable CLI.">
-  <meta property="og:site_name" content="spoti">
+  <meta property="og:title" content="meteora — Spotify control from your terminal">
+  <meta property="og:description" content="Control Spotify from your terminal. Search, play, manage your queue, and build playlists with meteora’s keyboard-driven TUI and scriptable CLI.">
+  <meta property="og:site_name" content="meteora">
   <meta property="og:locale" content="en_US">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://spoti.bzenky.dev/">
-  <meta property="og:image" content="https://spoti.bzenky.dev/images/spoti-social.png">
+  <meta property="og:image" content="https://spoti.bzenky.dev/images/meteora-social.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1734">
   <meta property="og:image:height" content="907">
-  <meta property="og:image:alt" content="spoti: Your music. In your terminal. Green and white text beside a terminal showing commands, playback controls, and an audio waveform on a dark background.">
+  <meta property="og:image:alt" content="meteora: Your music. In your terminal. Green and white text beside a terminal showing commands, playback controls, and an audio waveform on a dark background.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="spoti — Spotify control from your terminal">
-  <meta name="twitter:description" content="Control Spotify from your terminal. Search, play, manage your queue, and follow synced lyrics with spoti’s keyboard-driven TUI and scriptable CLI.">
-  <meta name="twitter:image" content="https://spoti.bzenky.dev/images/spoti-social.png">
-  <meta name="twitter:image:alt" content="spoti: Your music. In your terminal. Green and white text beside a terminal showing commands, playback controls, and an audio waveform on a dark background.">
+  <meta name="twitter:title" content="meteora — Spotify control from your terminal">
+  <meta name="twitter:description" content="Control Spotify from your terminal. Search, play, manage your queue, and build playlists with meteora’s keyboard-driven TUI and scriptable CLI.">
+  <meta name="twitter:image" content="https://spoti.bzenky.dev/images/meteora-social.png">
+  <meta name="twitter:image:alt" content="meteora: Your music. In your terminal. Green and white text beside a terminal showing commands, playback controls, and an audio waveform on a dark background.">
   <link rel="canonical" href="https://spoti.bzenky.dev/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="vendor/asciinema-player/asciinema-player.css">
   <link rel="stylesheet" href="styles.css">
   <script src="copy.js" defer></script>
-  <script src="vendor/asciinema-player/asciinema-player.min.js" defer></script>
-  <script src="demo.js" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-193RRVVNYV"></script>
   <script>
@@ -37,20 +34,20 @@
 
   gtag('config', 'G-193RRVVNYV');
   </script>
-  <title>spoti — Spotify control from your terminal</title>
+  <title>meteora — Spotify control from your terminal</title>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header">
     <div class="shell header-inner">
-      <a class="brand" href="#top" aria-label="spoti home"><span aria-hidden="true">›_</span> spoti</a>
+      <a class="brand" href="#top" aria-label="meteora home"><span aria-hidden="true">›_</span> meteora</a>
       <nav aria-label="Primary navigation">
         <a href="#features">Features</a>
         <a href="#shortcuts">Shortcuts</a>
         <a href="#setup">Setup</a>
-        <a href="https://github.com/bzenky/spoti/blob/main/README.md">Docs</a>
-        <a class="nav-github" href="https://github.com/bzenky/spoti">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/bzenky/meteora/blob/main/README.md">Docs</a>
+        <a class="nav-github" href="https://github.com/bzenky/meteora">GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </div>
   </header>
@@ -59,16 +56,16 @@
     <section class="hero" id="top">
       <div class="shell hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Local-first · open source</p>
+          <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Goodbye for now · 2.0.0 is the last release</p>
           <h1>Your music.<br><span>In your terminal.</span></h1>
-          <p class="lede">A fast, keyboard-driven TUI and CLI for controlling Spotify through Spotify Connect. Search, play, queue, switch devices, manage playlists, browse your library, and follow synced lyrics without leaving the terminal.</p>
+          <p class="lede">A fast, keyboard-driven TUI and CLI for controlling Spotify through Spotify Connect. Search, play, queue, switch devices, manage playlists, and browse your library without leaving the terminal.</p>
           <div class="actions">
             <a class="button button-primary" href="#setup">Get started</a>
-            <a class="button button-secondary" href="https://github.com/bzenky/spoti">View on GitHub <span aria-hidden="true">↗</span></a>
+            <a class="button button-secondary" href="https://github.com/bzenky/meteora">View on GitHub <span aria-hidden="true">↗</span></a>
           </div>
           <div class="install" aria-label="npm installation command">
             <span aria-hidden="true">$</span>
-            <code>npm install --global @bzenky/spoti</code>
+            <code>npm install --global @bzenky/meteora</code>
           </div>
           <p class="requirement">Requires Node.js 22+ and Spotify Premium.</p>
         </div>
@@ -76,27 +73,12 @@
         <figure class="terminal-wrap" aria-labelledby="player-caption">
           <img
             class="tui-screenshot"
-            src="images/spoti-interactive.png"
-            alt="spoti Player playing Born and Raised - Reprise by John Mayer, with album artwork, playback progress, saved-track status, and keyboard controls"
+            src="images/meteora-interactive.png"
+            alt="meteora Player playing Born and Raised - Reprise by John Mayer, with album artwork, playback progress, saved-track status, and keyboard controls"
             width="1022"
             height="554"
           >
           <figcaption id="player-caption">The interactive Player, with album artwork in supported terminals.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <section class="demo-section" id="demo" aria-labelledby="demo-title">
-      <div class="shell">
-        <div class="section-heading">
-          <p class="eyebrow">See it in action</p>
-          <h2 id="demo-title">From one command to the full TUI</h2>
-          <p>A real session: check what is playing, open the interactive mode, follow synced lyrics, browse a playlist, and search.</p>
-        </div>
-        <figure class="demo-terminal" aria-labelledby="demo-caption">
-          <div id="demo-player"></div>
-          <img class="demo-fallback" src="images/spoti-interactive.png" alt="spoti Player with playback progress and keyboard controls" width="1022" height="554" loading="lazy">
-          <figcaption id="demo-caption">Recorded in a 100 × 28 terminal. Pause the recording to select and copy text.</figcaption>
         </figure>
       </div>
     </section>
@@ -113,20 +95,20 @@
           <article class="feature-card featured">
             <div class="feature-icon" aria-hidden="true">⌨</div>
             <h3>Keyboard-first TUI</h3>
-            <p>Player, Search, Queue, Devices, Library, Lyrics, and Help screens with responsive layouts, album artwork in supported terminals, podcasts and audiobooks, saved albums and followed artists, and playlist editing. Every action is one key away. See the <a class="inline-link" href="#shortcuts">keyboard shortcuts</a>.</p>
-            <code>spoti interactive</code>
+            <p>Player, Search, Queue, Devices, Library, and Help screens with responsive layouts, album artwork in supported terminals, podcasts and audiobooks, saved albums and followed artists, and playlist editing. Every action is one key away. See the <a class="inline-link" href="#shortcuts">keyboard shortcuts</a>.</p>
+            <code>meteora interactive</code>
           </article>
           <article class="feature-card">
             <div class="feature-icon" aria-hidden="true">$</div>
             <h3>Composable CLI</h3>
             <p>Control playback, inspect state, search Spotify, transfer devices, organize playlists, pick up podcasts and audiobooks where you stopped, and manage your library one command at a time.</p>
-            <code>spoti now --short</code>
+            <code>meteora now --short</code>
           </article>
           <article class="feature-card">
             <div class="feature-icon" aria-hidden="true">♪</div>
-            <h3>Synced lyrics</h3>
-            <p>Follow the current line and control playback directly from Lyrics in the TUI, or fetch lyrics for the playing track and search results from LRCLIB.</p>
-            <code>spoti lyrics</code>
+            <h3>Playlists from your listening</h3>
+            <p>Turn your top tracks, recent plays, or newest likes into a playlist, then rename, reorder, and trim it from the CLI or the TUI.</p>
+            <code>meteora playlist create "Dec 2026" --from top</code>
           </article>
         </div>
 
@@ -134,67 +116,65 @@
           <div class="example-copy">
             <p class="eyebrow">CLI examples</p>
             <h2>Small commands.<br>Full control.</h2>
-            <p>Multi-word searches need no quotes. Add <code>--first</code> to skip the selection prompt in scripts. <code>spoti device</code> lists your Spotify Connect devices; pass a number, name, or ID back to it to switch playback.</p>
-            <pre class="command-list" aria-label="Example spoti commands"><code><span>$</span> spoti play Fear of the Dark
-<span>$</span> spoti pause
-<span>$</span> spoti launch
-<span>$</span> spoti seek +30
-<span>$</span> spoti restart
-<span>$</span> spoti volume 50
-<span>$</span> spoti queue "Faint" --first
-<span>$</span> spoti playlist create "Road trip"
-<span>$</span> spoti playlist create "Dec 2026" --from top
-<span>$</span> spoti playlist edit "Road trip" --name "Road trip 2026"
-<span>$</span> spoti playlist move "Road trip" 12 3
-<span>$</span> spoti playlist remove "Road trip" 12
-<span>$</span> spoti playlist undo
-<span>$</span> spoti top tracks --range short
-<span>$</span> spoti tt --range long
-<span>$</span> spoti ta
-<span>$</span> spoti playlist add "Workout" --search "Numb" --first
-<span>$</span> spoti device
-<span>$</span> spoti device 1
-<span>$</span> spoti device "My Computer" --default
-<span>$</span> spoti open
-<span>$</span> spoti lyrics Numb Linkin Park
-<span>$</span> spoti like
-<span>$</span> spoti unlike
-<span>$</span> spoti library tracks --limit 10
-<span>$</span> spoti library albums
-<span>$</span> spoti save album Meteora --first
-<span>$</span> spoti podcast The Rest Is History
-<span>$</span> spoti play show The Rest Is History --track 3
-<span>$</span> spoti play audiobook The Alaskans
-<span>$</span> spoti library audiobooks
-<span>$</span> spoti save podcast The Rest Is History --first
-<span>$</span> spoti follow artist "Linkin Park" --first
-<span>$</span> spoti library artists
-<span>$</span> spoti doctor
-<span>$</span> spoti changelog</code></pre>
+            <p>Multi-word searches need no quotes. Add <code>--first</code> to skip the selection prompt in scripts. <code>meteora device</code> lists your Spotify Connect devices; pass a number, name, or ID back to it to switch playback.</p>
+            <pre class="command-list" aria-label="Example meteora commands"><code><span>$</span> meteora play Fear of the Dark
+<span>$</span> meteora pause
+<span>$</span> meteora launch
+<span>$</span> meteora seek +30
+<span>$</span> meteora restart
+<span>$</span> meteora volume 50
+<span>$</span> meteora queue "Faint" --first
+<span>$</span> meteora playlist create "Road trip"
+<span>$</span> meteora playlist create "Dec 2026" --from top
+<span>$</span> meteora playlist edit "Road trip" --name "Road trip 2026"
+<span>$</span> meteora playlist move "Road trip" 12 3
+<span>$</span> meteora playlist remove "Road trip" 12
+<span>$</span> meteora playlist undo
+<span>$</span> meteora top tracks --range short
+<span>$</span> meteora tt --range long
+<span>$</span> meteora ta
+<span>$</span> meteora playlist add "Workout" --search "Numb" --first
+<span>$</span> meteora device
+<span>$</span> meteora device 1
+<span>$</span> meteora device "My Computer" --default
+<span>$</span> meteora open
+<span>$</span> meteora like
+<span>$</span> meteora unlike
+<span>$</span> meteora library tracks --limit 10
+<span>$</span> meteora library albums
+<span>$</span> meteora save album Meteora --first
+<span>$</span> meteora podcast The Rest Is History
+<span>$</span> meteora play show The Rest Is History --track 3
+<span>$</span> meteora play audiobook The Alaskans
+<span>$</span> meteora library audiobooks
+<span>$</span> meteora save podcast The Rest Is History --first
+<span>$</span> meteora follow artist "Linkin Park" --first
+<span>$</span> meteora library artists
+<span>$</span> meteora doctor
+<span>$</span> meteora changelog</code></pre>
           </div>
 
-          <figure class="mini-terminal" aria-labelledby="lyrics-caption">
+          <figure class="mini-terminal" aria-labelledby="library-caption">
             <div class="terminal-bar" aria-hidden="true">
               <span></span><span></span><span></span>
-              <p>spoti — lyrics</p>
+              <p>meteora — library</p>
             </div>
-            <div class="lyrics-screen" role="img" aria-label="Illustrative spoti Lyrics screen with a synchronized current line, playback controls, and LRCLIB attribution">
-              <b class="tui-brand">spoti</b>
-              <p class="tui-nav"><span>[1] Player</span> <b>[y] Lyrics</b> <span>[/] Search</span> <span>[q] Queue</span></p>
-              <p class="dim">♥ Liked · ▶ Playing · Volume: 80% · Shuffle: Off · Repeat: Off</p>
-              <div class="lyrics-body">
-                <strong>Lyrics</strong>
-                <p class="dim">Current track — Example Artist</p>
-                <p class="dim">&nbsp;&nbsp;A quiet line drifts into view</p>
-                <p class="current-line">▶ The next beat meets the cursor</p>
-                <p class="dim">&nbsp;&nbsp;And the screen keeps time with you</p>
+            <div class="mini-screen" role="img" aria-label="Illustrative meteora Library screen listing top tracks for the last 4 weeks">
+              <b class="tui-brand">meteora</b>
+              <p class="tui-nav"><span>[1] Player</span> <span>[/] Search</span> <span>[q] Queue</span> <b>[l] Library</b></p>
+              <p class="dim">Playlists  Albums  Artists  Liked  Recent  <b class="current-line">Top tracks</b>  Top artists</p>
+              <div class="mini-body">
+                <strong>Top tracks · Last 4 weeks</strong>
+                <p class="current-line">❯ 1. Night Drive — Example Artist</p>
+                <p class="dim">&nbsp;&nbsp;2. Open Window — Another Band</p>
+                <p class="dim">&nbsp;&nbsp;3. Slow Static — Example Artist</p>
+                <p class="dim">&nbsp;&nbsp;4. Paper Lanterns — Third Voice</p>
+                <p class="dim">&nbsp;&nbsp;5. Long Way Home — Another Band</p>
               </div>
-              <p class="dim attribution">Lyrics from LRCLIB: https://lrclib.net</p>
-              <p class="dim shortcut">[Space] Play/Pause · [n/p] Track · [←/→] Seek</p>
-              <p class="dim shortcut">[-/+] Volume · [s] Shuffle · [r] Repeat · [h] Unlike · [Ctrl+R] Refresh</p>
-              <p class="dim shortcut">[↑/↓] Scroll · [f] Following · [Esc] Back · [Ctrl+X] Exit</p>
+              <p class="dim shortcut footer">[Enter] Play · [h] Like · [t] Range · [n/p] Page</p>
+              <p class="dim shortcut">[Tab] Category · [Esc] Back · [Ctrl+X] Exit</p>
             </div>
-            <figcaption id="lyrics-caption">Lyrics follow the song, and every playback shortcut still works.</figcaption>
+            <figcaption id="library-caption">Browse your library and top tracks, and play any of them with one key.</figcaption>
           </figure>
         </div>
       </div>
@@ -205,7 +185,7 @@
         <div class="section-heading left">
           <p class="eyebrow">Keyboard shortcuts</p>
           <h2 id="shortcuts-title">One key for everything</h2>
-          <p>Run <code>spoti interactive</code>, then press <kbd>?</kbd> on any screen for its full list.</p>
+          <p>Run <code>meteora interactive</code>, then press <kbd>?</kbd> on any screen for its full list.</p>
         </div>
 
         <div class="shortcut-grid">
@@ -217,7 +197,6 @@
               <div><dt><kbd>q</kbd></dt><dd>Queue</dd></div>
               <div><dt><kbd>d</kbd></dt><dd>Devices</dd></div>
               <div><dt><kbd>l</kbd></dt><dd>Library</dd></div>
-              <div><dt><kbd>y</kbd></dt><dd>Lyrics</dd></div>
               <div><dt><kbd>?</kbd></dt><dd>Help, with every shortcut</dd></div>
               <div><dt><kbd>Esc</kbd></dt><dd>Back one level</dd></div>
               <div><dt><kbd>Ctrl+R</kbd></dt><dd>Refresh playback, queue, or devices</dd></div>
@@ -225,7 +204,7 @@
             </dl>
           </article>
           <article class="shortcut-group">
-            <h3>Player &amp; Lyrics</h3>
+            <h3>Player</h3>
             <dl>
               <div><dt><kbd>Space</kbd></dt><dd>Play or pause</dd></div>
               <div><dt><kbd>n</kbd> <kbd>p</kbd></dt><dd>Next or previous track</dd></div>
@@ -234,8 +213,7 @@
               <div><dt><kbd>-</kbd> <kbd>+</kbd></dt><dd>Volume 5%</dd></div>
               <div><dt><kbd>s</kbd> <kbd>r</kbd></dt><dd>Shuffle, repeat</dd></div>
               <div><dt><kbd>h</kbd></dt><dd>Like or unlike</dd></div>
-              <div><dt><kbd>a</kbd></dt><dd>Add to playlist (Player)</dd></div>
-              <div><dt><kbd>f</kbd></dt><dd>Resume following lyrics</dd></div>
+              <div><dt><kbd>a</kbd></dt><dd>Add to playlist</dd></div>
             </dl>
           </article>
           <article class="shortcut-group">
@@ -280,7 +258,7 @@
         <div class="setup-intro">
           <p class="eyebrow">Setup</p>
           <h2 id="setup-title">Your app.<br>Your credentials.</h2>
-          <p>spoti uses OAuth Authorization Code with PKCE. Your public client ID and credentials stay in your local configuration; no client secret is needed or accepted.</p>
+          <p>meteora uses OAuth Authorization Code with PKCE. Your public client ID and credentials stay in your local configuration; no client secret is needed or accepted.</p>
           <a class="text-link" href="https://developer.spotify.com/dashboard">Open Spotify Developer Dashboard <span aria-hidden="true">↗</span></a>
         </div>
 
@@ -297,24 +275,24 @@
           <li>
             <span class="step-number">02</span>
             <div>
-              <h3>Install spoti</h3>
-              <div class="code-block"><code>npm install --global @bzenky/spoti</code></div>
+              <h3>Install meteora</h3>
+              <div class="code-block"><code>npm install --global @bzenky/meteora</code></div>
             </div>
           </li>
           <li>
             <span class="step-number">03</span>
             <div>
               <h3>Save your client ID and sign in</h3>
-              <div class="code-block"><code>spoti setup</code></div>
-              <p class="step-note">The guided setup asks for your client ID, then opens Spotify’s authorization page in your browser. It also prints the URL, so you can open it yourself when no browser opens. Over SSH, forward the port first with <code>ssh -L 43821:127.0.0.1:43821 &lt;host&gt;</code>. If a new feature needs permissions your saved login lacks, spoti offers to log in again and re-runs your command. If something does not connect, <code>spoti doctor</code> checks each step and prints the fix.</p>
+              <div class="code-block"><code>meteora setup</code></div>
+              <p class="step-note">The guided setup asks for your client ID, then opens Spotify’s authorization page in your browser. It also prints the URL, so you can open it yourself when no browser opens. Over SSH, forward the port first with <code>ssh -L 43821:127.0.0.1:43821 &lt;host&gt;</code>. If a new feature needs permissions your saved login lacks, meteora offers to log in again and re-runs your command. If something does not connect, <code>meteora doctor</code> checks each step and prints the fix.</p>
             </div>
           </li>
           <li>
             <span class="step-number">04</span>
             <div>
               <h3>Start listening</h3>
-              <div class="code-block"><code>spoti interactive</code></div>
-              <p class="step-note">If you are not logged in yet, it signs you in first. After an update, <code>spoti changelog</code> shows what is new. Album artwork needs an image-capable terminal, such as Kitty, Ghostty, iTerm2, or Windows Terminal with Sixel, and a window of at least 64×18. Other terminals show text only. See the <a class="inline-link" href="https://github.com/endernoke/ink-picture#compatibility-with-terminal-emulators">terminal compatibility table</a>.</p>
+              <div class="code-block"><code>meteora interactive</code></div>
+              <p class="step-note">If you are not logged in yet, it signs you in first. After an update, <code>meteora changelog</code> shows what is new. Album artwork needs an image-capable terminal, such as Kitty, Ghostty, iTerm2, or Windows Terminal with Sixel, and a window of at least 64×18. Other terminals show text only. See the <a class="inline-link" href="https://github.com/endernoke/ink-picture#compatibility-with-terminal-emulators">terminal compatibility table</a>.</p>
             </div>
           </li>
         </ol>
@@ -330,7 +308,7 @@
         <div class="notice-grid">
           <article>
             <h3><span aria-hidden="true">◉</span> Spotify Connect</h3>
-            <p>spoti controls an existing Spotify client or Connect device. It does not stream or download audio, so an available playback device is required. Run <code>spoti launch</code> (alias <code>spoti app</code>), or press <code>o</code> in the TUI Devices screen, to open Spotify locally. Spotify must be installed and registered to handle <code>spotify:</code> links; remote devices must be opened separately. The Devices screen preselects the active device, shows defaults and unavailable devices, and can reveal device IDs for duplicate names.</p>
+            <p>meteora controls an existing Spotify client or Connect device. It does not stream or download audio, so an available playback device is required. Run <code>meteora launch</code> (alias <code>meteora app</code>), or press <code>o</code> in the TUI Devices screen, to open Spotify locally. Spotify must be installed and registered to handle <code>spotify:</code> links; remote devices must be opened separately. The Devices screen preselects the active device, shows defaults and unavailable devices, and can reveal device IDs for duplicate names.</p>
           </article>
           <article>
             <h3><span aria-hidden="true">◆</span> Premium &amp; quota</h3>
@@ -338,15 +316,11 @@
           </article>
           <article>
             <h3><span aria-hidden="true">▷</span> Podcasts &amp; audiobooks</h3>
-            <p>Episodes and chapters start where you stopped listening. The Spotify desktop app starts a video podcast for spoti only after you have played something in the app yourself since opening it. Until then, spoti tells you that Spotify did not start the episode. Audiobooks are available only where Spotify sells them. See <a class="inline-link" href="https://github.com/bzenky/spoti#podcasts-and-audiobooks">Podcasts and audiobooks</a> for every command and fix.</p>
+            <p>Episodes and chapters start where you stopped listening. The Spotify desktop app starts a video podcast for meteora only after you have played something in the app yourself since opening it. Until then, meteora tells you that Spotify did not start the episode. Audiobooks are available only where Spotify sells them. See <a class="inline-link" href="https://github.com/bzenky/meteora#podcasts-and-audiobooks">Podcasts and audiobooks</a> for every command and fix.</p>
           </article>
           <article>
-            <h3><span aria-hidden="true">≋</span> Lyrics &amp; privacy</h3>
-            <p>Spotify does not provide lyrics through its Web API. When lyrics are requested, spoti sends the track title, artists, album, and duration to the community-run LRCLIB service. Lookups are cached in memory during the running session and never written to disk. Player and Lyrics refresh Spotify playback every ten seconds while active, and progress updates locally every second.</p>
-          </article>
-          <article>
-            <h3><span aria-hidden="true">§</span> Lyrics licensing</h3>
-            <p>Lyrics are shown with LRCLIB attribution for personal, immediate use. LRCLIB’s software license does not grant redistribution rights to copyrighted lyrics; availability and synchronization depend on community data.</p>
+            <h3><span aria-hidden="true">≋</span> Privacy</h3>
+            <p>meteora talks to Spotify, plus the npm registry to check for updates, and keeps your login on your computer. It does not store Spotify content. Player refreshes Spotify playback every ten seconds while open, and progress updates locally every second.</p>
           </article>
           <article>
             <h3><span aria-hidden="true">◌</span> Website analytics</h3>
@@ -359,12 +333,13 @@
     <section class="cta-section" aria-labelledby="cta-title">
       <div class="shell cta">
         <div>
-          <p class="eyebrow">Ready when you are</p>
-          <h2 id="cta-title">Put Spotify at your fingertips.</h2>
+          <p class="eyebrow">Goodbye for now</p>
+          <h2 id="cta-title">Thank you for listening.</h2>
+          <p>Spotify’s new Developer Terms took away lyrics and the old name, so Meteora is resting. 2.0.0 still works, and maybe one day we come back to it.</p>
         </div>
         <div class="cta-actions">
-          <a class="button button-light" href="https://www.npmjs.com/package/@bzenky/spoti">View npm package <span aria-hidden="true">↗</span></a>
-          <a class="button button-outline" href="https://github.com/bzenky/spoti/releases">Browse releases</a>
+          <a class="button button-light" href="https://www.npmjs.com/package/@bzenky/meteora">View npm package <span aria-hidden="true">↗</span></a>
+          <a class="button button-outline" href="https://github.com/bzenky/meteora/releases">Browse releases</a>
         </div>
       </div>
     </section>
@@ -373,19 +348,19 @@
   <footer>
     <div class="shell footer-grid">
       <div>
-        <a class="brand" href="#top"><span aria-hidden="true">›_</span> spoti</a>
+        <a class="brand" href="#top"><span aria-hidden="true">›_</span> meteora</a>
         <p>A local-first command-line client for Spotify Connect.</p>
       </div>
       <nav aria-label="Project links">
-        <a href="https://github.com/bzenky/spoti">GitHub</a>
-        <a href="https://www.npmjs.com/package/@bzenky/spoti">npm</a>
-        <a href="https://github.com/bzenky/spoti/releases">Releases</a>
-        <a href="https://github.com/bzenky/spoti/issues">Issues</a>
-        <a href="https://github.com/bzenky/spoti/blob/main/README.md">README</a>
+        <a href="https://github.com/bzenky/meteora">GitHub</a>
+        <a href="https://www.npmjs.com/package/@bzenky/meteora">npm</a>
+        <a href="https://github.com/bzenky/meteora/releases">Releases</a>
+        <a href="https://github.com/bzenky/meteora/issues">Issues</a>
+        <a href="https://github.com/bzenky/meteora/blob/main/README.md">README</a>
       </nav>
     </div>
     <div class="shell legal">
-      <p>spoti is an independent project and is not affiliated with, endorsed by, or sponsored by Spotify AB. Spotify is a trademark of Spotify AB.</p>
+      <p>meteora is an independent project and is not affiliated with, endorsed by, or sponsored by Spotify AB. Spotify is a trademark of Spotify AB.</p>
       <p>MIT licensed · Built for the terminal</p>
     </div>
   </footer>

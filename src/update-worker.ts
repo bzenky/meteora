@@ -9,7 +9,7 @@ import {
   type UpdateCheckResult,
 } from './services/update.service.js';
 
-const WORKER_FLAG = '--spoti-update-worker';
+const WORKER_FLAG = '--meteora-update-worker';
 const STALE_LOCK_MS = 60_000;
 
 /** Automatic update failures are intentionally hidden from normal CLI commands. */

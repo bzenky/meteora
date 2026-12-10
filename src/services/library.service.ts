@@ -68,7 +68,7 @@ export const LIBRARY_ITEM_WORDS: Record<LibraryItemKind, { saved: string; remove
 const LIBRARY_ITEM_URI = /^spotify:(track|episode|show|album|artist|playlist):[^:\s]+$/;
 
 export function ownPlaylistUnfollowRefusal(playlistName: string): string {
-  return `You own ${sanitizeOneLineText(playlistName)}. spoti does not unfollow playlists you own, because Spotify treats that as deleting the playlist.`;
+  return `You own ${sanitizeOneLineText(playlistName)}. meteora does not unfollow playlists you own, because Spotify treats that as deleting the playlist.`;
 }
 
 export function describeLibraryChange(kind: LibraryItemKind, saved: boolean, label: string): string {

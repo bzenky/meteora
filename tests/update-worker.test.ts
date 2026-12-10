@@ -14,7 +14,7 @@ afterEach(async () => {
 
 describe('update worker lock', () => {
   it('allows only one active worker and recovers a stale lock', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'spoti-update-worker-'));
+    const directory = await mkdtemp(join(tmpdir(), 'meteora-update-worker-'));
     directories.push(directory);
     const lockPath = join(directory, 'update-cache.json.lock');
 

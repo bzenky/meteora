@@ -9,7 +9,7 @@ import { FileLastRemovalStore, type PlaylistRemoval } from '../src/storage/last-
 const temporaryDirectories: string[] = [];
 
 async function createStore(): Promise<FileLastRemovalStore> {
-  const directory = await mkdtemp(join(tmpdir(), 'spoti-last-removal-'));
+  const directory = await mkdtemp(join(tmpdir(), 'meteora-last-removal-'));
   temporaryDirectories.push(directory);
   return new FileLastRemovalStore({ directory });
 }

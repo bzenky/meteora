@@ -327,7 +327,7 @@ async function mapSpotifyError(
 
   if (response.status === 401) {
     return new AuthenticationRequiredError(
-      'Spotify authentication has expired or was revoked.\n\nRun: spoti login',
+      'Spotify authentication has expired or was revoked.\n\nRun: meteora login',
     );
   }
   if (response.status === 403) return mapForbiddenError(message, path);
@@ -344,7 +344,7 @@ async function mapSpotifyError(
     /\bdevice not found\b/i.test(message)
   ) {
     return new AppError(
-      'Spotify could not find the selected device. Open Spotify on that device, then run spoti device and select it again.',
+      'Spotify could not find the selected device. Open Spotify on that device, then run meteora device and select it again.',
     );
   }
   if (response.status === 429) {

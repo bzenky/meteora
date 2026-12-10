@@ -59,7 +59,7 @@ export class DeviceService {
 
     if (availableDevices.length === 0) {
       throw new AppError(
-        'No Spotify Connect devices are available to select.\n\nOpen Spotify on a device, or run spoti launch on this computer. Then run spoti device to refresh the list.',
+        'No Spotify Connect devices are available to select.\n\nOpen Spotify on a device, or run meteora launch on this computer. Then run meteora device to refresh the list.',
       );
     }
 
@@ -68,7 +68,7 @@ export class DeviceService {
       const selected = Number.isSafeInteger(index) ? availableDevices[index] : undefined;
       if (!selected) {
         throw new AppError(
-          `No device is listed as number ${displayQuery}. Run: spoti device, then choose a number shown.`,
+          `No device is listed as number ${displayQuery}. Run: meteora device, then choose a number shown.`,
         );
       }
       if (!selected.id || selected.isRestricted) {

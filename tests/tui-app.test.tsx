@@ -146,9 +146,6 @@ function createTuiProps(player: TuiPlayer, search: TuiSearch) {
       getShowEpisode: vi.fn().mockResolvedValue(null),
       getAudiobookChapterToResume: vi.fn().mockResolvedValue(null),
     },
-    lyrics: {
-      getLyrics: vi.fn().mockResolvedValue(null),
-    },
     terminalSize: { columns: 100, rows: 30 },
   };
 }
@@ -279,16 +276,12 @@ describe('TuiApp', () => {
     } finally { view.unmount(); }
   });
 
-  it.each(['player', 'lyrics'] as const)('toggles liked status on %s without changing playback', async (screen) => {
+  it('toggles liked status on Player without changing playback', async () => {
     const props = createTuiProps(createPlayer(), createSearch());
     const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
     try {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♡ Not liked'));
       expect(props.library.isSaved).toHaveBeenCalledWith(playback.track.uri, expect.any(AbortSignal));
-      if (screen === 'lyrics') {
-        view.stdin.write('y');
-        await vi.waitFor(() => expect(view.lastFrame()).toContain('Lyrics from LRCLIB'));
-      }
       view.stdin.write('h');
       await vi.waitFor(() => expect(view.lastFrame()).toContain('♥ Liked'));
       expect(view.lastFrame()).toContain('[h] Unlike');
@@ -358,10 +351,10 @@ describe('TuiApp', () => {
 
   it('retries a failed status lookup without treating failure as an unliked track', async () => {
     const props = createTuiProps(createPlayer(), createSearch());
-    props.library.isSaved.mockRejectedValueOnce(new Error('Run: spoti login')).mockResolvedValue(true);
+    props.library.isSaved.mockRejectedValueOnce(new Error('Run: meteora login')).mockResolvedValue(true);
     const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
     try {
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('Run: spoti login'));
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('Run: meteora login'));
       expect(view.lastFrame()).toContain('Like status unavailable');
       expect(view.lastFrame()).not.toContain('♡ Not liked');
       view.stdin.write('h');
@@ -671,7 +664,7 @@ describe('TuiApp', () => {
     },
   );
 
-  it('plays, saves, and explains a podcast episode on Player and Lyrics', async () => {
+  it('plays and saves a podcast episode on Player', async () => {
     const episodePlayback: CurrentPlayback = {
       kind: 'episode',
       isPlaying: true,
@@ -705,12 +698,7 @@ describe('TuiApp', () => {
       expect(props.library.saveItem).toHaveBeenCalledWith('spotify:episode:ep-1');
 
       view.stdin.write('a');
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('spoti adds only songs to playlists'));
-
-      view.stdin.write('y');
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('Podcasts and audiobooks have no lyrics.'));
-      expect(view.lastFrame()).toContain('727. Age of Extinction — The Rest Is History');
-      expect(props.lyrics.getLyrics).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(view.lastFrame()).toContain('meteora adds only songs to playlists'));
     } finally {
       view.unmount();
     }
@@ -898,7 +886,6 @@ describe('TuiApp', () => {
     expect(frame).toContain('Device: Notebook');
     expect(frame).toContain('[space] Play/Pause');
     expect(frame).toContain('[a] Add');
-    expect(frame).toContain('[y] Lyrics');
     expect(frame).toContain('[/] Search');
     expect(frame).toContain('[?] Help');
     view.unmount();
@@ -944,12 +931,11 @@ describe('TuiApp', () => {
     view.unmount();
   });
 
-  it.each(['player', 'lyrics'] as const)('restarts the track with 0 on %s', async (screen) => {
+  it('restarts the track with 0 on Player', async () => {
     const player = createPlayer();
     const view = render(<TuiApp {...createTuiProps(player, createSearch())} refreshIntervalMs={60_000} />);
     try {
       await vi.waitFor(() => expect(view.lastFrame()).toContain('1:14'));
-      if (screen === 'lyrics') view.stdin.write('y');
       view.stdin.write('0');
       await vi.waitFor(() => expect(view.lastFrame()).toMatch(/0:0[01]/));
       expect(player.seek).toHaveBeenCalledWith(0);
@@ -1092,450 +1078,6 @@ describe('TuiApp', () => {
     view.unmount();
   });
 
-  it('controls playback from Lyrics without reloading lyrics or stealing scroll keys', async () => {
-    const player = createPlayer();
-    const props = createTuiProps(player, createSearch());
-    vi.mocked(props.lyrics.getLyrics).mockResolvedValue({
-      id: 1, trackName: playback.track.name, artistName: 'Linkin Park',
-      albumName: 'Meteora', durationSeconds: 196, instrumental: false,
-      plainLyrics: null,
-      syncedLyrics: '[01:00]First line\n[01:10]Second line\n[01:20]Third line',
-    });
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ Second line'));
-
-    view.stdin.write(' ');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Paused'));
-    expect(player.pause).toHaveBeenCalledOnce();
-    view.stdin.write('\u001B[C');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ Third line'));
-    expect(player.seek).toHaveBeenCalledWith(expect.any(Number));
-    view.stdin.write('\u001B[D');
-    await vi.waitFor(() => expect(player.seek).toHaveBeenCalledTimes(2));
-    view.stdin.write('-');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Volume: 37%'));
-    view.stdin.write('+');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Volume: 42%'));
-    view.stdin.write('s');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Shuffle: Off'));
-    view.stdin.write('r');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Repeat: Context'));
-    view.stdin.write('\u001B[A');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Resume follow'));
-    view.stdin.write('f');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('[f] Following'));
-    view.stdin.write(' ');
-    await vi.waitFor(() => expect(player.resume).toHaveBeenCalledOnce());
-    expect(props.lyrics.getLyrics).toHaveBeenCalledOnce();
-    view.unmount();
-  });
-
-  it.each(['n', 'p'] as const)('loads the new lyrics after %s changes tracks', async (input) => {
-    const player = createPlayer();
-    vi.mocked(player.getCurrentPlayback).mockResolvedValueOnce(playback).mockResolvedValue({
-      ...playback, track: { ...playback.track, id: 'track-2', uri: 'spotify:track:track-2', name: 'Faint' },
-    });
-    const props = createTuiProps(player, createSearch());
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(props.lyrics.getLyrics).toHaveBeenCalledOnce());
-    view.stdin.write(input);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Faint'));
-    expect(player[input === 'n' ? 'next' : 'previous']).toHaveBeenCalledOnce();
-    await vi.waitFor(() => expect(props.lyrics.getLyrics).toHaveBeenCalledTimes(2));
-    view.unmount();
-  });
-
-  it('shows a loading state instead of the old lyrics when a song ends, and fetches the next one right away', async () => {
-    const player = createPlayer();
-    const endingPlayback: CurrentPlayback = { ...playback, progressMs: playback.track.durationMs - 200 };
-    const nextPlayback: CurrentPlayback = {
-      ...playback,
-      progressMs: 0,
-      track: { ...playback.track, id: 'track-2', uri: 'spotify:track:track-2', name: 'Faint' },
-    };
-    let releaseNext: (() => void) | undefined;
-    vi.mocked(player.getCurrentPlayback)
-      .mockResolvedValueOnce(endingPlayback)
-      .mockImplementation(async () => {
-        await new Promise<void>((resolve) => { releaseNext = resolve; });
-        return nextPlayback;
-      });
-    const props = createTuiProps(player, createSearch());
-    vi.mocked(props.lyrics.getLyrics).mockImplementation(async (track) => ({
-      id: 1, trackName: track.name, artistName: 'Linkin Park', albumName: 'Meteora',
-      durationSeconds: 196, instrumental: false, syncedLyrics: null,
-      plainLyrics: track.id === playback.track.id ? 'First track lyrics' : 'Next track lyrics',
-    }));
-    // Freeze Date so the song cannot end before the first lyrics show, however slow the machine is.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    try {
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-      view.stdin.write('y');
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
-
-      // End the song: the Player's one-second clock tick sees the new time.
-      vi.setSystemTime(Date.now() + 1_000);
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('Loading the next song…'), { timeout: 3_000 });
-      expect(view.lastFrame()).not.toContain('First track lyrics');
-      // The refresh starts in an effect after the loading frame, and well before the 60 s poll.
-      await vi.waitFor(() => expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2));
-
-      releaseNext?.();
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('Next track lyrics'));
-      expect(view.lastFrame()).toContain('Faint');
-    } finally {
-      vi.useRealTimers();
-      view.unmount();
-    }
-  });
-
-  it('shows a loading state instead of the old lyrics while n skips the track', async () => {
-    const player = createPlayer();
-    let finishSkip: (() => void) | undefined;
-    vi.mocked(player.next).mockImplementation(
-      async () => new Promise<void>((resolve) => { finishSkip = resolve; }),
-    );
-    const props = createTuiProps(player, createSearch());
-    vi.mocked(props.lyrics.getLyrics).mockResolvedValue({
-      id: 1, trackName: playback.track.name, artistName: 'Linkin Park', albumName: 'Meteora',
-      durationSeconds: 196, instrumental: false, syncedLyrics: null, plainLyrics: 'First track lyrics',
-    });
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
-
-    view.stdin.write('n');
-
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Loading the next song…'));
-    expect(view.lastFrame()).not.toContain('First track lyrics');
-    finishSkip?.();
-    view.unmount();
-  });
-
-  it('keeps the loading state when Spotify still reports the old song right after n', async () => {
-    const player = createPlayer();
-    const nextPlayback: CurrentPlayback = {
-      ...playback,
-      progressMs: 0,
-      track: { ...playback.track, id: 'track-2', uri: 'spotify:track:track-2', name: 'Faint' },
-    };
-    // Spotify answers the first read after a skip with the song it just left.
-    vi.mocked(player.getCurrentPlayback)
-      .mockResolvedValueOnce(playback)
-      .mockResolvedValueOnce(playback)
-      .mockResolvedValue(nextPlayback);
-    const props = createTuiProps(player, createSearch());
-    vi.mocked(props.lyrics.getLyrics).mockImplementation(async (track) => ({
-      id: 1, trackName: track.name, artistName: 'Linkin Park', albumName: 'Meteora',
-      durationSeconds: 196, instrumental: false, syncedLyrics: null,
-      plainLyrics: track.id === playback.track.id ? 'First track lyrics' : 'Next track lyrics',
-    }));
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
-
-    view.stdin.write('n');
-
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Next track lyrics'), { timeout: 5_000 });
-    const afterSkip = view.frames.slice(view.frames.findIndex((frame) => frame.includes('Loading the next song…')));
-    expect(afterSkip.length).toBeGreaterThan(0);
-    expect(afterSkip.filter((frame) => frame.includes('First track lyrics'))).toEqual([]);
-    view.unmount();
-  });
-
-  it('waits for the new song on Lyrics after playing a track from Search', async () => {
-    const search = createSearch();
-    const numb = { ...playback.track, id: 'numb', uri: 'spotify:track:numb', name: 'Numb' };
-    vi.mocked(search.searchTracks).mockResolvedValue([numb]);
-    const player = createPlayer();
-    let readsAfterPlay = -1;
-    vi.mocked(player.playTrack).mockImplementation(async () => { readsAfterPlay = 0; });
-    // Spotify answers the first read after a play request with the song it is leaving.
-    vi.mocked(player.getCurrentPlayback).mockImplementation(async () => {
-      if (readsAfterPlay < 0) return playback;
-      readsAfterPlay += 1;
-      return readsAfterPlay === 1 ? playback : { ...playback, progressMs: 0, track: numb };
-    });
-    const props = createTuiProps(player, search);
-    vi.mocked(props.lyrics.getLyrics).mockImplementation(async (track) => ({
-      id: 1, trackName: track.name, artistName: 'Linkin Park', albumName: 'Meteora',
-      durationSeconds: 196, instrumental: false, syncedLyrics: null,
-      plainLyrics: track.id === playback.track.id ? 'First track lyrics' : 'Numb lyrics',
-    }));
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    try {
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-      view.stdin.write('/');
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('Spotify search'));
-      view.stdin.write('numb');
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('Search: numb'));
-      view.stdin.write('\r');
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('› Numb — Linkin Park'));
-      view.stdin.write('\r');
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ Playing'));
-      view.stdin.write('\u001B');
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('Shuffle: On'));
-      const lyricsFrom = view.frames.length;
-      view.stdin.write('y');
-
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('Numb lyrics'), { timeout: 5_000 });
-      expect(view.frames.slice(lyricsFrom).filter((frame) => frame.includes('First track lyrics'))).toEqual([]);
-      expect(props.lyrics.getLyrics).toHaveBeenCalledExactlyOnceWith(numb, expect.any(AbortSignal));
-    } finally {
-      view.unmount();
-    }
-  });
-
-  it('shows the lyrics again when p restarts the same song', async () => {
-    const player = createPlayer();
-    vi.mocked(player.getCurrentPlayback)
-      .mockResolvedValueOnce(playback)
-      .mockResolvedValue({ ...playback, progressMs: 0 });
-    const props = createTuiProps(player, createSearch());
-    vi.mocked(props.lyrics.getLyrics).mockResolvedValue({
-      id: 1, trackName: playback.track.name, artistName: 'Linkin Park', albumName: 'Meteora',
-      durationSeconds: 196, instrumental: false, syncedLyrics: null, plainLyrics: 'First track lyrics',
-    });
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
-
-    view.stdin.write('p');
-
-    await vi.waitFor(() => expect(player.previous).toHaveBeenCalledOnce());
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('0:00 /'));
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
-    expect(view.lastFrame()).not.toContain('Loading the next song…');
-    expect(props.lyrics.getLyrics).toHaveBeenCalledOnce();
-    view.unmount();
-  });
-
-  it('shows playback action errors on Lyrics and keeps r available during a lyrics error', async () => {
-    const player = createPlayer();
-    vi.mocked(player.pause).mockRejectedValue(new Error('Playback failed'));
-    const props = createTuiProps(player, createSearch());
-    vi.mocked(props.lyrics.getLyrics).mockRejectedValue(new Error('LRCLIB failed'));
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Press Enter to retry.'));
-    view.stdin.write('r');
-    await vi.waitFor(() => expect(player.setRepeat).toHaveBeenCalledWith('context'));
-    expect(props.lyrics.getLyrics).toHaveBeenCalledOnce();
-    view.stdin.write(' ');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Playback failed'));
-    view.stdin.write('\r');
-    await vi.waitFor(() => expect(props.lyrics.getLyrics).toHaveBeenCalledTimes(2));
-    view.unmount();
-  });
-
-  it('opens Lyrics for the current track and fetches it once with an AbortSignal', async () => {
-    const player = createPlayer();
-    const props = createTuiProps(player, createSearch());
-    vi.mocked(props.lyrics.getLyrics).mockResolvedValue({
-      id: 1,
-      trackName: playback.track.name,
-      artistName: playback.track.artists[0] ?? '',
-      albumName: playback.track.album,
-      durationSeconds: 196,
-      instrumental: false,
-      plainLyrics: 'Memories consume',
-      syncedLyrics: null,
-    });
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-
-    view.stdin.write('y');
-
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Memories consume'));
-    expect(props.lyrics.getLyrics).toHaveBeenCalledOnce();
-    expect(props.lyrics.getLyrics).toHaveBeenCalledWith(playback.track, expect.any(AbortSignal));
-    expect(view.lastFrame()).toContain('Lyrics from LRCLIB: https://lrclib.net');
-    view.unmount();
-  });
-
-  it('does not call LRCLIB when there is no current playback', async () => {
-    const player = createPlayer();
-    vi.mocked(player.getCurrentPlayback).mockResolvedValue(null);
-    const props = createTuiProps(player, createSearch());
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Nothing is currently playing.'));
-
-    view.stdin.write('y');
-
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Start playback in Spotify'));
-    expect(props.lyrics.getLyrics).not.toHaveBeenCalled();
-    view.unmount();
-  });
-
-  it('refreshes playback at the normal interval on Lyrics and loads a changed track', async () => {
-    const player = createPlayer();
-    const changedPlayback: CurrentPlayback = {
-      ...playback,
-      progressMs: 5_000,
-      track: {
-        ...playback.track,
-        id: 'track-2',
-        uri: 'spotify:track:track-2',
-        name: 'Faint',
-      },
-    };
-    const playbackReadTimes: number[] = [];
-    vi.mocked(player.getCurrentPlayback).mockImplementation(async () => {
-      playbackReadTimes.push(Date.now());
-      return playbackReadTimes.length === 1 ? playback : changedPlayback;
-    });
-    const props = createTuiProps(player, createSearch());
-    vi.mocked(props.lyrics.getLyrics).mockImplementation(async (track) => ({
-      id: track.id === playback.track.id ? 1 : 2,
-      trackName: track.name,
-      artistName: track.artists[0] ?? '',
-      albumName: track.album,
-      durationSeconds: track.durationMs / 1_000,
-      instrumental: false,
-      plainLyrics: track.id === playback.track.id ? 'First track lyrics' : 'Changed track lyrics',
-      syncedLyrics: null,
-    }));
-    const view = render(<TuiApp {...props} refreshIntervalMs={300} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('First track lyrics'));
-    await vi.waitFor(() => expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2));
-    expect((playbackReadTimes[1] ?? 0) - (playbackReadTimes[0] ?? 0)).toBeGreaterThanOrEqual(250);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Changed track lyrics'));
-    expect(view.lastFrame()).toContain('Faint');
-    expect(props.lyrics.getLyrics).toHaveBeenCalledTimes(2);
-    expect(props.lyrics.getLyrics).toHaveBeenLastCalledWith(
-      changedPlayback.track,
-      expect.any(AbortSignal),
-    );
-    view.unmount();
-  });
-
-  it('does not reload lyrics for same-track playback snapshots', async () => {
-    const player = createPlayer();
-    vi.mocked(player.getCurrentPlayback).mockImplementation(async () => ({
-      ...playback,
-      progressMs: playback.progressMs + 1_000,
-      track: { ...playback.track },
-    }));
-    const props = createTuiProps(player, createSearch());
-    vi.mocked(props.lyrics.getLyrics).mockResolvedValue({
-      id: 1,
-      trackName: playback.track.name,
-      artistName: playback.track.artists[0] ?? '',
-      albumName: playback.track.album,
-      durationSeconds: 196,
-      instrumental: false,
-      plainLyrics: 'Stable lyrics',
-      syncedLyrics: null,
-    });
-    const view = render(<TuiApp {...props} refreshIntervalMs={50} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Stable lyrics'));
-    await vi.waitFor(() => {
-      expect(vi.mocked(player.getCurrentPlayback).mock.calls.length).toBeGreaterThanOrEqual(2);
-    });
-
-    expect(props.lyrics.getLyrics).toHaveBeenCalledOnce();
-    view.unmount();
-  });
-
-  it('keeps the local Lyrics progress clock advancing between Spotify refreshes', async () => {
-    const player = createPlayer();
-    const props = createTuiProps(player, createSearch());
-    vi.mocked(props.lyrics.getLyrics).mockResolvedValue({
-      id: 1,
-      trackName: playback.track.name,
-      artistName: playback.track.artists[0] ?? '',
-      albumName: playback.track.album,
-      durationSeconds: 196,
-      instrumental: false,
-      plainLyrics: null,
-      syncedLyrics: '[01:14.00]First line\n[01:15.00]Second line',
-    });
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('▶ First line'));
-    await new Promise((resolve) => setTimeout(resolve, 1_100));
-
-    expect(player.getCurrentPlayback).toHaveBeenCalledOnce();
-    expect(view.lastFrame()).toContain('▶ Second line');
-    view.unmount();
-  });
-
-  it('refreshes immediately when returning from Lyrics to Player', async () => {
-    const player = createPlayer();
-    const props = createTuiProps(player, createSearch());
-    const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Lyrics'));
-    expect(player.getCurrentPlayback).toHaveBeenCalledOnce();
-    view.stdin.write('\u001B');
-
-    await vi.waitFor(() => expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2));
-    expect(view.lastFrame()).toContain('Breaking the Habit');
-    view.unmount();
-  });
-
-  it('keeps a Lyrics refresh single-flight when returning to Player', async () => {
-    const player = createPlayer();
-    let resolvePlayback: ((value: CurrentPlayback) => void) | undefined;
-    vi.mocked(player.getCurrentPlayback)
-      .mockResolvedValueOnce(playback)
-      .mockImplementation(
-        async () => new Promise<CurrentPlayback>((resolve) => { resolvePlayback = resolve; }),
-      );
-    const view = render(
-      <TuiApp {...createTuiProps(player, createSearch())} refreshIntervalMs={50} />,
-    );
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2));
-    view.stdin.write('\u001B');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-
-    expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2);
-    resolvePlayback?.(playback);
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-    view.unmount();
-  });
-
-  it('lists Lyrics navigation and shortcuts in Help', async () => {
-    const player = createPlayer();
-    const view = render(
-      <TuiApp {...createTuiProps(player, createSearch())} refreshIntervalMs={60_000} />,
-    );
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-
-    view.stdin.write('?');
-
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Keyboard shortcuts'));
-    expect(view.lastFrame()).toContain('Open Lyrics');
-    expect(view.lastFrame()).toContain('Add the current track to a playlist');
-    await vi.waitFor(() => {
-      if (!view.lastFrame()?.includes('Resume following synced lyrics')) view.stdin.write('\u001B[B');
-      expect(view.lastFrame()).toContain('Resume following synced lyrics');
-    });
-    view.unmount();
-  });
-
   it('returns to Player with Escape from another screen', async () => {
     const player = createPlayer();
     const view = render(
@@ -1551,13 +1093,12 @@ describe('TuiApp', () => {
     view.unmount();
   });
 
-  it.each(['y', 'q', 'l'])('handles Escape after shrinking the terminal on screen %s', async (screen) => {
+  it.each(['q', 'l'])('handles Escape after shrinking the terminal on screen %s', async (screen) => {
     const props = createTuiProps(createPlayer(), createSearch());
     const view = render(<TuiApp {...props} refreshIntervalMs={60_000} />);
     await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
     view.stdin.write(screen);
-    const load = screen === 'y' ? props.lyrics.getLyrics
-      : screen === 'q' ? props.queue.getQueue : props.playlists.listPlaylistsPage;
+    const load = screen === 'q' ? props.queue.getQueue : props.playlists.listPlaylistsPage;
     await vi.waitFor(() => expect(load).toHaveBeenCalled());
     view.rerender(<TuiApp {...props} terminalSize={{ columns: 100, rows: 8 }} refreshIntervalMs={60_000} />);
     await vi.waitFor(() => expect(view.lastFrame()).toContain('Terminal too small'));
@@ -1771,49 +1312,6 @@ describe('TuiApp', () => {
     view.unmount();
   });
 
-  it.each(['player', 'lyrics'] as const)('keeps quota-paused Lyrics polling stopped until a manual %s retry', async (screen) => {
-    const player = createPlayer();
-    vi.mocked(player.getCurrentPlayback)
-      .mockResolvedValueOnce(playback)
-      .mockRejectedValueOnce(new DevelopmentQuotaExceededError(3_600))
-      .mockResolvedValue(playback);
-    const view = render(
-      <TuiApp {...createTuiProps(player, createSearch())} refreshIntervalMs={20} />,
-    );
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('Breaking the Habit'));
-
-    view.stdin.write('y');
-    await vi.waitFor(() => expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2);
-
-    if (screen === 'player') {
-      view.stdin.write('\u001B');
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(player.getCurrentPlayback).toHaveBeenCalledTimes(2);
-    } else {
-      expect(view.lastFrame()).toContain('development quota exceeded');
-    }
-    view.stdin.write('\u0012');
-
-    await vi.waitFor(() => expect(player.getCurrentPlayback).toHaveBeenCalledTimes(3));
-    view.unmount();
-  });
-
-  it.each([{ columns: 32, rows: 10 }, { columns: 40, rows: 12 }])(
-    'keeps Lyrics within a $columns×$rows terminal', async (terminalSize) => {
-      const player = createPlayer();
-      const view = render(<TuiApp {...createTuiProps(player, createSearch())} terminalSize={terminalSize} />);
-      await vi.waitFor(() => expect(player.getCurrentPlayback).toHaveBeenCalledOnce());
-      view.stdin.write('y');
-      await vi.waitFor(() => expect(view.lastFrame()).toContain('Lyrics'));
-      expect((view.lastFrame() ?? '').split('\n').length).toBeLessThanOrEqual(terminalSize.rows);
-      view.stdin.write(' ');
-      await vi.waitFor(() => expect(player.pause).toHaveBeenCalledOnce());
-      view.unmount();
-    },
-  );
-
   it('renders a minimum-size fallback and compact navigation without overflowing rows', async () => {
     const player = createPlayer();
     const props = createTuiProps(player, createSearch());
@@ -1825,7 +1323,7 @@ describe('TuiApp', () => {
     await vi.waitFor(() => expect(compact.lastFrame()).toContain('Breaking the Habit'));
     const frame = compact.lastFrame() ?? '';
     expect(frame.split('\n')).toHaveLength(12);
-    expect(frame).toContain('[1]  [y]  [/]  [q]  [d]  [l]  [?]');
+    expect(frame).toContain('[1]  [/]  [q]  [d]  [l]  [?]');
     expect(frame).not.toContain('[1] Player');
     compact.unmount();
   });

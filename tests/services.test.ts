@@ -297,7 +297,7 @@ describe('PlayerService', () => {
 
     await expect(request).rejects.toBeInstanceOf(DeviceChoiceRequiredError);
     await expect(request).rejects.toThrow(
-      'Multiple Spotify devices are available, but none is active.\n\nRun: spoti device\nThen select one with: spoti device <number>',
+      'Multiple Spotify devices are available, but none is active.\n\nRun: meteora device\nThen select one with: meteora device <number>',
     );
   });
 
@@ -456,7 +456,7 @@ describe('PlayerService', () => {
       getControllableDevices: async () => [device('one'), device('two')],
     });
     await expect(multipleDevices.playTrack(track.uri)).rejects.toThrow(
-      'spoti device <number>',
+      'meteora device <number>',
     );
   });
 

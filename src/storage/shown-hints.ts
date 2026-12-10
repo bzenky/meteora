@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { getConfigDirectory } from './credentials.js';
 
-/** Remembers which one-time hints spoti already printed, such as an old command's new name. */
+/** Remembers which one-time hints meteora already printed, such as an old command's new name. */
 export interface ShownHintsStore {
   read(): Promise<ReadonlySet<string>>;
   add(hint: string): Promise<void>;

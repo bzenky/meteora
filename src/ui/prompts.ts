@@ -130,7 +130,7 @@ export async function promptSpotifyClientId(
 
 export function confirmUpdate(currentVersion: string, latestVersion: string): Promise<boolean> {
   return confirmDefaultYes(
-    `Update spoti ${currentVersion} → ${latestVersion} with npm? [Y/n] (Esc to cancel) `,
+    `Update meteora ${currentVersion} → ${latestVersion} with npm? [Y/n] (Esc to cancel) `,
   );
 }
 
