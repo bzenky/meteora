@@ -1302,7 +1302,7 @@ describe('TuiApp', () => {
       <TuiApp {...createTuiProps(player, createSearch())} refreshIntervalMs={10} />,
     );
 
-    await vi.waitFor(() => expect(view.lastFrame()).toContain('development quota exceeded'));
+    await vi.waitFor(() => expect(view.lastFrame()).toContain('Spotify quota exceeded'));
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(player.getCurrentPlayback).toHaveBeenCalledOnce();
 

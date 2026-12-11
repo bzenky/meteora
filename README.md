@@ -14,7 +14,7 @@ A local-first command-line client for controlling Spotify through Spotify Connec
 
 - Node.js 22 or newer
 - A Spotify developer application and client ID
-- Spotify Premium: Spotify requires the owner of a development-mode app to have Premium, and each `meteora` user owns their app
+- Spotify Premium: Spotify requires the owner of a Personal tier app to have Premium, and each `meteora` user owns their app
 - A Spotify client or Connect device available for playback
 
 ## Spotify application setup
@@ -624,7 +624,7 @@ On POSIX systems, the credentials file is created with user-only permissions (`0
 
 ## Spotify API policy
 
-`meteora` uses Spotify data only for immediate command output and playback control. It does not persist Spotify catalog content, use Spotify data for machine-learning training, or download audio. Spotify content and links remain attributed to Spotify.
+`meteora` uses Spotify data only for immediate command output and playback control. It does not keep Spotify catalog content, except the one playlist track you last removed, which `meteora playlist undo` needs and `meteora logout` deletes. It does not use Spotify data for machine-learning training or download audio. Spotify content and links remain attributed to Spotify.
 
 Endpoint work must be checked against Spotify's [official OpenAPI specification](https://developer.spotify.com/reference/web-api/open-api-schema.yaml) and [Developer Terms](https://developer.spotify.com/terms).
 
@@ -633,11 +633,11 @@ Endpoint work must be checked against Spotify's [official OpenAPI specification]
 Spotify can return HTTP `429` for two related situations:
 
 - a normal short-term rate limit, which can usually be retried after the response's `Retry-After` delay
-- development quota exhaustion, reported by Spotify as `QUOTA_EXCEEDED`, which may have a much longer delay
+- quota exhaustion, reported by Spotify as `QUOTA_EXCEEDED`, which may have a much longer delay
 
-`meteora` automatically retries only bounded waits of five seconds or less. Longer waits exit immediately and show when to try again. Development quota cannot be manually cleared from `meteora`.
+`meteora` automatically retries only bounded waits of five seconds or less. Longer waits exit immediately and show when to try again. Quota cannot be manually cleared from `meteora`.
 
-Spotify development mode currently supports a small allowlist of users and requires the app owner to have Premium. Quota may be shared by development-mode applications owned by the same Spotify developer account, so creating another application under that account is not a reliable way to obtain fresh quota. Extended quota access is subject to Spotify's eligibility and application requirements.
+New Spotify apps start on the Personal tier: the app owner plus up to five other Spotify users added in the app's User Management, and the owner needs Premium. Quota is shared across all Personal tier apps owned by the same Spotify developer account, so creating another application under that account does not give fresh quota. Spotify offers extended access only to registered businesses.
 
 Each user should create their own Spotify developer application and save its public client ID:
 
@@ -651,7 +651,30 @@ This avoids putting all public `meteora` users on one developer application's qu
 See Spotify's official documentation for current details:
 
 - [Rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits)
-- [Quota modes](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)
+- [Access tiers](https://developer.spotify.com/documentation/web-api/concepts/access-tiers)
+
+## Privacy policy
+
+This policy covers `meteora` and the people who use it through your Spotify developer application. If you add other users to your app, share this section with them before they log in.
+
+- **What `meteora` stores.** It stores only these files, on your computer, in `~/.config/meteora/` (or `$XDG_CONFIG_HOME/meteora/`): your Spotify login tokens (`credentials.json`), your settings (`config.json`), the one playlist track you last removed so you can undo it (`last-removal.json`), and update-check and version notes that hold no Spotify data.
+- **Where your data goes.** `meteora` sends requests only to Spotify, and to the npm registry to check for updates. It has no server, no account, no analytics, and no tracking. The author never receives your data.
+- **What it reads from Spotify.** It reads only what a command needs: playback state, devices, search results, your library, playlists, and top items. It shows them and does not keep them.
+- **How to disconnect.** Run `meteora logout` to delete your login and the stored playlist track from your computer. To revoke access on Spotify's side, remove the app at [spotify.com/account/apps](https://www.spotify.com/account/apps/). To delete everything, also delete the `meteora` configuration folder.
+- **Changes.** Changes to this policy are listed in [CHANGELOG.md](CHANGELOG.md).
+
+The [website](https://meteora.bzenky.dev/) uses Google Analytics for anonymous page statistics. The command-line tool does not.
+
+## Terms of use
+
+By using `meteora` you agree to these terms:
+
+- `meteora` is provided "as is", without warranty of any kind, under the [MIT License](LICENSE). Spotify makes no warranties or representations about `meteora` and disclaims all warranties, express or implied, including any implied warranties of merchantability, fitness for a particular purpose, and non-infringement.
+- You must not modify the Spotify Platform, the Spotify service, or Spotify content, or create derivative works of them.
+- You must not decompile, reverse-engineer, disassemble, or otherwise reduce the Spotify Platform, the Spotify service, or Spotify content to source code or another human-perceivable form, except where the law allows it.
+- The author of `meteora` is responsible for `meteora`, and Spotify is not. Spotify is not liable for any direct, indirect, incidental, special, consequential, or punitive damages that arise from your use of `meteora`.
+- Spotify is a third-party beneficiary of these terms and may enforce them directly.
+- You must also follow [Spotify's Terms of Use](https://www.spotify.com/legal/end-user-agreement/).
 
 ## Development
 

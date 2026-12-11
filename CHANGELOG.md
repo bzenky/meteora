@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `meteora logout` now also deletes the playlist track saved for `meteora playlist undo`, so logging out leaves no Spotify data on your computer.
+
+### Changed
+
+- Messages and docs use Spotify's current name, the Personal tier, instead of "development mode".
+- The README now has a privacy policy and terms of use.
+
 ## [2.0.0] - 2026-12-10
 
 This is the last release for now. Spotify's updated Developer Terms and Developer Policy take effect on January 7, 2027, and they no longer allow parts of what this project was. spoti becomes Meteora, loses its lyrics, and goes to rest. Thank you for listening with it.

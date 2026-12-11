@@ -429,7 +429,7 @@ describe('SpotifyClient', () => {
     expect(sleeper).not.toHaveBeenCalled();
   });
 
-  it('distinguishes Spotify development quota exhaustion from ordinary rate limiting', async () => {
+  it('distinguishes Spotify quota exhaustion from ordinary rate limiting', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
       Response.json(
         {
@@ -456,7 +456,7 @@ describe('SpotifyClient', () => {
     expect(error).toBeInstanceOf(DevelopmentQuotaExceededError);
     expect(error).toMatchObject({ reason: 'QUOTA_EXCEEDED', retryAfterSeconds: 2 });
     expect((error as Error).message).toBe(
-      'Spotify development quota exceeded. Try again in 2 seconds.',
+      'Spotify quota exceeded. Try again in 2 seconds.',
     );
     expect(fetcher).toHaveBeenCalledOnce();
     expect(sleeper).not.toHaveBeenCalled();

@@ -23,7 +23,7 @@ const FORBIDDEN_RULES: readonly ForbiddenRule[] = [
       new AppError(
         'This Spotify account is not allowed to use your developer app.\n\n' +
           `In ${DASHBOARD_URL}, open your app, go to User Management, and add this account.\n` +
-          'Development mode apps allow up to 5 users.',
+          'A Personal tier app allows you plus up to 5 other users.',
       ),
   },
   {

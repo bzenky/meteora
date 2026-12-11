@@ -78,7 +78,7 @@ export class DevelopmentQuotaExceededError extends RateLimitedError {
 
   constructor(retryAfterSeconds: number) {
     super(retryAfterSeconds);
-    this.message = `Spotify development quota exceeded. Try again in ${formatRetryDuration(retryAfterSeconds)}.`;
+    this.message = `Spotify quota exceeded. Try again in ${formatRetryDuration(retryAfterSeconds)}.`;
   }
 }
 
