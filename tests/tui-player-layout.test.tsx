@@ -1,6 +1,6 @@
 import { defaultTerminalInfo, TerminalInfoContext } from 'ink-picture';
 import { render } from 'ink-testing-library';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CurrentPlayback } from '../src/services/models.js';
 import { TuiApp, type TuiServices } from '../src/tui/app.js';
@@ -41,6 +41,15 @@ function services(): TuiServices {
 
 describe('Player artwork layout', () => {
   // Cells 9×23 px give a 7-row cover, as in Windows Terminal; shorter windows must tighten the spacing.
+  // The Player adds the time since the last fetch to the progress each second. Stop the clock so a slow
+  // runner still shows 1:14. Fake timers would not do: vi.waitFor advances them while it polls.
+  beforeEach(() => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it.each([30, 22, 19, 18, 17])('keeps every Player line on its own row in a 92 x %s terminal', async (rows) => {
     const view = render(
       <TerminalInfoContext.Provider value={{ ...defaultTerminalInfo, supportsKittyGraphics: true, cellWidth: 9, cellHeight: 23 }}>
