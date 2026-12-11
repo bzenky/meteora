@@ -967,6 +967,25 @@ describe('CLI application', () => {
     expect(deps.playlist.moveItem).not.toHaveBeenCalled();
   });
 
+  it('logout also forgets the last removed playlist track', async () => {
+    const deps = dependencies();
+    const lastRemoval = fakeLastRemoval({
+      version: 1,
+      playlistId: playlist.id,
+      playlistName: 'Road trip',
+      position: 1,
+      track: { uri: 'spotify:track:numb', name: 'Numb', artists: ['Linkin Park'] },
+      removedAt: 1_000,
+    });
+    Object.assign(deps, { lastRemoval });
+
+    await run(['logout'], deps);
+
+    expect(deps.auth.logout).toHaveBeenCalled();
+    expect(await lastRemoval.read()).toBeNull();
+    expect(deps.messages).toContain('✓ Logged out');
+  });
+
   describe('undo', () => {
     const removal = {
       version: 1 as const,

@@ -417,6 +417,7 @@ export function createProgram(dependencies: AppDependencies): Command {
     .description('Remove locally stored Spotify credentials')
     .action(async () => {
       await dependencies.auth.logout();
+      await dependencies.lastRemoval?.clear();
       dependencies.output.log('✓ Logged out');
     });
 
