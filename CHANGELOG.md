@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-11
+
 ### Fixed
 
 - `meteora logout` now also deletes the playlist track saved for `meteora playlist undo`, so logging out leaves no Spotify data on your computer.
